@@ -353,6 +353,21 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   **volume-split**. A part's grams count under its current role, so a recolor moves grams.
   Files tab "Print template" card; `DELETE /api/builds/[id]/print-template`. Not wired yet:
   "printer" and "manual" profile sources.
+- **Files over the limit are slimmed in the browser:** `client/threemf-slim.ts`
+  (`prepareThreeMfBody`, used by `uploadThreeMf` and `inspectCustomPartFile`) hands a file over
+  `maxThreeMfBytes` (root layout data from `routes/+layout.server.ts`, `setThreeMfLimit`) to
+  `threemf-slim.worker.ts` / `threemf-slim-core.ts`: the zip is read with `File.slice`, each
+  `Metadata/plate_N.gcode` is stream-inflated and measured with the server's own code
+  (`exactFromScan` in `domain/gcode-exact.ts`), and a slim zip (raw copies of every entry
+  except the G-code and `3D/Objects/*`, plus one stored `Metadata/tmt_gcode_stats.json`,
+  version 1) is uploaded through the usual route. `threemf/gcode-stats.ts` takes a plate's
+  `exact` data from that entry only when the plate has no G-code (G-code wins) and validates it
+  as untrusted input (`parseGcodeStats`: entry at most 1 MB, 128 plates, 1000 objects per
+  plate, filament keys 1 to 99, names cleaned and capped at 200 characters, any violation
+  drops the whole entry). A file that cannot be slimmed (zip64, unreadable zip, no
+  `DecompressionStream` or worker) gets a sentence and no upload. Raw uploads share `sendRaw`
+  in `client/api.ts`: it rejects after 90 s without progress and after 6 min without an
+  answer. The e2e server runs with `MAX_3MF_MB=4` so the slim path is reachable.
 - **Uploaded plates without a slicer time are learnable:** a plate from an unsliced project
   (`source` `upload:…`, no `estSeconds`) takes the learned print-template time like a layout
   plate (`learnable` / `learnedRows` in `builds/view.ts`, `estSource: 'learned'`); a timeless

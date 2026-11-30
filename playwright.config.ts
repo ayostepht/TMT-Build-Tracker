@@ -37,6 +37,9 @@ export default defineConfig({
 					DATABASE_URL: `${DB_DIR}/tmt.db`,
 					BETTER_AUTH_SECRET: 'e2e-secret-not-for-production-0123456789abcdef',
 					BODY_SIZE_LIMIT: '1100M',
+					// A low 3MF limit makes the browser's slim path reachable with a few-MB file
+					// (plates-upload.spec.ts); the other specs upload files of a few KB (at most ~1.7 MB).
+					MAX_3MF_MB: '4',
 					// Behave like an install behind one trusted reverse proxy: the client address
 					// (and so the Better Auth rate-limit key) comes from X-Forwarded-For, which
 					// the fixtures set per context. A request without it gets 400 on /api/auth/*.

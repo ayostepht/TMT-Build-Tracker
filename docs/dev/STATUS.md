@@ -1,7 +1,9 @@
 # Project status
 
-_Last updated: 2026-11-23 (0.9.3 is the published release, see item 0; 0.9.4 is tagged on
-`main` c6350d9 but its images are not published yet, see `docs/dev/HANDOFF.md`; `edge` is the
+_Last updated: 2026-11-30 (0.9.4 is the published release: tag `v0.9.4` on `main` c6350d9,
+image run 45091334147 passed on its second attempt on 2026-11-23, and `latest`, `0.9.4`,
+`0.9` and `sha-c6350d9` share one digest, `sha256:83bd35…`, checked anonymously 2026-11-30;
+item 0 below still describes 0.9.3 and the release routine; `edge` is the
 default branch; test copy on r69 = `edge` 0f432ad, the 0.9.4 app code plus #114, #115, #117,
 #119 and #122, with migrations 0005 and 0006, since 2026-11-23)._
 
