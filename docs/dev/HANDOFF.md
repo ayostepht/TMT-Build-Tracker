@@ -122,15 +122,15 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - The report behind #95 is explained: the
   logged pieces had been unticked by hand, which the lock now prevents.
 - **Hosted edition:** the port of #95 (its #36) is merged there.
-- **In flight: plate times after a print template** (branch `claude/festive-tesla-w697tp`,
-  pull request into `edge`). The maintainer's build showed about 75 h instead of the 321.8 h
-  of their sliced file: plates from an unsliced project took the learned grams but not the
-  learned time when the sliced file was used as a print template (`learnedRows` in
-  `builds/view.ts` left out every uploaded plate). Fixed and pinned by
+- **Merged into `edge` 2026-11-30: #130 (e5ba9e7) "Plates from an unsliced project take their
+  print time from a print template"** (no schema change). The maintainer's build showed about
+  75 h instead of the 321.8 h of their sliced file: plates from an unsliced project took the
+  learned grams but not the learned time when the sliced file was used as a print template
+  (`learnedRows` in `builds/view.ts` left out every uploaded plate). Fixed and pinned by
   `builds/plate-times*.test.ts`; the upload review also says how many hours skipped plates
-  cost. The verifier passed; merge when CI is green. The reproduction gives 0 h, not 75 h,
-  before the fix, so ask the maintainer whether their total is right afterwards. The hosted
-  edition gets the same fix on its branch `fix/template-time-on-unsliced-plates`.
+  cost. Not on the test copy yet. The reproduction gives 0 h, not 75 h, before the fix, so
+  ask the maintainer whether their total is right afterwards. The hosted edition has the same
+  fix as its #52.
 - **Merged into `edge` 2026-11-30: #129 (1bd9d35) "Upload review: 'Use these plates' is the
   default; warn when printing has started"** (UI only, no schema change). The maintainer
   uploaded a sliced `.gcode.3mf` and got times and grams but unchanged plates: the review
