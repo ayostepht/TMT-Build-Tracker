@@ -124,16 +124,18 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   CI; CI's full suite was green. Open, low: the 6 minute answer timeout of `sendRaw` now also
   covers the print-geometry import, which works inside the request (both editions): give that
   upload a longer answer time. Not on the test copy yet.
-- **Open: #131 "Update the npm minor and patch group; hold prettier-plugin-svelte at 4.1.1"**
-  (branch `chore/deps-npm-minor-patch`), which replaces Dependabot's #128: #128 failed lint
-  because `prettier-plugin-svelte` 4.2.0 reformats 107 files, and CI did not start for a fix
-  pushed onto the Dependabot branch. The plugin is held at 4.1.1 with a Dependabot ignore, as
-  in the hosted edition (which merged the same bumps as its #48). CI on #131 failed one e2e
-  test twice, `printers.spec.ts:245` (the setup wizard does not reach the plate layout picker
-  after three "Next" clicks); it passes in CI on `edge` with the old versions and passed
-  locally with the new ones. Being investigated; do not merge #131 until that is explained.
-  Close #128 once #131 merges. The maintainer asked for every open pull request on both
-  repositories to be merged or closed.
+- **Merged into `edge` 2026-11-30: #131 (67c1748)**, the npm minor and patch group
+  (better-auth 1.7.27, adapter-node 6.0.5, kit 3.4.0, svelte 5.59.1, typescript-eslint
+  8.73.0, vitest 5.1.1), replacing Dependabot's #128 (closed): `prettier-plugin-svelte` is
+  held at 4.1.1 with a Dependabot ignore, because 4.2.0 reformats 107 files, as in the hosted
+  edition. CI's first e2e run failed `printers.spec.ts:245` twice: the test clicked the setup
+  wizard's Next three times behind `waitForLoadState('networkidle')`, which does not wait
+  for client-side step changes, so on a slow runner the clicks repeated a step. It now uses
+  `toSetupStep`; reproduced with CDP CPU throttling (x6, 150 ms latency). Open, small, both
+  editions: the wizard's Continue stays enabled while a step change is in flight, so a fast
+  double tap repeats the step. No pull requests are open in either repository. Not on the
+  test copy yet; it changes the framework versions, so check sign-in and the origin handling
+  first after a deploy.
 - **Merged into `edge` 2026-11-30: #130 (e5ba9e7) "Plates from an unsliced project take their
   print time from a print template"** (no schema change). The maintainer's build showed about
   75 h instead of the 321.8 h of their sliced file: plates from an unsliced project took the
