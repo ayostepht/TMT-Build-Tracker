@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-_Updated 2026-11-24, 08:00 UTC. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
+_Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
 `docs/dev/STATUS.md`._
 
 ## Rules in force right now
@@ -122,6 +122,16 @@ _Updated 2026-11-24, 08:00 UTC. Rewrite in place; see "Handoff doc" in `CLAUDE.m
 - The report behind #95 is explained: the
   logged pieces had been unticked by hand, which the lock now prevents.
 - **Hosted edition:** the port of #95 (its #36) is merged there.
+- **Open: #129 "Upload review: 'Use these plates' is the default; warn when printing has
+  started"** (branch `claude/festive-tesla-w697tp`, into `edge`; UI only, no schema change).
+  The maintainer uploaded a sliced `.gcode.3mf` and got times and grams but unchanged plates:
+  the review preselected "Use as print template". "Use these plates" is now always
+  preselected (badge "Usual choice"), the other option reads "Keep my plates, only learn
+  times and grams", and a started build shows a warning before its plates are replaced. The
+  verifier passed on it; merge when CI is green. The hosted edition has the same change (its
+  #51) and, not ported here yet, the browser-side reading of sliced 3MF files over the
+  upload limit with a stall watchdog on uploads (its #50): here the limit is 1024 MB, so only
+  the size pre-check and the no-stall handling would matter. Offer it to the maintainer.
 - **Next step:** finish the 0.9.4 images (above). The test copy runs `edge` 0f432ad (r69), with #113 (all but #124)
   and #115 on it. Still for the
   maintainer on the test copy (r69): swatch taps on an iPhone (the touch change is
