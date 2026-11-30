@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { ownerWithBuild } from './helpers';
-import { makeElegooSlicedThreeMf } from '../src/lib/server/threemf/fixtures';
+import { makeElegooSlicedThreeMf, makeProjectThreeMf } from '../src/lib/server/threemf/fixtures';
 
 test('an uploaded sliced plate shows its own time next to its grams on the Print tab', async ({
 	page
@@ -91,4 +91,58 @@ test('the review says how much of the file the build will count', async ({ page 
 	await expect(
 		page.getByRole('status').filter({ hasText: '1 without mapped parts skipped' })
 	).toContainText('(2, 20 h) was skipped');
+});
+
+test('an unsliced project as plates, then the sliced file as print template: the plate gets its time', async ({
+	page
+}) => {
+	test.setTimeout(120_000);
+	await ownerWithBuild(page, 'ptseq');
+	await page.getByRole('link', { name: 'Files', exact: true }).click();
+	const send = async (name: string, bytes: Uint8Array, outcome: 'plates' | 'template') => {
+		await page.getByTestId('use-own-sliced').click();
+		const dlg = page.getByRole('dialog', { name: 'Use my own sliced file' });
+		await dlg.getByTestId('3mf-file').setInputFiles({
+			name,
+			mimeType: 'model/3mf',
+			buffer: Buffer.from(bytes)
+		});
+		await dlg.getByTestId(`outcome-${outcome}`).check();
+		await dlg.getByTestId('apply-upload').click();
+		await expect(dlg).toHaveCount(0);
+	};
+	await send(
+		'project.3mf',
+		makeProjectThreeMf({
+			plates: [{ name: 'HANDLE LEFT', objects: [{ name: '3DTMT A1 HANDLE LEFT REV A.STEP' }] }]
+		}),
+		'plates'
+	);
+	await send(
+		'all sliced.gcode.3mf',
+		makeElegooSlicedThreeMf([
+			{
+				name: 'HANDLE LEFT',
+				prediction: 48774,
+				weight: 419.55,
+				objects: ['3DTMT_A1_HANDLE_LEFT_REV_A.STEP']
+			}
+		]),
+		'template'
+	);
+	await page.getByRole('link', { name: 'Print', exact: true }).click();
+	const plate = page.locator('section.group', { hasText: 'HANDLE LEFT' }).first();
+	await expect(plate.getByTestId('plate-time')).toContainText('~14 h');
+	await expect(plate.getByTestId('plate-time')).toContainText('from your slice');
+	const dir = process.env.TIME_SHOTS;
+	if (dir) {
+		for (const [name, size] of [
+			['fixed-1440', { width: 1440, height: 900 }],
+			['fixed-390', { width: 390, height: 844 }]
+		] as const) {
+			await page.setViewportSize(size);
+			await plate.scrollIntoViewIfNeeded();
+			await page.screenshot({ path: `${dir}/${name}.png` });
+		}
+	}
 });
