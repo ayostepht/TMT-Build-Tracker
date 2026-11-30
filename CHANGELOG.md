@@ -18,6 +18,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Fixed
 
+- **Plates from an unsliced project now get their print time from a print template.** If a build's plates came from a project saved without slicing and you then used the sliced file with "Keep my plates, only learn times and grams", the plates showed the learned grams but no time and dropped out of the build's total print time. They now take the learned time. The upload review also says how much of a sliced file's time the build will count when plates are skipped because no part matched.
 - A sliced file's filament left on "Not tracked" was dropped from the per-color grams but still counted in the plate's total. The plate's grams now leave it out too.
 - Typing grams or a print time on a plate is no longer lost when the page refreshes in the middle (for example when your previous change is still saving, or another member edits the build): the box keeps what you are typing. Escape drops the edit.
 - **"Print some pieces…" is always in a part's status menu.** On the Print tab grouped by plate, a multi-piece part that was the only part of its plate left to start showed the entry only in the plate heading's menu, so the part's own menu looked like it was missing it. The part's menu now always offers it.
