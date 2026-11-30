@@ -90,16 +90,11 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   (the maintainer saw portrait and tall clipped on an iPhone). Verified in Chromium and by
   an e2e check only; the maintainer checked it on a phone on the `edge` image
   (2026-11-22: "looks great"). Decided: the button stays in the hosted edition's demo.
-- **Release 0.9.4: tagged, images NOT published yet.** #109 (ac45695) and the promotion
-  #111 are merged (`main` c6350d9); the maintainer created tag `v0.9.4` and the GitHub
-  release on 2026-11-23 00:52 UTC. The tag's `docker` run 45091334147 passed `test` and
-  `e2e`, but its `image` job has hung in build-push since 01:21 UTC (third time this step
-  hangs). Checked 03:30 UTC: `latest` and `0.9` still point at the 0.9.3 digest
-  (`sha256:84f708…`), tag `0.9.4` does not exist; `sha-c6350d9` (from the push to `main`)
-  is published. **To do first:** cancel that run and use "Re-run failed jobs" (a cloud
-  session was not allowed to cancel a run, so this is the maintainer's click or a session on
-  the Mac), then check that `latest`, `0.9.4`, `0.9` and `sha-c6350d9` share one digest and
-  record the release in STATUS item 0 and here.
+- **Release 0.9.4 is published.** #109 (ac45695) and the promotion #111 are merged (`main`
+  c6350d9); tag `v0.9.4` and the GitHub release are from 2026-11-23. The tag's `docker` run
+  45091334147 passed on its second attempt, and `latest`, `0.9.4`, `0.9` and `sha-c6350d9`
+  share one digest (`sha256:83bd35…`, checked anonymously 2026-11-30). STATUS item 0 still
+  needs its 0.9.4 paragraph.
 - **Also merged into `edge` 2026-11-22:** #100 "Add Space Coast 3D and Dancyn 3D Prints to
   the filament catalog; compact color picker" (5541c2c; no schema change). Both brands are
   official MakeGood suppliers and follow Schoolhouse Spools in the picker. The picker has
@@ -122,6 +117,13 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - The report behind #95 is explained: the
   logged pieces had been unticked by hand, which the lock now prevents.
 - **Hosted edition:** the port of #95 (its #36) is merged there.
+- **In flight 2026-11-30, both from this session:** (1) the port of the hosted edition's #50
+  (sliced 3MF files over `MAX_3MF_MB` are read in the browser; `sendRaw` ends stalled uploads
+  with a message), on `claude/festive-tesla-w697tp` as a pull request into `edge`; (2)
+  Dependabot's #128 (kit 3.4.0, svelte 5.59.1, adapter-node 6.0.5, better-auth 1.7.27 and
+  others), which failed lint because `prettier-plugin-svelte` 4.2.0 reformats 107 files: the
+  plugin is held at 4.1.1 with a Dependabot ignore, as in the hosted edition. The maintainer
+  asked for every open pull request on both repositories to be merged or closed.
 - **Merged into `edge` 2026-11-30: #130 (e5ba9e7) "Plates from an unsliced project take their
   print time from a print template"** (no schema change). The maintainer's build showed about
   75 h instead of the 321.8 h of their sliced file: plates from an unsliced project took the
@@ -141,7 +143,7 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   reading of sliced 3MF files over the upload limit with a stall watchdog on uploads (its
   #50): here the limit is 1024 MB, so only the size pre-check and the no-stall handling
   would matter. Offer it to the maintainer.
-- **Next step:** finish the 0.9.4 images (above). The test copy runs `edge` 0f432ad (r69), with #113 (all but #124)
+- **Next step:** deploy `edge` to the test copy when the maintainer says so (it has #129, #130 and the two pull requests below once merged). The test copy runs `edge` 0f432ad (r69), with #113 (all but #124)
   and #115 on it. Still for the
   maintainer on the test copy (r69): swatch taps on an iPhone (the touch change is
   unconfirmed on iOS Safari) and Share a picture's share sheet on iPhone and Android. Then

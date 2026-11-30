@@ -61,6 +61,8 @@
 
 	let phase = $state<'form' | 'reading' | 'saving'>('form');
 	let progress = $state(0);
+	/** 0..1 while a file over the server's limit is read on this device first; null otherwise. */
+	let reading = $state<number | null>(null);
 	let error = $state<string | null>(null);
 	let file = $state<InspectedFile | null>(null);
 	let name = $state('');
@@ -111,9 +113,15 @@
 		}
 		error = null;
 		progress = 0;
+		reading = null;
 		phase = 'reading';
 		try {
-			const r = await inspectCustomPartFile(organizationId, f, (x) => (progress = x));
+			const r = await inspectCustomPartFile(
+				organizationId,
+				f,
+				(x) => (progress = x),
+				(x) => (reading = x)
+			);
 			file = r;
 			name = baseName(r.fileName || f.name);
 			removedFromFile = false;
@@ -309,9 +317,17 @@
 
 	{#if phase === 'reading'}
 		<div class="lpf-progress" role="status">
-			<div class="lpf-bar"><span style="width:{Math.round(progress * 100)}%"></span></div>
+			<div class="lpf-bar">
+				<span
+					style="width:{Math.round((reading !== null && reading < 1 ? reading : progress) * 100)}%"
+				></span>
+			</div>
 			<span class="meta"
-				>{progress < 1 ? `Uploading… ${Math.round(progress * 100)}%` : 'Reading the file…'}</span
+				>{reading !== null && reading < 1
+					? `Reading the file on this device… ${Math.round(reading * 100)}%`
+					: progress < 1
+						? `Uploading… ${Math.round(progress * 100)}%`
+						: 'Reading the file…'}</span
 			>
 		</div>
 	{:else}
