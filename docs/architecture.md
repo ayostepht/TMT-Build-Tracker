@@ -335,8 +335,13 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   `client/kit-probe.ts`).
 - **Matching and apply:** matcher `domain/plates-match.ts`; apply in `builds/plates.ts`
   (`applyUpload`). Plate-attached runs must be converted to per-part runs (`convertRuns`).
-  Upload review offers "Use these plates" or "Use as print template" (default template when
-  the build has a printer or arranged plates).
+  Upload review (`PlateUpload.svelte`) offers "Use these plates" (always preselected, badge
+  "Usual choice") or "Keep my plates, only learn times and grams" (the print template). While
+  the chosen outcome renumbers the plates ("Use these plates", or the template with
+  "Re-arrange my plates now") and `view.started.started` is true (the same `domain/started.ts`
+  data the server's `build-started` guard reads), it shows a `role="alert"` warning
+  (`upload-started-warning`) that also carries the count of plate-attached print logs; the
+  server guard and `withStartedConfirm` are unchanged.
 - **Twin parts** (`domain/twins.ts`): parts sharing a source file (rims `rims-1-4` accent,
   `rims-2-3` primary). An object mapped to a twin puts all active twins on the plate,
   `perPartRuns` true, runs = ceil(runsHint / twins) (warning when not divisible),
