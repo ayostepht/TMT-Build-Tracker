@@ -14,6 +14,7 @@
 	import { planPlateParts, type PlatePartsPlan } from '#lib/domain/twins.ts';
 	import { inactiveSlugs, resolveChoices } from '#lib/domain/variants.ts';
 	import { fmt, fmtH } from '#lib/domain/index.ts';
+	import { startedSummary } from '#lib/domain/started.ts';
 	import type { BuildView, PartDef } from '#lib/domain/types.ts';
 
 	/**
@@ -58,9 +59,8 @@
 	const locked = $derived(blocked && (outcome === 'plates' || arrangeNow) ? blocked : null);
 	/** Object keys the user keeps to the one mapped part instead of all its twins. */
 	let single = $state<Record<string, boolean>>({});
-	const hasArranged = $derived(view.plates.some((p) => p.source === 'arranged'));
-	const defaultOutcome = (sliced: boolean): 'plates' | 'template' =>
-		sliced && (hasArranged || view.printer) ? 'template' : 'plates';
+	/** Taking the file's plates is the usual choice for every file, whatever the build already has. */
+	const DEFAULT_OUTCOME = 'plates' as const;
 
 	const sections = $derived.by(() => {
 		const out: { section: string; parts: PartDef[] }[] = [];
@@ -71,11 +71,15 @@
 		}
 		return out;
 	});
+	/** Applying renumbers the plates: "Use these plates", or the template with "Re-arrange now". */
+	const renumbers = $derived(outcome === 'plates' || arrangeNow);
 	const attachedRuns = $derived(
-		outcome === 'template' && !arrangeNow
-			? 0
-			: view.runs.filter((r) => r.plateNumber != null).length
+		renumbers ? view.runs.filter((r) => r.plateNumber != null).length : 0
 	);
+	// The same "started" the server's `build-started` 409 uses (BuildView.started); a live printer job
+	// shows the block below instead, so the two notes never stack.
+	const startedWarn = $derived(view.started.started && renumbers && !blocked);
+	const startedSum = $derived(startedSummary(view.started));
 	const groupName = (k: string) => view.variantGroups.find((g) => g.key === k)?.name ?? k;
 	const optionName = (g: string, o: string) =>
 		view.variantGroups.find((x) => x.key === g)?.options.find((x) => x.key === o)?.name ?? o;
@@ -149,7 +153,7 @@
 			up = await uploadThreeMf(view.build.id, file, (f) => (progress = f));
 			mapping = { ...up.suggestions.mapping };
 			filamentMap = { ...up.suggestions.filamentMap };
-			outcome = defaultOutcome(up.summary.sliced);
+			outcome = DEFAULT_OUTCOME;
 			arrangeNow = false;
 			single = {};
 			accept = Object.fromEntries(variantChanges.map(([g]) => [g, true]));
@@ -320,8 +324,14 @@
 					data-testid="outcome-plates"
 				/>
 				<span>
-					<b>Use these plates</b>
-					<span class="meta">Your file's plates become this build's plates, exactly as sliced.</span
+					<span class="opt-title"
+						><b>Use these plates</b><span class="ds-badge ds-badge--sm ds-badge--accent"
+							>Usual choice</span
+						></span
+					>
+					<span class="meta"
+						>Replace this build's plates with the plates in your file, exactly as sliced, with their
+						times and grams.</span
 					>
 				</span>
 			</label>
@@ -339,10 +349,10 @@
 					data-testid="outcome-template"
 				/>
 				<span>
-					<b>Use as print template</b>
+					<span class="opt-title"><b>Keep my plates, only learn times and grams</b></span>
 					<span class="meta"
-						>Keep your own plates (or arrange new ones); learn print times, grams, orientations and
-						supports from your file for every part.{#if !s.sliced}
+						>Your plates stay as they are. Print times, grams, orientations and supports are read
+						from your file for every part and kept as your print template.{#if !s.sliced}
 							Needs a sliced file.{/if}</span
 					>
 				</span>
@@ -481,7 +491,19 @@
 			{/each}
 		</div>
 
-		{#if attachedRuns > 0}
+		{#if startedWarn}
+			<div class="note started" role="alert" data-testid="upload-started-warning">
+				<b>Printing has started on this build{startedSum ? ` (${startedSum})` : ''}.</b>
+				{outcome === 'plates' ? 'Using these plates' : 'Re-arranging'} replaces this build's plates and
+				renumbers them.
+				{#if attachedRuns > 0}
+					{attachedRuns} print log{attachedRuns === 1 ? ' is' : 's are'} attached to the current plates
+					and {attachedRuns === 1 ? 'becomes a part log' : 'become part logs'}.
+				{/if}
+				Part statuses stay as they are. To leave your plates alone, choose “Keep my plates, only learn
+				times and grams”.
+			</div>
+		{:else if attachedRuns > 0}
 			<p class="note">
 				{attachedRuns} print log{attachedRuns === 1 ? ' is' : 's are'} attached to the current plates.
 				They are converted to part logs when you apply; part statuses stay as they are.
@@ -501,7 +523,7 @@
 				>{phase === 'applying'
 					? 'Applying…'
 					: outcome === 'template'
-						? 'Use as print template'
+						? 'Keep my plates, learn times and grams'
 						: 'Use these plates'}</button
 			>
 		</div>
@@ -598,6 +620,17 @@
 	.opt.on {
 		border-color: var(--accent);
 		background: var(--accent-soft);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+	.opt-title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--sp-3);
+	}
+	.note.started {
+		border: 1px solid var(--warn);
+		overflow-wrap: anywhere;
 	}
 	.opt.off {
 		opacity: 0.6;
