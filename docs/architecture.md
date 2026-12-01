@@ -368,6 +368,38 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   `DecompressionStream` or worker) gets a sentence and no upload. Raw uploads share `sendRaw`
   in `client/api.ts`: it rejects after 90 s without progress and after 6 min without an
   answer. The e2e server runs with `MAX_3MF_MB=4` so the slim path is reachable.
+- **A file plate can go on a custom part:** the review's part select has a "Custom parts"
+  group (the build's active custom parts; `matchCustomObject` in `domain/plates-match.ts`
+  suggests one only on an exact name match). `domain/custom-map.ts` (`customMapProblems`,
+  `soleCustomPart`) holds the rules, shared by the review and the server: a plate carries one
+  custom part and nothing else, a custom part has one plate (the first file plate keeps it),
+  and "Use these plates" with only custom parts mapped is refused while kit plates exist.
+  `applyUpload` writes such a plate at its FILE number with `source custom:<pieceId>`
+  (`takeCustomPlates` in `custom-plates.ts` returns the removed rows; the replaced one is not
+  reattached, unmapped custom plates are reattached after the highest number), with the
+  file's name, seconds, grams, runs hint and the thumbnail at the custom path; in template
+  mode the custom plate is updated in place. `parseMapping` accepts only template slugs and
+  this build's active custom slugs. Custom plates come after the kit plates again after the
+  paths that rebuild kit plates (`setPlateLayout`, `writePlan`, `autoRearrange`,
+  `custom.add`/`custom.remove`/`part.skip` on an arranged build).
+- **Names and numbers read from a 3MF are cleaned in the parser:** plate, object and filament
+  names go through `cleanText` (`domain/file-text.ts`: control, bidi, zero-width and tag
+  characters and lone surrogates removed, capped at `PLATE_NAME_MAX` 80 or `OBJECT_NAME_MAX`
+  120, fallbacks `Plate N` / `Object <id>`); `fileSeconds` keeps a plate time only from 1 s to
+  30 days and `fileGrams` a weight only from 0 to `MAX_FILE_GRAMS` (100 kg), anything else
+  becomes null; a `plater_id` that is fractional, above 9999 or repeated is refused with a
+  `ThreeMfError` (422 at the upload route), zero and negative ids are dropped as before.
+  Object ids are cleaned, capped at `OBJECT_ID_MAX` (40) and kept unique per plate (`~2`,
+  `~3`); filament ids must be 1 to 3 digits; `printer`, `app` and every entry name or library
+  message quoted in a warning are cleaned. G-code object names use the same 120 cap
+  (`exactName` in `domain/gcode-exact.ts`, for the server scan and the browser's stats entry),
+  so a long name is cut at the same place on both sides and still pairs. A custom
+  plate's runs from the file are capped at `MAX_RUNS` (`domain/custom.ts`).
+- **Upload files and the transaction:** `applyUpload` copies custom thumbnails and removes the
+  upload folder after `mutateBuild` returned, and only when the upload row is `applied` (a
+  rollback after the callback leaves it `parsed`); nothing thrown in that clean-up reaches the
+  caller. `discardUpload` changes and deletes only an upload that is still `parsed`, and
+  `finishUpload` marks it `applied` only while it is `parsed` (409 otherwise).
 - **Uploaded plates without a slicer time are learnable:** a plate from an unsliced project
   (`source` `upload:…`, no `estSeconds`) takes the learned print-template time like a layout
   plate (`learnable` / `learnedRows` in `builds/view.ts`, `estSource: 'learned'`); a timeless

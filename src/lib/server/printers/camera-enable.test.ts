@@ -179,20 +179,27 @@ describe('camera hub enables the printer camera', () => {
 		expect(s.status).toBe('live');
 		expect(cam.total).toBeGreaterThanOrEqual(3);
 		stop();
-	});
+	}, 20000);
 
 	it('a stalled open stream triggers one enable and a reconnect', async () => {
 		const { hub, src, send, sends, setReady } = await rig({ enableThrottleMs: 0 });
+		// The camera is already on, so the stream opens on the first try (a stall inside the
+		// "not ready" retry window would be retried without a second camera-on).
+		setReady(true);
 		const s = hub.session('p1', async () => src, send);
 		const stop = s.watch(() => {});
 		await until(() => s.latest);
+		expect(sends()).toBe(1);
+		// The session-start camera-on made the camera "ready" again 100 ms later: let that timer
+		// fire before switching the camera off, or it turns it back on and the stream never stalls.
+		await new Promise((r) => setTimeout(r, 250));
 		const before = s.connects;
 		setReady(false);
 		await until(() => sends() >= 2, 8000);
 		await until(() => s.connects > before && s.status === 'live', 8000);
 		expect(sends()).toBe(2);
 		stop();
-	});
+	}, 20000);
 
 	it('without an enabler (Moonraker/OctoPrint) nothing is sent and the error stays an error', async () => {
 		const { hub, src } = await rig();
