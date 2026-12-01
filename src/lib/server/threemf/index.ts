@@ -15,6 +15,7 @@
 import { Unzip, UnzipInflate, UnzipPassThrough, strFromU8 } from 'fflate';
 import { XMLParser } from 'fast-xml-parser';
 import { defaultLimits, type ParseLimits } from './limits';
+import { cleanText, PLATE_NAME_MAX } from '#lib/domain/file-text.ts';
 import {
 	BAD_ZIP_MESSAGE,
 	MAX_UNWANTED_BUFFER,
@@ -32,6 +33,9 @@ import {
 } from '#lib/domain/threemf.ts';
 
 export class ThreeMfError extends Error {}
+
+/** Highest plate number a file may use (plate numbers are stored as small integers). */
+const MAX_PLATE_NUMBER = 9999;
 
 export { DEFAULT_LIMITS, defaultLimits, type ParseLimits } from './limits';
 
