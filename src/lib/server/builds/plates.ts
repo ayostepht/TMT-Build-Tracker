@@ -692,13 +692,18 @@ export function applyUpload(
 						})
 					: 0;
 			const finishUpload = () => {
-				tx.update(buildUploads)
+				// conditional on the upload still being `parsed`: a discard that landed after this transaction
+				// read the row must not be overwritten (the transaction rolls back with the 409)
+				const done = tx
+					.update(buildUploads)
 					.set({
 						status: 'applied',
 						summary: { ...(up.summary as Obj), mapping, filamentMap, variantChoices: choices }
 					})
-					.where(eq(buildUploads.id, uploadId))
+					.where(and(eq(buildUploads.id, uploadId), eq(buildUploads.status, 'parsed')))
 					.run();
+				if (done.changes === 0)
+					throw new ApiError(409, 'This upload was already applied or discarded');
 				removeUploadDir = true;
 			};
 
@@ -967,17 +972,23 @@ export function applyUpload(
 		// The files follow the commit, whatever comes after it (the SSE publish can throw), and never a rollback.
 		// `callbackDone` says the callback reached its end; the upload row being `applied` says the commit
 		// happened (a failure between the callback and the commit rolls that status back).
-		if (callbackDone && uploadApplied(db, uploadId)) {
-			// A failed copy is logged and skipped (the plate row stays, its picture is missing), as for the kit
-			// thumbnails; the upload folder goes last because the copies read from it.
-			for (const f of customFiles) {
-				try {
-					f();
-				} catch (e) {
-					console.error('[tmt] custom plate thumbnail not written', e);
+		// Nothing thrown here may escape: it would replace the error of `mutateBuild` (or turn a committed
+		// apply into a failure), so the whole body is guarded and only logged.
+		try {
+			if (callbackDone && uploadApplied(db, uploadId)) {
+				// A failed copy is logged and skipped (the plate row stays, its picture is missing), as for the
+				// kit thumbnails; the upload folder goes last because the copies read from it.
+				for (const f of customFiles) {
+					try {
+						f();
+					} catch (e) {
+						console.error('[tmt] custom plate thumbnail not written', e);
+					}
 				}
+				if (removeUploadDir) rmSync(uploadDir(uploadId), { recursive: true, force: true });
 			}
-			if (removeUploadDir) rmSync(uploadDir(uploadId), { recursive: true, force: true });
+		} catch (e) {
+			console.error('[tmt] upload files not cleaned up after the apply', e);
 		}
 	}
 	return result;

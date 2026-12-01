@@ -388,13 +388,18 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   120, fallbacks `Plate N` / `Object <id>`); `fileSeconds` keeps a plate time only from 1 s to
   30 days and `fileGrams` a weight only from 0 to `MAX_FILE_GRAMS` (100 kg), anything else
   becomes null; a `plater_id` that is fractional, above 9999 or repeated is refused with a
-  `ThreeMfError` (422 at the upload route), zero and negative ids are dropped as before. An
-  object name over 120 characters loses its pairing with the G-code measurement. A custom
+  `ThreeMfError` (422 at the upload route), zero and negative ids are dropped as before.
+  Object ids are cleaned, capped at `OBJECT_ID_MAX` (40) and kept unique per plate (`~2`,
+  `~3`); filament ids must be 1 to 3 digits; `printer`, `app` and every entry name or library
+  message quoted in a warning are cleaned. G-code object names use the same 120 cap
+  (`exactName` in `domain/gcode-exact.ts`, for the server scan and the browser's stats entry),
+  so a long name is cut at the same place on both sides and still pairs. A custom
   plate's runs from the file are capped at `MAX_RUNS` (`domain/custom.ts`).
 - **Upload files and the transaction:** `applyUpload` copies custom thumbnails and removes the
   upload folder after `mutateBuild` returned, and only when the upload row is `applied` (a
-  rollback after the callback leaves it `parsed`); a failed copy is logged, not thrown.
-  `discardUpload` changes and deletes only an upload that is still `parsed`.
+  rollback after the callback leaves it `parsed`); nothing thrown in that clean-up reaches the
+  caller. `discardUpload` changes and deletes only an upload that is still `parsed`, and
+  `finishUpload` marks it `applied` only while it is `parsed` (409 otherwise).
 - **Uploaded plates without a slicer time are learnable:** a plate from an unsliced project
   (`source` `upload:…`, no `estSeconds`) takes the learned print-template time like a layout
   plate (`learnable` / `learnedRows` in `builds/view.ts`, `estSource: 'learned'`); a timeless

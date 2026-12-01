@@ -3,6 +3,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
+// `rmSync` of an upload's folder can be made to fail (the flag), to prove a failed cleanup never fails an apply
+const rm = vi.hoisted(() => ({ fail: false }));
+vi.mock('node:fs', async (orig) => {
+	const m = await orig<typeof import('node:fs')>();
+	return {
+		...m,
+		rmSync: (p: Parameters<typeof m.rmSync>[0], o?: Parameters<typeof m.rmSync>[1]) => {
+			if (rm.fail && String(p).includes('/3mf/')) throw new Error('rm failed');
+			return m.rmSync(p, o);
+		}
+	};
+});
 import { timeStats } from '#lib/domain/accounting.ts';
 import { isCustomPlate } from '#lib/domain/custom.ts';
 import { ApiError } from '../access';
@@ -617,6 +629,68 @@ describe('discarding an upload', () => {
 		const up = await upload(id, midFile());
 		expect(status(() => discardUpload(db, id, 'viewer', up.uploadId))).toBe(403);
 		expect(status(() => discardUpload(db, other, 'owner', up.uploadId))).toBe(404);
+		expect(existsSync(uploadDir(up.uploadId))).toBe(true);
+	});
+});
+
+describe('the end of an apply', () => {
+	afterEach(() => {
+		rm.fail = false;
+		vi.restoreAllMocks();
+	});
+	const rowStatus = (uploadId: string) =>
+		db
+			.select({ s: buildUploads.status })
+			.from(buildUploads)
+			.where(eq(buildUploads.id, uploadId))
+			.get()?.s;
+
+	it('a failed folder removal after a committed apply is logged, the apply still succeeds', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const up = await upload(id, midFile());
+		const [k1, k2] = keys(up);
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		rm.fail = true;
+		const res = apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } });
+		rm.fail = false;
+		expect(res.customPlates).toBe(1);
+		expect(rowStatus(up.uploadId)).toBe('applied');
+		expect(log).toHaveBeenCalledWith(expect.stringContaining('not cleaned up'), expect.anything());
+		expect(view(id).plates.map((p) => p.number)).toContain(2);
+	});
+
+	it('the original error is what the caller sees, even when the cleanup would also fail', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const up = await upload(id, midFile());
+		const [k1, k2] = keys(up);
+		sqliteOf(db).exec(
+			`CREATE TRIGGER no_activity BEFORE INSERT ON activity BEGIN SELECT RAISE(ABORT, 'no activity'); END`
+		);
+		rm.fail = true;
+		expect(() => apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } })).toThrow(
+			/no activity/
+		);
+	});
+
+	it('an apply cannot overwrite a discard that landed after it read the upload (409, nothing changed)', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const before = JSON.stringify(view(id).plates);
+		const up = await upload(id, midFile());
+		const [k1, k2] = keys(up);
+		// the apply updates `builds` before it finishes the upload: a discard lands right there
+		sqliteOf(db).exec(
+			`CREATE TRIGGER late_discard AFTER UPDATE ON builds BEGIN UPDATE build_uploads SET status = 'discarded' WHERE id = '${up.uploadId}'; END`
+		);
+		expect(
+			status(() => apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } }))
+		).toBe(409);
+		sqliteOf(db).exec('DROP TRIGGER late_discard');
+		// the whole apply rolled back, including the discard the trigger wrote: the upload is as it was
+		expect(rowStatus(up.uploadId)).toBe('parsed');
+		expect(JSON.stringify(view(id).plates)).toBe(before);
 		expect(existsSync(uploadDir(up.uploadId))).toBe(true);
 	});
 });
