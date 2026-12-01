@@ -1,10 +1,3 @@
-<<<<<<< HEAD
-import { existsSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { and, eq } from 'drizzle-orm';
-=======
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,22 +15,15 @@ vi.mock('node:fs', async (orig) => {
 		}
 	};
 });
->>>>>>> origin/edge
 import { timeStats } from '#lib/domain/accounting.ts';
 import { isCustomPlate } from '#lib/domain/custom.ts';
 import { ApiError } from '../access';
 import { uploadsDir } from '../config';
-<<<<<<< HEAD
-import { openDb, runMigrations, type Db } from '../db';
-import {
-	buildPlates,
-=======
 import { openDb, runMigrations, sqliteOf, type Db } from '../db';
 import { subscribeBuildEvents } from '../events';
 import {
 	buildPlates,
 	buildUploads,
->>>>>>> origin/edge
 	member,
 	organization,
 	printerJobs,
@@ -56,13 +42,9 @@ import { createBuild } from './create';
 import {
 	applyUpload,
 	createUpload,
-<<<<<<< HEAD
-	plateThumbnailFile,
-=======
 	discardUpload,
 	plateThumbnailFile,
 	uploadDir,
->>>>>>> origin/edge
 	setPlateLayout,
 	suggestUpload
 } from './plates';
@@ -414,8 +396,6 @@ describe('Use these plates: a file plate for a custom part', () => {
 	});
 });
 
-<<<<<<< HEAD
-=======
 describe('runs of a custom plate from the file', () => {
 	it('caps the "x50" hint of the file name at 20', async () => {
 		const id = mk();
@@ -429,7 +409,6 @@ describe('runs of a custom plate from the file', () => {
 	});
 });
 
->>>>>>> origin/edge
 describe('Keep my plates: a file plate for a custom part', () => {
 	it('updates the custom plate in place: time, grams, picture; not number, name or runs', async () => {
 		const id = mk();
@@ -514,8 +493,6 @@ describe('the matcher suggestion', () => {
 		expect(s.filamentMap['1']).toBeTruthy();
 	});
 });
-<<<<<<< HEAD
-=======
 
 describe('file work follows the commit', () => {
 	afterEach(() => vi.restoreAllMocks());
@@ -717,4 +694,3 @@ describe('the end of an apply', () => {
 		expect(existsSync(uploadDir(up.uploadId))).toBe(true);
 	});
 });
->>>>>>> origin/edge

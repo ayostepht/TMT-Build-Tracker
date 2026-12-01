@@ -382,8 +382,6 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   this build's active custom slugs. Custom plates come after the kit plates again after the
   paths that rebuild kit plates (`setPlateLayout`, `writePlan`, `autoRearrange`,
   `custom.add`/`custom.remove`/`part.skip` on an arranged build).
-<<<<<<< HEAD
-=======
 - **Names and numbers read from a 3MF are cleaned in the parser:** plate, object and filament
   names go through `cleanText` (`domain/file-text.ts`: control, bidi, zero-width and tag
   characters and lone surrogates removed, capped at `PLATE_NAME_MAX` 80 or `OBJECT_NAME_MAX`
@@ -402,7 +400,6 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   rollback after the callback leaves it `parsed`); nothing thrown in that clean-up reaches the
   caller. `discardUpload` changes and deletes only an upload that is still `parsed`, and
   `finishUpload` marks it `applied` only while it is `parsed` (409 otherwise).
->>>>>>> origin/edge
 - **Uploaded plates without a slicer time are learnable:** a plate from an unsliced project
   (`source` `upload:…`, no `estSeconds`) takes the learned print-template time like a layout
   plate (`learnable` / `learnedRows` in `builds/view.ts`, `estSource: 'learned'`); a timeless
