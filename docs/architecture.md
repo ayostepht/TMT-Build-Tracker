@@ -368,6 +368,20 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   `DecompressionStream` or worker) gets a sentence and no upload. Raw uploads share `sendRaw`
   in `client/api.ts`: it rejects after 90 s without progress and after 6 min without an
   answer. The e2e server runs with `MAX_3MF_MB=4` so the slim path is reachable.
+- **A file plate can go on a custom part:** the review's part select has a "Custom parts"
+  group (the build's active custom parts; `matchCustomObject` in `domain/plates-match.ts`
+  suggests one only on an exact name match). `domain/custom-map.ts` (`customMapProblems`,
+  `soleCustomPart`) holds the rules, shared by the review and the server: a plate carries one
+  custom part and nothing else, a custom part has one plate (the first file plate keeps it),
+  and "Use these plates" with only custom parts mapped is refused while kit plates exist.
+  `applyUpload` writes such a plate at its FILE number with `source custom:<pieceId>`
+  (`takeCustomPlates` in `custom-plates.ts` returns the removed rows; the replaced one is not
+  reattached, unmapped custom plates are reattached after the highest number), with the
+  file's name, seconds, grams, runs hint and the thumbnail at the custom path; in template
+  mode the custom plate is updated in place. `parseMapping` accepts only template slugs and
+  this build's active custom slugs. Custom plates come after the kit plates again after the
+  paths that rebuild kit plates (`setPlateLayout`, `writePlan`, `autoRearrange`,
+  `custom.add`/`custom.remove`/`part.skip` on an arranged build).
 - **Uploaded plates without a slicer time are learnable:** a plate from an unsliced project
   (`source` `upload:…`, no `estSeconds`) takes the learned print-template time like a layout
   plate (`learnable` / `learnedRows` in `builds/view.ts`, `estSource: 'learned'`); a timeless

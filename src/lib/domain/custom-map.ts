@@ -52,5 +52,7 @@ export function customMapProblems(
 }
 
 /** The custom part a plate's parts name, when the plate holds exactly that one part. */
-export const soleCustomPart = (parts: string[], custom: ReadonlyMap<string, unknown>): string | null =>
-	parts.length === 1 && custom.has(parts[0]) ? parts[0] : null;
+export const soleCustomPart = (
+	parts: string[],
+	custom: ReadonlyMap<string, unknown>
+): string | null => (parts.length === 1 && custom.has(parts[0]) ? parts[0] : null);
