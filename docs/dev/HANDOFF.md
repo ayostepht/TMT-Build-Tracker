@@ -124,6 +124,20 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   CI; CI's full suite was green. Open, low: the 6 minute answer timeout of `sendRaw` now also
   covers the print-geometry import, which works inside the request (both editions): give that
   upload a longer answer time. Not on the test copy yet.
+- **Merged into `edge` 2026-12-01, three small follow-ups and a dependency update.** #133:
+  Dependabot's npm patch group (better-auth 1.7.28, kit 3.4.1, svelte 5.59.2, adapter-node
+  6.0.6, ws 8.23.1, vitest 5.1.2, lint tooling, vite 8.4.0). #134: `confirmOnPrinter` in
+  `e2e/status-helpers.ts` waits for the expectation's response and the next printer-jobs
+  fetch instead of `networkidle`; `print-some-pieces-printer.spec.ts:188` failed about one
+  run in four on a fast machine because the mock job could start before the print page had
+  refetched its jobs (the page then links it automatically, as intended). #135: the setup
+  wizard's step changes are single-flight (`busy` in `setup/+page.svelte`: Continue, Back,
+  Finish setup and the step buttons are disabled while one runs), and `uploadPrintGeometry`
+  waits `GEOMETRY_IMPORT_ANSWER_MS` (30 minutes) with its own timeout message through
+  `sendRaw`'s `answerMessage`. The hosted edition has the same changes (its #53 and #54).
+  Rule for e2e: `waitForLoadState('networkidle')` does not wait for client-side navigation
+  or fetches; wait for a URL or a response. No pull requests are open in either repository.
+  Not on the test copy yet.
 - **Merged into `edge` 2026-11-30: #131 (67c1748)**, the npm minor and patch group
   (better-auth 1.7.27, adapter-node 6.0.5, kit 3.4.0, svelte 5.59.1, typescript-eslint
   8.73.0, vitest 5.1.1), replacing Dependabot's #128 (closed): `prettier-plugin-svelte` is
@@ -131,9 +145,7 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   edition. CI's first e2e run failed `printers.spec.ts:245` twice: the test clicked the setup
   wizard's Next three times behind `waitForLoadState('networkidle')`, which does not wait
   for client-side step changes, so on a slow runner the clicks repeated a step. It now uses
-  `toSetupStep`; reproduced with CDP CPU throttling (x6, 150 ms latency). Open, small, both
-  editions: the wizard's Continue stays enabled while a step change is in flight, so a fast
-  double tap repeats the step. No pull requests are open in either repository. Not on the
+  `toSetupStep`; reproduced with CDP CPU throttling (x6, 150 ms latency). No pull requests are open in either repository. Not on the
   test copy yet; it changes the framework versions, so check sign-in and the origin handling
   first after a deploy.
 - **Merged into `edge` 2026-11-30: #130 (e5ba9e7) "Plates from an unsliced project take their
