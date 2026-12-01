@@ -15,7 +15,12 @@ import {
 	setThreeMfLimit,
 	tooLargeMessage
 } from './threemf-slim.ts';
-import { sendRaw } from './api.ts';
+import {
+	GEOMETRY_IMPORT_ANSWER_MS,
+	sendRaw,
+	UPLOAD_ANSWER_MS,
+	uploadPrintGeometry
+} from './api.ts';
 
 // ---- a zip writer with the shapes real slicers write: stored, deflated and data-descriptor entries
 const crcTable = Array.from({ length: 256 }, (_, n) => {
@@ -410,6 +415,40 @@ describe('sendRaw never hangs silently', () => {
 			expect(FakeXhr.last.aborted).toBe(false);
 			await vi.advanceTimersByTimeAsync(1500);
 			expect((await caught).message).toMatch(/too long to answer/);
+		} finally {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('uses a per-call answer message', async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('XMLHttpRequest', FakeXhr);
+		try {
+			const caught = failure(sendRaw({ ...opts, answerMs: 2000, answerMessage: 'custom words' }));
+			FakeXhr.last.upload.onload!();
+			await vi.advanceTimersByTimeAsync(2100);
+			expect((await caught).message).toBe('custom words');
+		} finally {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('print-geometry import waits 30 minutes and says it may still be finishing', async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('XMLHttpRequest', FakeXhr);
+		try {
+			expect(GEOMETRY_IMPORT_ANSWER_MS).toBeGreaterThan(UPLOAD_ANSWER_MS);
+			expect(GEOMETRY_IMPORT_ANSWER_MS).toBe(30 * 60_000);
+			const caught = failure(uploadPrintGeometry('t1', new File(['x'], 'k.zip')));
+			FakeXhr.last.upload.onload!();
+			await vi.advanceTimersByTimeAsync(29 * 60_000);
+			expect(FakeXhr.last.aborted).toBe(false);
+			await vi.advanceTimersByTimeAsync(2 * 60_000);
+			expect((await caught).message).toMatch(
+				/may still be finishing on the server.*reload the kit page/
+			);
 		} finally {
 			vi.useRealTimers();
 			vi.unstubAllGlobals();
