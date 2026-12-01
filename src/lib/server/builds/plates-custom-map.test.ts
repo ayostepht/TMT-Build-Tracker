@@ -1,15 +1,43 @@
+<<<<<<< HEAD
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
+=======
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { and, eq } from 'drizzle-orm';
+// `rmSync` of an upload's folder can be made to fail (the flag), to prove a failed cleanup never fails an apply
+const rm = vi.hoisted(() => ({ fail: false }));
+vi.mock('node:fs', async (orig) => {
+	const m = await orig<typeof import('node:fs')>();
+	return {
+		...m,
+		rmSync: (p: Parameters<typeof m.rmSync>[0], o?: Parameters<typeof m.rmSync>[1]) => {
+			if (rm.fail && String(p).includes('/3mf/')) throw new Error('rm failed');
+			return m.rmSync(p, o);
+		}
+	};
+});
+>>>>>>> origin/edge
 import { timeStats } from '#lib/domain/accounting.ts';
 import { isCustomPlate } from '#lib/domain/custom.ts';
 import { ApiError } from '../access';
 import { uploadsDir } from '../config';
+<<<<<<< HEAD
 import { openDb, runMigrations, type Db } from '../db';
 import {
 	buildPlates,
+=======
+import { openDb, runMigrations, sqliteOf, type Db } from '../db';
+import { subscribeBuildEvents } from '../events';
+import {
+	buildPlates,
+	buildUploads,
+>>>>>>> origin/edge
 	member,
 	organization,
 	printerJobs,
@@ -28,7 +56,13 @@ import { createBuild } from './create';
 import {
 	applyUpload,
 	createUpload,
+<<<<<<< HEAD
 	plateThumbnailFile,
+=======
+	discardUpload,
+	plateThumbnailFile,
+	uploadDir,
+>>>>>>> origin/edge
 	setPlateLayout,
 	suggestUpload
 } from './plates';
@@ -380,6 +414,22 @@ describe('Use these plates: a file plate for a custom part', () => {
 	});
 });
 
+<<<<<<< HEAD
+=======
+describe('runs of a custom plate from the file', () => {
+	it('caps the "x50" hint of the file name at 20', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const f = midFile();
+		f.plates[1].name = 'BAR (PRINT X50)';
+		const up = await upload(id, f);
+		const [k1, k2] = keys(up);
+		apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } });
+		expect(view(id).plates.find((p) => p.parts[0] === slug)?.runs).toBe(20);
+	});
+});
+
+>>>>>>> origin/edge
 describe('Keep my plates: a file plate for a custom part', () => {
 	it('updates the custom plate in place: time, grams, picture; not number, name or runs', async () => {
 		const id = mk();
@@ -464,3 +514,207 @@ describe('the matcher suggestion', () => {
 		expect(s.filamentMap['1']).toBeTruthy();
 	});
 });
+<<<<<<< HEAD
+=======
+
+describe('file work follows the commit', () => {
+	afterEach(() => vi.restoreAllMocks());
+	const uploadStatus = (uploadId: string) =>
+		db
+			.select({ s: buildUploads.status })
+			.from(buildUploads)
+			.where(eq(buildUploads.id, uploadId))
+			.get()?.s;
+
+	it('keeps the upload folder when the apply is refused, and removes it after both modes', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const up = await upload(id, midFile());
+		const [k1, k2, k3] = keys(up);
+		// refused (the custom part on two plates): nothing changes, the folder is still there
+		expect(status(() => apply(id, up.uploadId, { mapping: { [k2]: slug, [k3]: slug } }))).toBe(400);
+		expect(existsSync(uploadDir(up.uploadId))).toBe(true);
+		expect(uploadStatus(up.uploadId)).toBe('parsed');
+		apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } });
+		expect(existsSync(uploadDir(up.uploadId))).toBe(false);
+		expect(plateThumbnailFile(db, id, 'owner', 2)).toBeTruthy();
+		// template mode
+		const up2 = await upload(id, midFile());
+		const [, m2] = keys(up2);
+		apply(id, up2.uploadId, { mode: 'template', mapping: { [m2]: slug } });
+		expect(existsSync(uploadDir(up2.uploadId))).toBe(false);
+		expect(plateThumbnailFile(db, id, 'owner', 2)).toBeTruthy();
+	});
+
+	it('a thumbnail that cannot be copied is logged and skipped, the apply still succeeds', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const up = await upload(id, midFile());
+		const [k1, k2] = keys(up);
+		// a directory where the picture should go: the copy fails
+		rmSync(join(uploadsDir(), `plates/${id}/${slug}.png`), { force: true });
+		mkdirSync(join(uploadsDir(), `plates/${id}/${slug}.png`), { recursive: true });
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const res = apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } });
+		expect(res.customPlates).toBe(1);
+		expect(log).toHaveBeenCalledWith(
+			expect.stringContaining('thumbnail not written'),
+			expect.anything()
+		);
+		expect(view(id).plates.find((p) => p.parts[0] === slug)).toMatchObject({ number: 2 });
+		expect(uploadStatus(up.uploadId)).toBe('applied');
+		expect(existsSync(uploadDir(up.uploadId))).toBe(false);
+	});
+
+	it('runs the file work when something after the commit throws (the SSE publish)', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const up = await upload(id, midFile());
+		const [k1, k2] = keys(up);
+		const off = subscribeBuildEvents(id, () => {
+			throw new Error('listener failed');
+		});
+		expect(() => apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } })).toThrow(
+			/listener failed/
+		);
+		off();
+		// the transaction had committed: the plates, the thumbnail and the folder removal all happened
+		expect(uploadStatus(up.uploadId)).toBe('applied');
+		expect(view(id).plates.map((p) => p.number)).toContain(2);
+		expect(plateThumbnailFile(db, id, 'owner', 2)).toBeTruthy();
+		expect(existsSync(uploadDir(up.uploadId))).toBe(false);
+	});
+
+	it('does not run it when the transaction rolls back after the callback finished', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const before = JSON.stringify(view(id).plates);
+		const up = await upload(id, midFile());
+		const [k1, k2] = keys(up);
+		rmSync(join(uploadsDir(), `plates/${id}/${slug}.png`), { force: true });
+		// the activity row is written after the callback: make that insert fail, so the whole change rolls back
+		sqliteOf(db).exec(
+			`CREATE TRIGGER no_activity BEFORE INSERT ON activity BEGIN SELECT RAISE(ABORT, 'no activity'); END`
+		);
+		expect(() => apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } })).toThrow(
+			/no activity/
+		);
+		sqliteOf(db).exec('DROP TRIGGER no_activity');
+		expect(uploadStatus(up.uploadId)).toBe('parsed');
+		expect(JSON.stringify(view(id).plates)).toBe(before);
+		expect(existsSync(uploadDir(up.uploadId))).toBe(true);
+		expect(existsSync(join(uploadsDir(), `plates/${id}/${slug}.png`))).toBe(false);
+		// and the same upload can still be applied
+		expect(
+			apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } }).customPlates
+		).toBe(1);
+	});
+});
+
+describe('discarding an upload', () => {
+	const rowStatus = (uploadId: string) =>
+		db
+			.select({ s: buildUploads.status })
+			.from(buildUploads)
+			.where(eq(buildUploads.id, uploadId))
+			.get()?.s;
+
+	it('discards a parsed upload and removes its folder, once', async () => {
+		const id = mk();
+		const up = await upload(id, midFile());
+		expect(existsSync(uploadDir(up.uploadId))).toBe(true);
+		discardUpload(db, id, 'owner', up.uploadId);
+		expect(rowStatus(up.uploadId)).toBe('discarded');
+		expect(existsSync(uploadDir(up.uploadId))).toBe(false);
+		discardUpload(db, id, 'owner', up.uploadId); // a retry changes nothing
+		expect(rowStatus(up.uploadId)).toBe('discarded');
+	});
+
+	it('a late discard cannot overwrite an applied upload or delete the folder an apply copies from', async () => {
+		const id = mk();
+		const up = await upload(id, midFile());
+		const [k1] = keys(up);
+		// the apply won the race: the row is applied, its folder is still being read
+		db.update(buildUploads)
+			.set({ status: 'applied' })
+			.where(eq(buildUploads.id, up.uploadId))
+			.run();
+		writeFileSync(join(uploadDir(up.uploadId), 'marker'), 'x');
+		discardUpload(db, id, 'owner', up.uploadId);
+		expect(rowStatus(up.uploadId)).toBe('applied');
+		expect(existsSync(join(uploadDir(up.uploadId), 'marker'))).toBe(true);
+		expect(k1).toBeTruthy();
+	});
+
+	it('is refused for a viewer and for an upload of another build', async () => {
+		const id = mk();
+		const other = mk();
+		const up = await upload(id, midFile());
+		expect(status(() => discardUpload(db, id, 'viewer', up.uploadId))).toBe(403);
+		expect(status(() => discardUpload(db, other, 'owner', up.uploadId))).toBe(404);
+		expect(existsSync(uploadDir(up.uploadId))).toBe(true);
+	});
+});
+
+describe('the end of an apply', () => {
+	afterEach(() => {
+		rm.fail = false;
+		vi.restoreAllMocks();
+	});
+	const rowStatus = (uploadId: string) =>
+		db
+			.select({ s: buildUploads.status })
+			.from(buildUploads)
+			.where(eq(buildUploads.id, uploadId))
+			.get()?.s;
+
+	it('a failed folder removal after a committed apply is logged, the apply still succeeds', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const up = await upload(id, midFile());
+		const [k1, k2] = keys(up);
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		rm.fail = true;
+		const res = apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } });
+		rm.fail = false;
+		expect(res.customPlates).toBe(1);
+		expect(rowStatus(up.uploadId)).toBe('applied');
+		expect(log).toHaveBeenCalledWith(expect.stringContaining('not cleaned up'), expect.anything());
+		expect(view(id).plates.map((p) => p.number)).toContain(2);
+	});
+
+	it('the original error is what the caller sees, even when the cleanup would also fail', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const up = await upload(id, midFile());
+		const [k1, k2] = keys(up);
+		sqliteOf(db).exec(
+			`CREATE TRIGGER no_activity BEFORE INSERT ON activity BEGIN SELECT RAISE(ABORT, 'no activity'); END`
+		);
+		rm.fail = true;
+		expect(() => apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } })).toThrow(
+			/no activity/
+		);
+	});
+
+	it('an apply cannot overwrite a discard that landed after it read the upload (409, nothing changed)', async () => {
+		const id = mk();
+		const { slug } = await withPart(id);
+		const before = JSON.stringify(view(id).plates);
+		const up = await upload(id, midFile());
+		const [k1, k2] = keys(up);
+		// the apply updates `builds` before it finishes the upload: a discard lands right there
+		sqliteOf(db).exec(
+			`CREATE TRIGGER late_discard AFTER UPDATE ON builds BEGIN UPDATE build_uploads SET status = 'discarded' WHERE id = '${up.uploadId}'; END`
+		);
+		expect(
+			status(() => apply(id, up.uploadId, { mapping: { [k1]: 'handle-left', [k2]: slug } }))
+		).toBe(409);
+		sqliteOf(db).exec('DROP TRIGGER late_discard');
+		// the whole apply rolled back, including the discard the trigger wrote: the upload is as it was
+		expect(rowStatus(up.uploadId)).toBe('parsed');
+		expect(JSON.stringify(view(id).plates)).toBe(before);
+		expect(existsSync(uploadDir(up.uploadId))).toBe(true);
+	});
+});
+>>>>>>> origin/edge

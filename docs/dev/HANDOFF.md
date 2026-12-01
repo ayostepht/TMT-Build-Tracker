@@ -124,6 +124,32 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   CI; CI's full suite was green. Open, low: the 6 minute answer timeout of `sendRaw` now also
   covers the print-geometry import, which works inside the request (both editions): give that
   upload a longer answer time. Not on the test copy yet.
+- **Merged into `edge` 2026-12-01: #136 (1a3d89f) "Upload review: a plate of the file can go on
+  a custom part; check names and numbers read from a 3MF"** (no schema change). The
+  maintainer asked for it ("I don't think I have the option to map a plate to one of the
+  custom parts"), chose the placement (the custom plate sits at its position in the file,
+  not after the kit plates) and then left the decisions to the session overnight. Decided
+  here, theirs to overrule: a plate carries one custom part and nothing else; a custom part
+  has one plate (the first file plate keeps it); "Use these plates" with only custom parts
+  mapped is refused while kit plates exist; skipped custom parts are not offered; a custom
+  part is suggested only on an exact name match; the custom plate takes the file's plate
+  name and its runs hint, capped at 20. Later layout changes and re-arranging still put
+  custom plates after the kit plates. Two security reviews found nothing blocking and asked
+  for hardening, done in the same pull request: every text read from a 3MF is cleaned
+  (`domain/file-text.ts`), seconds and grams are clamped, bad plate numbers are refused,
+  `applyUpload` does its file work after the commit, apply and discard are conditional on
+  `parsed`. Also in it: `design-started-shots.spec.ts` retries until the page is hydrated
+  (it timed out on a busy machine), and `camera-enable.test.ts` no longer races its own
+  ready timer (it failed once in CI). The hosted edition has the same change as its #55.
+  Follow-ups, none started: kit plate thumbnails are still written inside the transaction;
+  nozzle and layer-height values from a file are unclamped; no sweeper for leftover
+  `uploads/3mf/<id>` folders; the kit plates' runs hint is uncapped (99); the upload's file
+  name is cleaned only in the hosted edition (Postgres needs it, SQLite tolerates it); a
+  hydration marker (`data-hydrated` set in the root layout) plus an e2e helper, and an
+  `actionTimeout` in `playwright.config.ts`, would end the class of "click before hydration"
+  test races found three times this week; in `camera.ts`, a stream that opens during the
+  "not ready" retry window and then stalls reconnects without sending camera-on again until
+  `enableWaitMs` runs out (judged harmless, not changed). Not on the test copy yet.
 - **Merged into `edge` 2026-12-01, three small follow-ups and a dependency update.** #133:
   Dependabot's npm patch group (better-auth 1.7.28, kit 3.4.1, svelte 5.59.2, adapter-node
   6.0.6, ws 8.23.1, vitest 5.1.2, lint tooling, vite 8.4.0). #134: `confirmOnPrinter` in
