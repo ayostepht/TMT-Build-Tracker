@@ -382,6 +382,19 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   this build's active custom slugs. Custom plates come after the kit plates again after the
   paths that rebuild kit plates (`setPlateLayout`, `writePlan`, `autoRearrange`,
   `custom.add`/`custom.remove`/`part.skip` on an arranged build).
+- **Names and numbers read from a 3MF are cleaned in the parser:** plate, object and filament
+  names go through `cleanText` (`domain/file-text.ts`: control, bidi, zero-width and tag
+  characters and lone surrogates removed, capped at `PLATE_NAME_MAX` 80 or `OBJECT_NAME_MAX`
+  120, fallbacks `Plate N` / `Object <id>`); `fileSeconds` keeps a plate time only from 1 s to
+  30 days and `fileGrams` a weight only from 0 to `MAX_FILE_GRAMS` (100 kg), anything else
+  becomes null; a `plater_id` that is fractional, above 9999 or repeated is refused with a
+  `ThreeMfError` (422 at the upload route), zero and negative ids are dropped as before. An
+  object name over 120 characters loses its pairing with the G-code measurement. A custom
+  plate's runs from the file are capped at `MAX_RUNS` (`domain/custom.ts`).
+- **Upload files and the transaction:** `applyUpload` copies custom thumbnails and removes the
+  upload folder after `mutateBuild` returned, and only when the upload row is `applied` (a
+  rollback after the callback leaves it `parsed`); a failed copy is logged, not thrown.
+  `discardUpload` changes and deletes only an upload that is still `parsed`.
 - **Uploaded plates without a slicer time are learnable:** a plate from an unsliced project
   (`source` `upload:…`, no `estSeconds`) takes the learned print-template time like a layout
   plate (`learnable` / `learnedRows` in `builds/view.ts`, `estSource: 'learned'`); a timeless
