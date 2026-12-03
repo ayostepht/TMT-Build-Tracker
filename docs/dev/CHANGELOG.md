@@ -5,6 +5,22 @@ maintainer's test copy. Public release notes live in the root `CHANGELOG.md`, no
 Nobody needs to read this to work; current behaviour is in `docs/architecture.md`, current
 state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed, why, commit).
 
+## 2026-12
+
+- **r70** (published `sha-f9b7cc1` = `edge` f9b7cc1, digest `sha256:befd02779cdb…0761ccc`,
+  same as `edge`, 2026-12-03; f9b7cc1 has #136's code with a docs-only difference): brings
+  #124 (custom part names from a file cleaned and capped), #126 (custom parts in the setup
+  wizard and Studio drafts, unused filaments, change a custom part's color), #129 ("Use these
+  plates" is the default, warning on a started build), #130 (plates from an unsliced project
+  take their time from a print template), #131 and #133 (npm updates: better-auth 1.7.28, kit
+  3.4.1, svelte 5.59.2, adapter-node 6.0.6), #132 (sliced 3MF files over the upload limit read
+  in the browser, no silent upload stalls), #134, #135 (setup wizard steps one at a time,
+  longer answer time for the print-geometry import) and #136 (an upload plate can go on a
+  custom part). No migration (journal stays at 7), no rehearsal. Live: health ok, no startup
+  errors, integrity ok; sign-in page and `get-session` answer on both addresses, a
+  cross-origin sign-in POST is refused (403), a same-origin bad password gets 401. Not checked
+  signed in. Rollback: stop, re-tag `r69` as `test` (backup `tmt-backup-pre-r70.db`).
+
 ## 2026-11
 
 - **r69** (published `sha-0f432ad` = `edge` 0f432ad = #122 "Custom parts: your own name, typed
