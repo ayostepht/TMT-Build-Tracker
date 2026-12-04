@@ -7,6 +7,14 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r71** (published `sha-70db451` = `edge` 70db451 = #140 "Snapmaker U1: the built-in camera
+  on stock firmware", digest `sha256:134d99e24723…61d8dce92`, same as `edge`, 2026-12-04;
+  `edge` 375bc26 adds docs only): brings #139 (Snapmaker U1 LAN option, T1 to T4 nozzles,
+  slicer time and layer total for every Moonraker printer) and #140 (U1 camera stills after the
+  allow-listed `camera.start_monitor` wake). No migration (journal stays at 7), no rehearsal.
+  Live: health ok, no startup errors, integrity ok, sign-in page and `get-session` answer on
+  both addresses. Not checked signed in; the U1 not added yet. Rollback: stop, re-tag `r70` as
+  `test` (backup `tmt-backup-pre-r71.db`).
 - **r70** (published `sha-f9b7cc1` = `edge` f9b7cc1, digest `sha256:befd02779cdb…0761ccc`,
   same as `edge`, 2026-12-03; f9b7cc1 has #136's code with a docs-only difference): brings
   #124 (custom part names from a file cleaned and capped), #126 (custom parts in the setup

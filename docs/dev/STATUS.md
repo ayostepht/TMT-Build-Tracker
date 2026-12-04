@@ -4,7 +4,7 @@ _Last updated: 2026-11-30 (0.9.4 is the published release: tag `v0.9.4` on `main
 image run 45091334147 passed on its second attempt on 2026-11-23, and `latest`, `0.9.4`,
 `0.9` and `sha-c6350d9` share one digest, `sha256:83bd35…`, checked anonymously 2026-11-30;
 item 0 below still describes 0.9.3 and the release routine; `edge` is the
-default branch; test copy on r70 = `edge` f9b7cc1, the 0.9.4 app code plus #114 to #136, with migrations 0005 and 0006, since 2026-12-03)._
+default branch; test copy on r71 = `edge` 70db451, the 0.9.4 app code plus #114 to #140, with migrations 0005 and 0006, since 2026-12-04)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -21,7 +21,7 @@ done. Keep it under ~150 lines.
    `spoolman_cache`) and the frozen fixture `fixtures/v0.9.3/`. Contents since 0.9.2:
    Spoolman filaments (#71, #77, #81 fixes #79), dependency updates (#74), empty `ORIGIN`
    fix (#76), header detail lines and exact plate locators (#80), resource limits from the
-   public edition (#82, #84). The test copy runs r70 = `edge` f9b7cc1 (the 0.9.4 app code plus #114 to #136;
+   public edition (#82, #84). The test copy runs r71 = `edge` 70db451 (the 0.9.4 app code plus #114 to #140;
    see `docs/dev/CHANGELOG.md`); the maintainer confirmed the #79 Spare figures on real data,
    and #59 is closed. 0.9.2 (2026-11-16): `main` 48c9649, migrations 0001/0002.
    **Release routine (learned 2026-11-13):** release PR into `edge` (version, CHANGELOG,
