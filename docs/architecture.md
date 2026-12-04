@@ -517,9 +517,9 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
 
 - Read-only adapters (Elegoo SDCP, Moonraker, OctoPrint, Bambu LAN) in
   `src/lib/server/printers/`. The only write: Elegoo SDCP Cmd 386 `{"Enable":1}` via
-  `sdcpEnvelope` (`adapters/sdcp.ts`, `SDCP_ALLOWED_COMMANDS = [386]`). A second camera-on call, the
-  Snapmaker U1's `camera.start_monitor`, is allowed by the ground rule since 2026-12-04 but
-  not implemented yet.
+  `sdcpEnvelope` (`adapters/sdcp.ts`, `SDCP_ALLOWED_COMMANDS = [386]`). The second allowed write is the
+  Snapmaker U1's camera wake, `camera.start_monitor` (`adapters/moonraker-camera.ts`,
+  `MOONRAKER_WRITE_METHODS`); see "Snapmaker U1 camera" below.
 - **Camera:** `printers.camera_url` (override) + `camera_enabled`. Defaults at runtime
   (`camera-source.ts`): Elegoo `http://<host>:3031/video`; Moonraker
   `/server/webcams/list`; OctoPrint webcam settings; Bambu unsupported. Hub `camera.ts`
@@ -543,6 +543,24 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   (`{c, targetC, active}[]`, only with more than one extruder) feeds the T1 to T4 line on
   `PrinterCard` / `PrinterLive`; `nozzleC` is the tool named by `toolhead.extruder`. Stock
   firmware publishes no webcam (empty list = quiet "no camera") and reports no layer numbers.
+- **Snapmaker U1 camera (stock firmware):** with no custom URL and no listed webcam a
+  U1-profile printer resolves to `origin: 'snapmaker-u1'` with `stills` and `headers`
+  (`camera-source.ts`; `X-Api-Key` only here, only to the saved host): the printer writes
+  `/server/files/camera/monitor.jpg` about once a second while a client keeps sending
+  `camera.start_monitor` over the Moonraker WebSocket. `adapters/moonraker-camera.ts` holds
+  the allow-list (`MOONRAKER_WRITE_METHODS`, `moonrakerWriteFrame` with fixed params,
+  `cameraWakeFrame`) and `MonitorWaker`: a socket of its own (so the camera works with
+  monitoring stopped), same guards as the status socket, typed port or 80 then 7125, held
+  off 60 s after an error reply, 3 to 60 s backoff otherwise; `wakeOnce` serves the Test
+  button (socket held 8 s). `CameraSession.pollStills` (`camera.ts`) fetches the still once
+  a second through `openUpstream` (JPEG magic and end marker, 5 MB cap, multipart refused,
+  identical frames not re-sent, 15 s of identical frames is a stall) and a `CameraKeepAlive`
+  timer re-sends the wake every 5 s (`U1_WAKE_EVERY_MS`, hub throttle about 4 s per printer)
+  while the session has viewers; `dispose` closes the waker with the session. `camera-access.ts`
+  `isU1Wake` / `u1KeepAlive` / `testEnabler(cfg, origin)`; nothing is sent through a share
+  link, for a custom URL, or for a listed webcam. `CameraTile` refreshes U1 snapshots every
+  1 s. `mock-moonraker.ts` is the fake stock U1 for unit and e2e tests. `camera.stop_monitor`
+  is not on the list and is never sent. Not yet confirmed on a real printer.
 - **Moonraker file metadata (every Moonraker printer, links included):** `MetaQueue` in
   `adapters/moonraker.ts` asks `GET /server/files/metadata` once per new file name (one in
   flight, 5 s apart, 20 per connection, silent on any failure) and reads only
