@@ -80,7 +80,10 @@ test('Snapmaker U1 camera: woken before the first picture, pictures change, only
 		await page.goto(`/builds/${buildId}`);
 		await page.waitForLoadState('networkidle');
 		await expect(page.getByTestId('camera-tile')).toHaveCount(0); // idle: no tile
+		expect(u1.wakes.length).toBe(0); // nobody watches: nothing is sent
+		// The mock answers the status subscription once per connection: reconnect to see the print.
 		printing(u1);
+		u1.dropClients();
 
 		await expect(page.getByTestId('printer-live')).toBeVisible({ timeout: 30_000 });
 		const tile = page.getByTestId('camera-tile');
