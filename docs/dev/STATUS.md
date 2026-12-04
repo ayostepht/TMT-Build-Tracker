@@ -431,8 +431,10 @@ Route each to the agent named in brackets.
   until the maintainer tries the `edge` image. Every Moonraker printer now takes time left
   and the layer total from the file's slicer metadata. The stock camera is built too (stills after
   `camera.start_monitor` over a WebSocket of its own, every 5 s while someone watches; the
-  maintainer allowed the call, see Ground rules) but nothing about it has been seen on a real
-  printer: the call's params, the picture path, how long the camera stays awake, whether the
+  maintainer allowed the call, see Ground rules) and the maintainer saw it work on their real U1 (2026-12-04: the tile showed the picture
+  and "Test camera" worked); a full print on a TMT plate (linking, time left, layer total)
+  is still to be tried, and the public wording still says unconfirmed until then. Not
+  measured: the call's params, the picture path, how long the camera stays awake, whether the
   socket must stay open. If the tile reads "Camera unavailable" on the real U1, start there. Later ideas: loaded filament colours and
   tool mapping from `print_task_config`, `machine_state_manager` states, mDNS discovery
   (`_snapmaker._tcp`), the nozzle list for multi-extruder generic Klipper, a current layer.

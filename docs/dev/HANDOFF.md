@@ -28,6 +28,13 @@ _Updated 2026-12-04. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   requests went through the verifier and a security review. The `edge` image holds both.
   Branch `claude/focused-lamport-lgobl4` holds merges of `edge` (a force-push to restart it
   was refused in the cloud session); it has nothing unmerged apart from this handoff.
+  **Maintainer on their real stock U1 (2026-12-04, `edge` image):** the printer was added
+  and showed up, the camera tile showed the picture and "Test camera" worked, so the wake
+  call and the picture path are right. They were printing something that is not a TMT part,
+  so job linking, time left and the layer total on a real build plate are not checked yet:
+  they will say when they have. Once they confirm, set `verifiedOnHardware: true` for
+  `snapmaker-u1-lan` [printers] and drop the "not yet confirmed" wording from the setup
+  steps, guide and changelog [printers, release-pwa]. The paragraph below predates this.
   **Not seen on a real printer yet:** the app against the U1 at all, and everything about
   the camera (the call's params, the picture path, how long the camera stays awake, whether
   the wake socket must stay open). The maintainer tries the `edge` image on the test copy:
