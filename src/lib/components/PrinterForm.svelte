@@ -53,7 +53,7 @@
 		kind: (printer?.kind ?? option?.kind ?? 'elegoo-sdcp') as PrinterKind,
 		host: printer?.host === SHARE_LINK_HOST_PLACEHOLDER ? '' : (printer?.host ?? ''),
 		port: printer?.port ?? null,
-		catalogId: printer?.catalogId ?? '',
+		catalogId: printer ? (printer.catalogId ?? '') : (option?.defaultCatalogId ?? ''),
 		enabled: printer?.enabled ?? true,
 		cameraUrl: printer?.cameraUrl ?? '',
 		cameraEnabled: printer?.cameraEnabled ?? true
@@ -79,7 +79,9 @@
 	const isManual = $derived(f.kind === 'manual');
 	const optField = (key: string) => option?.fields.find((x) => x.key === key);
 	const fieldList = $derived(
-		info.secrets.filter((x) => (option ? !!optField(x.key) : !(viaLink && x.key === 'mainboardId')))
+		info.secrets.filter(
+			(x) => !x.hidden && (option ? !!optField(x.key) : !(viaLink && x.key === 'mainboardId'))
+		)
 	);
 	const setup = $derived(option ? SETUP_TEXT[option.key] : null);
 	const canTest = $derived(
@@ -113,9 +115,11 @@
 	const camPlaceholder = $derived(
 		f.kind === 'elegoo-sdcp'
 			? (defaultCameraUrl(f.kind, f.host.trim() || 'printer-address') ?? '')
-			: f.kind === 'moonraker'
-				? 'Automatic: the webcam set up in Klipper'
-				: 'Automatic: the webcam set in OctoPrint (needs an API key)'
+			: option?.profile
+				? 'Automatic: none on stock firmware'
+				: f.kind === 'moonraker'
+					? 'Automatic: the webcam set up in Klipper'
+					: 'Automatic: the webcam set in OctoPrint (needs an API key)'
 	);
 	let discovering = $state(false);
 	let found = $state<DiscoveredPrinterDto[] | null>(null);
@@ -127,6 +131,8 @@
 			if (typed !== undefined && (typed !== '' || !fld.secret)) s[fld.key] = typed;
 		}
 		if (removeLink && !s.shareLink) s.shareLink = '';
+		// The connection option's profile (Snapmaker U1) is saved with the printer, never typed.
+		if (option?.profile) s.profile = option.profile;
 		if (isManual)
 			return { name: f.name, kind: f.kind, catalogId: f.catalogId || null, enabled: true };
 		return {
@@ -444,6 +450,7 @@
 					printer={{
 						name: f.name || 'Printer',
 						kind: f.kind,
+						identifiers: option?.profile ? { profile: option.profile } : undefined,
 						enabled: true,
 						lastSeenAt: null,
 						status: test.status
