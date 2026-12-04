@@ -1,3 +1,4 @@
+import { sanePrintSeconds } from '#lib/domain/format.ts';
 import { isObj, type Obj } from '#lib/domain/guards.ts';
 /** Klipper via Moonraker: WebSocket JSON-RPC with `printer.objects.subscribe`. Read-only. */
 import type { PrinterStatus } from '#lib/printers/status.ts';
@@ -65,7 +66,50 @@ const toolObjects = (listed: Set<string>): Obj => {
 	return o;
 };
 
-export function normalizeMoonraker(st: Obj): PrinterStatus {
+/** The few numbers read from a file's slicer metadata (`/server/files/metadata`). */
+export interface FileMeta {
+	/** Slicer's estimated print time, seconds. */
+	estimatedSec?: number;
+	layerCount?: number;
+}
+/** Most layers a print can plausibly have (0.01 mm layers on a 1 m part are 100000). */
+export const MAX_LAYER_COUNT = 100_000;
+
+/** Reads only the numeric fields we use, each checked; text fields are never used. */
+export function parseFileMeta(j: unknown): FileMeta | null {
+	const r = isObj(j) && isObj(j.result) ? j.result : null;
+	if (!r) return null;
+	const out: FileMeta = {};
+	const est = num(r.estimated_time);
+	// Same bounds as `sanePrintSeconds`: more than 0 and at most 30 days.
+	if (est !== undefined && sanePrintSeconds(0, est) !== null) out.estimatedSec = Math.round(est);
+	const lc = num(r.layer_count);
+	if (lc !== undefined && Number.isInteger(lc) && lc > 0 && lc <= MAX_LAYER_COUNT)
+		out.layerCount = lc;
+	return out.estimatedSec === undefined && out.layerCount === undefined ? null : out;
+}
+
+/**
+ * Time left. With a slicer estimate: `estimate * (1 - progress)` (progress as the printer reports
+ * it), or `estimate - print_duration` when there is no progress; clamped to 0..estimate. Without
+ * one: elapsed / progress extrapolation (today's behaviour).
+ */
+export function remainingSeconds(
+	meta: FileMeta | undefined,
+	frac: number | undefined,
+	elapsed: number | undefined
+): number | undefined {
+	const est = meta?.estimatedSec;
+	if (est !== undefined) {
+		if (frac !== undefined) return Math.round(Math.min(est, Math.max(0, est * (1 - frac))));
+		if (elapsed !== undefined) return Math.round(Math.min(est, Math.max(0, est - elapsed)));
+		return undefined;
+	}
+	if (elapsed && frac && frac > 0.01) return Math.max(0, Math.round(elapsed / frac - elapsed));
+	return undefined;
+}
+
+export function normalizeMoonraker(st: Obj, meta?: FileMeta): PrinterStatus {
 	const ps = isObj(st.print_stats) ? st.print_stats : {};
 	const ds = isObj(st.display_status) ? st.display_status : {};
 	const vs = isObj(st.virtual_sdcard) ? st.virtual_sdcard : {};
@@ -112,11 +156,14 @@ export function normalizeMoonraker(st: Obj): PrinterStatus {
 			};
 		});
 	if (state === 'printing' || state === 'paused' || state === 'done') {
+		// Stock Snapmaker firmware reports null: then only the file's total (if known) is shown.
 		out.layer = num(info.current_layer);
-		out.totalLayers = num(info.total_layer);
+		out.totalLayers = num(info.total_layer) ?? meta?.layerCount;
 		out.elapsedSec = elapsed === undefined ? undefined : Math.round(elapsed);
-		if (state !== 'done' && elapsed && frac && frac > 0.01)
-			out.remainingSec = Math.max(0, Math.round(elapsed / frac - elapsed));
+		if (state !== 'done') {
+			const left = remainingSeconds(meta, frac, elapsed);
+			if (left !== undefined) out.remainingSec = left;
+		}
 	}
 	if (st0 === 'cancelled') out.cancelled = true;
 	if (state === 'error') out.message = safeText(ps.message, 200) || 'Klipper error';
@@ -283,6 +330,54 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 				Math.max(hostile.trip(), link ? linkBackoff(attempt++) : 0)
 			);
 		};
+		// Slicer metadata of the file being printed: asked once per file name per connection (a
+		// reconnect asks again), never on later status updates. Any failure is silent.
+		let meta: FileMeta | undefined;
+		let metaFile: string | undefined;
+		let wasActive = false;
+		const askMeta = (name: string) => {
+			void (async () => {
+				try {
+					const r = await guardedFetch(
+						shareLinkUrl(named, `/server/files/metadata?filename=${encodeURIComponent(name)}`),
+						{
+							headers: cfg.secrets.apiKey ? { 'X-Api-Key': cfg.secrets.apiKey } : {},
+							signal: AbortSignal.timeout(5000),
+							...(link ? { allowShareLink: true } : {})
+						}
+					);
+					if (isRedirect(r.status) || !r.ok) return;
+					const m = parseFileMeta(await readJsonCapped(r));
+					if (!m || subj.closed || ws !== sock || metaFile !== name) return;
+					meta = m;
+					emitStatus(true);
+				} catch {
+					/* no metadata: the status stays as it is */
+				}
+			})();
+		};
+		const emitStatus = (fromMeta = false) => {
+			subj.emit(normalizeMoonraker(acc, meta));
+			if (fromMeta) return;
+			const ps = isObj(acc.print_stats) ? acc.print_stats : {};
+			const name = ps.filename;
+			const nowActive = ps.state === 'printing' || ps.state === 'paused';
+			// A new print (also of the same file name, which may have been re-sliced) or a new name.
+			const fresh = nowActive && (!wasActive || name !== metaFile);
+			wasActive = nowActive;
+			if (
+				fresh &&
+				typeof name === 'string' &&
+				name &&
+				name.length <= 255 &&
+				// eslint-disable-next-line no-control-regex
+				!/[\u0000-\u001f]/.test(name)
+			) {
+				metaFile = name;
+				meta = undefined;
+				askMeta(name);
+			}
+		};
 		let subscribed = false;
 		let withTools = false;
 		let listTimer: ReturnType<typeof setTimeout> | undefined;
@@ -358,16 +453,16 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 				);
 			} else if (m.id === 1 && isObj(m.result) && isObj(m.result.status)) {
 				acc = mergeStatus({}, m.result.status);
-				subj.emit(normalizeMoonraker(acc));
+				emitStatus();
 			} else if (
 				m.method === 'notify_status_update' &&
 				Array.isArray(m.params) &&
 				isObj(m.params[0])
 			) {
 				mergeStatus(acc, m.params[0]);
-				subj.emit(normalizeMoonraker(acc));
+				emitStatus();
 			} else if (m.id === 2 && subj.current?.state === 'offline') {
-				subj.emit(normalizeMoonraker(acc));
+				emitStatus();
 			}
 		};
 		sock.onerror = () => {};

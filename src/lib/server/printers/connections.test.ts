@@ -207,9 +207,17 @@ describe('Klipper (Moonraker) through an OctoEverywhere link', () => {
 		const s = await until(() => seen.find((x) => x.state === 'printing'));
 		expect(s.progress).toBe(50);
 		expect(urls).toEqual([`wss://${HOST}/websocket?token=TOK`]);
-		expect(asked).toHaveLength(1);
+		// the token, then the file's metadata (once), both on https://<link>
+		await until(() => asked.length === 2);
 		expect(asked[0]).toMatchObject({ hostname: HOST, port: 443, path: '/access/oneshot_token' });
+		expect(asked[1]).toMatchObject({
+			hostname: HOST,
+			port: 443,
+			path: '/server/files/metadata?filename=a.gcode',
+			pinned: '93.184.216.34'
+		});
 		expect(web.hits[0].headers['x-api-key']).toBe('KEY');
+		expect(web.hits[1].headers['x-api-key']).toBe('KEY');
 	});
 
 	it('without a key it dials the socket directly on the link and sends nothing over HTTP', async () => {

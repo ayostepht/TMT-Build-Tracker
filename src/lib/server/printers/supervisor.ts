@@ -99,7 +99,8 @@ export class Supervisor {
 				.where(eq(printers.id, printerId))
 				.get();
 			if (!row) return this.disconnect(printerId);
-			const key = `${s.state}|${s.fileName ?? ''}`;
+			// The slicer's layer total arrives a moment after the file name: write when it does.
+			const key = `${s.state}|${s.fileName ?? ''}|${s.totalLayers ?? ''}`;
 			if (key !== conn.lastKey || now - conn.lastWrite >= this.writeEveryMs) {
 				conn.lastKey = key;
 				conn.lastWrite = now;
