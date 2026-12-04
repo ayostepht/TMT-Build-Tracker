@@ -16,7 +16,7 @@ OctoEverywhere and OctoPrint are different things with similar names. OctoEveryw
 
 - **In regular use on a real printer:** Elegoo on your network, and Elegoo through an OctoEverywhere link (Centauri Carbon).
 - **Not yet run against real printers by the project:** Klipper (Moonraker), OctoPrint and Bambu Lab LAN mode on the network, and Klipper and OctoPrint through an OctoEverywhere link.
-- **Snapmaker U1:** its requests were checked on a real stock U1 with read-only requests, but the app itself has not yet been run end to end against one.
+- **Snapmaker U1:** its status requests were checked on a real stock U1 with read-only requests, but the app itself has not yet been run end to end against one, and the camera call is not yet confirmed on a real printer.
 - **Not yet confirmed:** whether an OctoEverywhere link carries everything Klipper and OctoPrint need (Moonraker's WebSocket, OctoPrint's status requests and the camera) is expected from OctoEverywhere's documentation but has not been checked.
 
 If you try one of these, please report what worked and what did not in the [issue tracker](https://github.com/ayostepht/TMT-Build-Tracker/issues).
@@ -25,16 +25,16 @@ If you try one of these, please report what worked and what did not in the [issu
 
 The app reads status. It never moves, heats, pauses, stops or starts anything, and it never sends a file to a printer. The only messages it sends, per brand (the same over an OctoEverywhere link):
 
-| Brand               | What the app sends                                                                                                                  |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Elegoo (SDCP)       | Status refresh (Cmd 0) and attributes refresh (Cmd 1), both with empty data, and one command, Cmd 386 `{"Enable":1}`: camera on.    |
-| Klipper (Moonraker) | `printer.objects.subscribe`, `server.info` and, once per print, one `GET /server/files/metadata` for the file: all only read.       |
-| Snapmaker U1        | The same as Klipper, plus `printer.objects.list` to see which nozzles exist: all only read.                                         |
-| OctoPrint           | HTTP `GET` requests (`/api/job`, `/api/printer`) with your API key.                                                                 |
-| Bambu Lab (LAN)     | Subscribes to the printer's report topic and publishes the `pushall` request, which only asks the printer to resend its full state. |
-| Not connected       | Nothing. The app never contacts it.                                                                                                 |
+| Brand               | What the app sends                                                                                                                                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Elegoo (SDCP)       | Status refresh (Cmd 0) and attributes refresh (Cmd 1), both with empty data, and one command, Cmd 386 `{"Enable":1}`: camera on.                                                                                                                     |
+| Klipper (Moonraker) | `printer.objects.subscribe`, `server.info` and, once per print, one `GET /server/files/metadata` for the file: all only read.                                                                                                                        |
+| Snapmaker U1        | The same as Klipper, plus `printer.objects.list` to see which nozzles exist (all only read), and one command, `camera.start_monitor`: camera on, only while someone watches. The camera picture is read with `GET /server/files/camera/monitor.jpg`. |
+| OctoPrint           | HTTP `GET` requests (`/api/job`, `/api/printer`) with your API key.                                                                                                                                                                                  |
+| Bambu Lab (LAN)     | Subscribes to the printer's report topic and publishes the `pushall` request, which only asks the printer to resend its full state.                                                                                                                  |
+| Not connected       | Nothing. The app never contacts it.                                                                                                                                                                                                                  |
 
-The camera-on command is sent only to an Elegoo printer, on your network or through its link. These rules are enforced in code (`src/lib/server/printers/adapters/`); the Elegoo adapter refuses to build any other command.
+The only commands that are not reads are the two camera-on calls: Elegoo's Cmd 386, sent only to an Elegoo printer (on your network or through its link), and the Snapmaker U1's `camera.start_monitor`, sent only to a stock U1 on your network, and only while someone is watching its camera. Both switch the camera on; neither can move, heat, pause, stop or start anything. These rules are enforced in code (`src/lib/server/printers/adapters/`): the Elegoo adapter and the Moonraker camera code refuse to build any other command, and the U1 call is the only Moonraker method the app can send that is not a read.
 
 Starting a plate in the app (the plate's status badge, then **Where is it printing?**) only tells the app which printer to follow and starts the clock. You start the print at the printer itself.
 
@@ -92,7 +92,15 @@ Not yet run end to end against a real printer by the project. The U1's own Moonr
 
 **What you get:** state, file name, progress, time left, and bed and nozzle temperatures. All four nozzles show as T1 to T4 with the active one highlighted. Time left uses the slicer's estimate from the printing file, and the card shows the layer total (for example "120 layers") because the U1 does not report the current layer. This is the same file-metadata read as for any Klipper printer (see below).
 
-**What you don't get:** no camera on stock firmware in this version, because the printer publishes no webcam. A camera address of your own, or firmware that publishes a webcam through Moonraker, works as for any Klipper printer. No OctoEverywhere link: OctoEverywhere needs a program installed on the printer, which a stock U1 does not have, so a hosted site cannot connect one. You can still add it there as **Not connected**.
+**Camera:** a U1 added with the **Snapmaker U1** option shows its built-in camera on the **Now printing** card. It is a picture that updates about once a second (stills, not video), with nothing installed on the printer and no camera address to type. It works with **Monitor this printer** unchecked.
+
+How it works: stock firmware only writes camera pictures while a client keeps asking. While someone is watching (and once when you press **Test camera**), the app sends the printer one call, `camera.start_monitor`, over its Moonraker WebSocket about every 5 seconds, and reads the picture at `/server/files/camera/monitor.jpg` about once a second. When the last viewer closes the tile the app stops asking and the printer's camera goes back to sleep on its own. With nobody watching, nothing is sent. This is the one thing the app sends to a U1 that is not a read, the same kind of call as Elegoo's camera-on (see the table above); the app has no code path that sends any other Moonraker command.
+
+If you set a camera address of your own, or the printer's firmware publishes a webcam through Moonraker (for example community firmware with a real stream), that camera is used instead and no wake call is sent.
+
+Not yet confirmed on a real U1: the wake call and the picture path come from Snapmaker's published firmware source. If the tile says "Camera unavailable", please tell us in the issue tracker.
+
+**What you don't get:** an OctoEverywhere link, so a hosted site cannot connect a stock U1 (or show its camera): OctoEverywhere needs a program installed on the printer, which a stock U1 does not have. You can still add it there as **Not connected**.
 
 **If it does not connect:** a 401 (unauthorized) means this app's machine is outside the printer's trusted home-network ranges. Create an API key in the printer's web interface and enter it in the form. If the address is right and nothing answers, see [Troubleshooting](troubleshooting.md). Please tell us how it went in the [issue tracker](https://github.com/ayostepht/TMT-Build-Tracker/issues).
 
