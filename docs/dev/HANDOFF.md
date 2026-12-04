@@ -22,13 +22,12 @@ _Updated 2026-12-04. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   nothing for the hosted edition yet). **Merged: #139** (dec12f7): the "Snapmaker U1" LAN
   option on the Moonraker adapter (profile marker, port 80 then 7125, T1 to T4 nozzles) and
   slicer time and layer total from file metadata for every Moonraker printer. No migration.
-  **Open: the camera pull request** from branch `claude/focused-lamport-lgobl4` (see the
-  open pull requests): stills from the built-in camera after the allow-listed
+  **Merged: #140** (70db451): stills from the built-in camera after the allow-listed
   `camera.start_monitor` wake (the maintainer allowed the call; Ground rules in
-  `CLAUDE.md`). Verifier green (check, lint, 2649 unit tests, build, 9 printer e2e specs
-  with the new `printer-camera-u1` three times), security review done (no blocking
-  finding). Merge it once CI is green. The branch holds a merge of `edge` because a
-  force-push to restart it was refused in the cloud session; squash on merge.
+  `CLAUDE.md`), with `e2e/printer-camera-u1.spec.ts` against a fake stock U1. Both pull
+  requests went through the verifier and a security review. The `edge` image holds both.
+  Branch `claude/focused-lamport-lgobl4` holds merges of `edge` (a force-push to restart it
+  was refused in the cloud session); it has nothing unmerged apart from this handoff.
   **Not seen on a real printer yet:** the app against the U1 at all, and everything about
   the camera (the call's params, the picture path, how long the camera stays awake, whether
   the wake socket must stay open). The maintainer tries the `edge` image on the test copy:
@@ -215,7 +214,7 @@ _Updated 2026-12-04. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   reading of sliced 3MF files over the upload limit with a stall watchdog on uploads (its
   #50): here the limit is 1024 MB, so only the size pre-check and the no-stall handling
   would matter. Offer it to the maintainer.
-- **Next step:** merge the U1 camera pull request when CI is green, then the maintainer tries the U1 on the `edge` image (above). Also still open: the maintainer tries r70 on the test copy (`edge` f9b7cc1, deployed
+- **Next step:** the maintainer deploys the `edge` image (70db451 or later) to the test copy and tries the U1 (above); record the deploy in `docs/dev/CHANGELOG.md`. Also still open: the maintainer tries r70 on the test copy (`edge` f9b7cc1, deployed
   2026-12-03): mapping an upload plate to a custom part (#136), the upload review default and
   started warning (#129), whether the build total time is right after a print template (#130),
   custom parts in the setup wizard and Studio drafts (#126), and a big sliced 3MF upload
