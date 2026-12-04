@@ -111,7 +111,9 @@ export function optionForPrinter(
 	});
 	return options.find(
 		(o) =>
-			o.via === p.connection && o.kind === p.kind && (p.connection !== 'lan' || o.profile === (profile ?? undefined))
+			o.via === p.connection &&
+			o.kind === p.kind &&
+			(p.connection !== 'lan' || o.profile === (profile ?? undefined))
 	);
 }
 
@@ -121,7 +123,8 @@ export function connectionLabel(
 ): string {
 	if (p.connection === 'manual') return 'Not connected';
 	const type =
-		p.connection === 'lan' && printerTypeLabel({ kind: p.kind, identifiers: p.identifiers }) === 'Snapmaker U1'
+		p.connection === 'lan' &&
+		printerTypeLabel({ kind: p.kind, identifiers: p.identifiers }) === 'Snapmaker U1'
 			? 'Snapmaker U1'
 			: (TYPE_WORD[p.kind] ?? PRINTER_KIND_INFO[p.kind].label);
 	return p.connection === 'link' ? `${type} · OctoEverywhere link` : `${type} · on your network`;

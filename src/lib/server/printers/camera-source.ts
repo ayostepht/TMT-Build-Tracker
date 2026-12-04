@@ -20,6 +20,7 @@ import {
 } from '#lib/printers/share-link.ts';
 import type { PrinterKind } from '#lib/printers/status.ts';
 import type { printers } from '../db/schema';
+import { defaultPorts, moonrakerProfile } from '#lib/printers/moonraker-profile.ts';
 import { assertOutboundAllowed, guardedFetch, isRedirect, readJsonCapped } from './outbound';
 import { decryptSecrets } from './secrets';
 
@@ -121,14 +122,24 @@ export async function resolveCameraSource(
 		const d = defaultCameraUrl(t.kind, host);
 		return d ? { urls: [d], origin: 'default', host } : null;
 	}
-	return listedCameras(
-		t,
-		`http://${hostPart(host)}:${t.port ?? (t.kind === 'moonraker' ? 7125 : 80)}`,
-		host,
-		fetchFn,
-		timeout,
-		false
-	);
+	// A U1 with no typed port answers on 80, maybe also on 7125: ask each in turn.
+	const ports = t.port
+		? [t.port]
+		: t.kind === 'moonraker'
+			? defaultPorts(moonrakerProfile(t.kind, t.secrets))
+			: [80];
+	for (const port of ports) {
+		const found = await listedCameras(
+			t,
+			`http://${hostPart(host)}:${port}`,
+			host,
+			fetchFn,
+			timeout,
+			false
+		);
+		if (found) return found;
+	}
+	return null;
 }
 
 /** Moonraker's webcam list / OctoPrint's webcam settings, asked of the printer's API at `api`. */

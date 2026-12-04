@@ -2,6 +2,7 @@ import { isObj, type Obj } from '#lib/domain/guards.ts';
 /** Klipper via Moonraker: WebSocket JSON-RPC with `printer.objects.subscribe`. Read-only. */
 import type { PrinterStatus } from '#lib/printers/status.ts';
 import { shareLinkFor, shareLinkUrl } from '#lib/printers/share-link.ts';
+import { defaultPorts, moonrakerProfile, SNAPMAKER_U1 } from '#lib/printers/moonraker-profile.ts';
 import {
 	guardedFetch,
 	ipForUrl,
@@ -43,11 +44,38 @@ export function mergeStatus(into: Obj, patch: Obj): Obj {
 	return into;
 }
 
+/** Extruder objects in tool order: `extruder` is T1, `extruder3` is T4. */
+export const EXTRUDER_KEYS = ['extruder', 'extruder1', 'extruder2', 'extruder3'] as const;
+/** Objects only a toolchanger has; subscribed to only when the printer lists them. */
+const TOOL_OBJECTS = ['extruder1', 'extruder2', 'extruder3', 'toolhead'] as const;
+const BASE_OBJECTS = {
+	print_stats: null,
+	display_status: null,
+	virtual_sdcard: null,
+	extruder: ['temperature', 'target'],
+	heater_bed: ['temperature', 'target']
+};
+/** What the extra objects are asked for (the real ones carry about 20 more keys we do not need). */
+const toolObjects = (listed: Set<string>): Obj => {
+	const o: Obj = {};
+	for (const k of TOOL_OBJECTS) {
+		if (!listed.has(k)) continue;
+		o[k] = k === 'toolhead' ? ['extruder'] : ['temperature', 'target'];
+	}
+	return o;
+};
+
 export function normalizeMoonraker(st: Obj): PrinterStatus {
 	const ps = isObj(st.print_stats) ? st.print_stats : {};
 	const ds = isObj(st.display_status) ? st.display_status : {};
 	const vs = isObj(st.virtual_sdcard) ? st.virtual_sdcard : {};
-	const ex = isObj(st.extruder) ? st.extruder : {};
+	// The active tool: `toolhead.extruder` names it (a toolchanger); else the one extruder.
+	const th = isObj(st.toolhead) ? st.toolhead : {};
+	const activeKey =
+		typeof th.extruder === 'string' && (EXTRUDER_KEYS as readonly string[]).includes(th.extruder)
+			? th.extruder
+			: 'extruder';
+	const ex = isObj(st[activeKey]) ? (st[activeKey] as Obj) : {};
 	const hb = isObj(st.heater_bed) ? st.heater_bed : {};
 	const info = isObj(ps.info) ? ps.info : {};
 	const st0 = typeof ps.state === 'string' ? ps.state : 'standby';
@@ -73,6 +101,16 @@ export function normalizeMoonraker(st: Obj): PrinterStatus {
 		nozzleC: temp(ex.temperature),
 		bedC: temp(hb.temperature)
 	};
+	const present = EXTRUDER_KEYS.filter((k) => isObj(st[k]));
+	if (present.length > 1)
+		out.nozzles = present.map((k) => {
+			const e = st[k] as Obj;
+			return {
+				c: temp(e.temperature) ?? null,
+				targetC: temp(e.target) ?? null,
+				active: k === activeKey
+			};
+		});
 	if (state === 'printing' || state === 'paused' || state === 'done') {
 		out.layer = num(info.current_layer);
 		out.totalLayers = num(info.total_layer);
@@ -85,6 +123,14 @@ export function normalizeMoonraker(st: Obj): PrinterStatus {
 	return out;
 }
 
+let portOverride: Record<string, readonly number[]> | null = null;
+/** Test seam: replace a profile's default ports (port 80 cannot be bound by a test). */
+export function setProfilePorts(p: Record<string, readonly number[]> | null) {
+	portOverride = p;
+}
+const portsFor = (profile: string | null): readonly number[] =>
+	(profile && portOverride?.[profile]) || defaultPorts(profile);
+
 export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 	const subj = new StatusSubject();
 	let ws: SocketLike | null = null;
@@ -94,12 +140,22 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 	let stale: ReturnType<typeof setTimeout> | undefined;
 	let connectTimer: ReturnType<typeof setTimeout> | undefined;
 	let acc: Obj = {};
+	const link = shareLinkFor(cfg.kind, cfg.secrets);
+	// Profile (Snapmaker U1): which ports to try with none typed, and the extra tool objects.
+	const profile = link ? null : moonrakerProfile(cfg.kind, cfg.secrets);
+	const ports = cfg.port ? [cfg.port] : portsFor(profile);
+	let portAt = 0;
+	let gotData = false; // a valid message arrived on the current connection
 	const hostile = new HostileGuard();
 	// OctoEverywhere shared link: https/wss to the link host (the web interface's own paths), no
 	// port. A relay that hangs up must not be re-dialled every few seconds, so `attempt` resets
 	// only once a valid message arrived and the delays are the slower `linkBackoff` ones.
-	const link = shareLinkFor(cfg.kind, cfg.secrets);
-	const delay = (extra = 0) => (link ? linkBackoff(attempt++) : backoff(attempt++ + extra));
+	const delay = (extra = 0) => {
+		// A connection that never produced a message: try the next port (U1 without a typed port).
+		if (!gotData && ports.length > 1) portAt = (portAt + 1) % ports.length;
+		gotData = false;
+		return link ? linkBackoff(attempt++) : backoff(attempt++ + extra);
+	};
 
 	/**
 	 * Close the socket we hold (it hung, or went silent) and retry on the normal backoff; through a
@@ -161,8 +217,9 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 				wsBase = `wss://${link.host}`;
 			} else {
 				const t = await resolveAllowed(cfg.host);
-				named = `http://${ipForUrl(t.host)}:${cfg.port ?? 7125}`; // keeps the Host header; guardedFetch pins the IP
-				wsBase = `ws://${ipForUrl(t.ip)}:${cfg.port ?? 7125}`;
+				const port = ports[portAt];
+				named = `http://${ipForUrl(t.host)}:${port}`; // keeps the Host header; guardedFetch pins the IP
+				wsBase = `ws://${ipForUrl(t.ip)}:${port}`;
 			}
 		} catch (e) {
 			if (subj.closed) return;
@@ -226,27 +283,37 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 				Math.max(hostile.trip(), link ? linkBackoff(attempt++) : 0)
 			);
 		};
+		let subscribed = false;
+		let withTools = false;
+		let listTimer: ReturnType<typeof setTimeout> | undefined;
+		const subscribe = (listed: Set<string>) => {
+			if (subscribed || ws !== sock) return;
+			subscribed = true;
+			clearTimeout(listTimer);
+			const tools = toolObjects(listed);
+			withTools = Object.keys(tools).length > 0;
+			sock.send(
+				JSON.stringify({
+					jsonrpc: '2.0',
+					method: 'printer.objects.subscribe',
+					params: { objects: { ...BASE_OBJECTS, ...tools } },
+					id: 1
+				})
+			);
+		};
 		sock.onopen = () => {
 			clearTimeout(connectTimer);
 			if (!link) attempt = 0;
 			acc = {};
 			armStale();
-			sock.send(
-				JSON.stringify({
-					jsonrpc: '2.0',
-					method: 'printer.objects.subscribe',
-					params: {
-						objects: {
-							print_stats: null,
-							display_status: null,
-							virtual_sdcard: null,
-							extruder: ['temperature', 'target'],
-							heater_bed: ['temperature', 'target']
-						}
-					},
-					id: 1
-				})
-			);
+			gotData = false;
+			if (profile === SNAPMAKER_U1) {
+				// Ask which objects exist first: an unknown one can fail the whole subscribe. If the
+				// list never comes (or fails) the plain subscribe goes out after a short wait.
+				sock.send(JSON.stringify({ jsonrpc: '2.0', method: 'printer.objects.list', id: 3 }));
+				clearTimeout(listTimer);
+				listTimer = setTimeout(() => subscribe(new Set()), 4000);
+			} else subscribe(new Set());
 			clearInterval(ping);
 			ping = setInterval(() => {
 				if (sock.readyState === 1)
@@ -271,9 +338,25 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 			const m: unknown = JSON.parse(data);
 			if (!isObj(m)) return;
 			attempt = 0;
+			gotData = true;
 			hostile.good();
 			armStale();
-			if (m.id === 1 && isObj(m.result) && isObj(m.result.status)) {
+			if (m.id === 3) {
+				// printer.objects.list: only the (capped) names that are tool objects matter.
+				const names = isObj(m.result) && Array.isArray(m.result.objects) ? m.result.objects : [];
+				subscribe(new Set(names.slice(0, 1000).filter((n): n is string => typeof n === 'string')));
+			} else if (m.id === 1 && isObj(m.error) && withTools) {
+				// The subscribe with the extra objects was refused: ask for the plain set instead.
+				withTools = false;
+				sock.send(
+					JSON.stringify({
+						jsonrpc: '2.0',
+						method: 'printer.objects.subscribe',
+						params: { objects: BASE_OBJECTS },
+						id: 1
+					})
+				);
+			} else if (m.id === 1 && isObj(m.result) && isObj(m.result.status)) {
 				acc = mergeStatus({}, m.result.status);
 				subj.emit(normalizeMoonraker(acc));
 			} else if (

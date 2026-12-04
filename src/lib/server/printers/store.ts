@@ -7,6 +7,7 @@ import {
 	type PrinterPublic,
 	type PrinterStatus
 } from '#lib/printers/status.ts';
+import { MOONRAKER_PROFILE_KEY, MOONRAKER_PROFILES } from '#lib/printers/moonraker-profile.ts';
 import { catalogPrinter } from '#lib/printers/catalog.ts';
 import { cleanHost } from '#lib/printers/address.ts';
 import { cameraSupported, checkCameraUrl } from '#lib/printers/camera-url.ts';
@@ -198,6 +199,8 @@ export function parsePrinterInput(
 		for (const [k, v] of Object.entries(o.secrets as Obj)) {
 			if (typeof v !== 'string' || v.length > 300) bad(`${k} must be text`);
 			s[k] = (v as string).trim();
+			if (k === MOONRAKER_PROFILE_KEY && s[k] && !MOONRAKER_PROFILES.includes(s[k]))
+				bad('Unknown printer profile');
 			if (k === SHARE_LINK_KEY && s[k] && kindNow && !supportsShareLink(kindNow))
 				bad(
 					kindNow === 'bambu-lan'
