@@ -14,6 +14,7 @@ const LINK = 'https://shared-e2eintegr12345678.octoeverywhere.com';
 const CARDS = [
 	'elegoo-lan',
 	'klipper-lan',
+	'snapmaker-u1-lan',
 	'octoprint-lan',
 	'bambu-lan',
 	'octoeverywhere',
@@ -50,12 +51,17 @@ test('the chooser renders every option from the options endpoint with its two la
 	for (const id of CARDS) await expect(page.getByTestId(`option-${id}`)).toBeVisible();
 	await expect(chooser.locator('button[data-testid^="option-"]')).toHaveCount(CARDS.length);
 
-	// One quiet "Experimental" tag, exactly on the three LAN options that are not verified.
+	// One quiet "Experimental" tag, exactly on the four LAN options that are not verified.
 	const experimental = opts.connectionOptions
 		.filter((o) => o.group === 'lan' && !o.verifiedOnHardware)
 		.map((o) => o.key);
-	expect(experimental.sort()).toEqual(['bambu-lan', 'klipper-lan', 'octoprint-lan']);
-	await expect(chooser.getByTestId('experimental-tag')).toHaveCount(3);
+	expect(experimental.sort()).toEqual([
+		'bambu-lan',
+		'klipper-lan',
+		'octoprint-lan',
+		'snapmaker-u1-lan'
+	]);
+	await expect(chooser.getByTestId('experimental-tag')).toHaveCount(4);
 	for (const id of CARDS) {
 		const row = page.getByTestId(`option-${id}`);
 		await expect(row.getByTestId('experimental-tag')).toHaveCount(
@@ -161,6 +167,14 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 		path: 'data/r49-shots-integrations/form-klipper-390-light.png',
 		fullPage: true
 	});
+	await cancel();
+
+	await open('snapmaker-u1-lan');
+	await has('pf-host', 'pf-port', 'pf-apiKey', 'pf-camera-url');
+	await hasNot('pf-shareLink', 'pf-mainboardId', 'pf-discover', 'pf-accessCode');
+	await expect(page.getByTestId('pf-apiKey')).not.toHaveAttribute('required', '');
+	await expect(page.getByLabel('Model (optional)').locator('option:checked')).toHaveText('U1');
+	await steps(/#klipper-moonraker$/);
 	await cancel();
 
 	await open('octoprint-lan');
@@ -321,6 +335,31 @@ test('a link printer of each type and a manual printer are created through the U
 	await page.getByTestId('remove-printer').first().click();
 	await page.getByTestId('ask-confirm').click();
 	await expect(rows).toHaveCount(3);
+});
+
+test('a Snapmaker U1 is added, listed and edited as the U1, not as generic Klipper', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const { chapterUrl } = await ownerWithBuild(page, 'ig-u1');
+	await gotoIntegrations(page, chapterUrl);
+	await page.getByTestId('add-printer').click();
+	await page.getByTestId('option-snapmaker-u1-lan').click();
+	await expect(page.getByTestId('pf-steps')).toContainText('Stock firmware works');
+	await page.getByLabel('Name', { exact: true }).fill('Bench U1');
+	await page.getByTestId('pf-host').fill('127.0.0.1');
+	// Saved disabled: never dialled.
+	await page.getByTestId('pf-enabled').uncheck();
+	await page.getByTestId('pf-save').click();
+	await expect(page.getByTestId('printer-form')).toHaveCount(0);
+	const row = page.getByTestId('printer-row').filter({ hasText: 'Bench U1' });
+	await expect(row.getByTestId('row-connection')).toHaveText('Snapmaker U1 · on your network');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+	await row.getByTestId('edit-printer').click();
+	await expect(page.getByTestId('printer-form')).toBeVisible();
+	await expect(page.getByTestId('pf-steps')).toContainText('Stock firmware works');
+	await expect(page.getByLabel('Model (optional)').locator('option:checked')).toHaveText('U1');
+	await page.getByTestId('printer-form').getByRole('button', { name: 'Cancel' }).click();
 });
 
 test('a viewer sees the printers but no add, edit or remove controls', async ({
