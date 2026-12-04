@@ -105,12 +105,12 @@ export function cameraFail(e: unknown): Response {
 	return json({ error: 'Internal error' }, { status: 500 });
 }
 
+/** C0, DEL, C1 controls and the Unicode line / paragraph separators (escaped on purpose). */
+// eslint-disable-next-line no-control-regex
+const LOG_UNSAFE = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]', 'g');
+
 /** Printer names go into one log line: no control characters. */
-const logName = (n: string) =>
-	[...n]
-		.map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? ' ' : c))
-		.join('')
-		.slice(0, 80);
+export const logName = (n: string) => n.replace(LOG_UNSAFE, ' ').slice(0, 80);
 
 /**
  * Elegoo only, and only SDCP Cmd 386 `{Enable:1}`: over the supervisor's open socket when the
