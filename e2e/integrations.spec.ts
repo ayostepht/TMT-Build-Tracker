@@ -174,7 +174,7 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	await hasNot('pf-shareLink', 'pf-mainboardId', 'pf-discover', 'pf-accessCode');
 	await expect(page.getByTestId('pf-apiKey')).not.toHaveAttribute('required', '');
 	await expect(page.getByLabel('Model (optional)').locator('option:checked')).toHaveText('U1');
-	await steps(/#klipper-moonraker$/);
+	await steps(/#snapmaker-u1$/);
 	await cancel();
 
 	await open('octoprint-lan');
