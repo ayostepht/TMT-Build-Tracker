@@ -4,8 +4,9 @@
  * the hosted/available rendering rules can be unit-tested.
  */
 import type { ConnectionOptionView } from './connection-options.ts';
+import { MOONRAKER_PROFILE_KEY, moonrakerProfile } from './moonraker-profile.ts';
 import { LINK_GROUP_DESCRIPTION, SETUP_TEXT } from './setup-steps.ts';
-import { PRINTER_KIND_INFO, type PrinterPublic } from './status.ts';
+import { PRINTER_KIND_INFO, printerTypeLabel, type PrinterPublic } from './status.ts';
 
 export const hostedLabel = (hosted: boolean) =>
 	hosted ? 'Works on a hosted site' : 'Needs the app on your own network';
@@ -100,16 +101,29 @@ export function chooserGroups(options: ConnectionOptionView[]): ChooserGroup[] {
 /** The option a saved printer was created from (for editing it). */
 export function optionForPrinter(
 	options: ConnectionOptionView[],
-	p: Pick<PrinterPublic, 'kind' | 'connection'>
+	p: Pick<PrinterPublic, 'kind' | 'connection'> & Partial<Pick<PrinterPublic, 'identifiers'>>
 ): ConnectionOptionView | undefined {
 	if (p.connection === 'manual') return options.find((o) => o.via === 'manual');
-	return options.find((o) => o.via === p.connection && o.kind === p.kind);
+	// A Moonraker printer saved with a profile (the Snapmaker U1) edits through that option;
+	// every other one, and every printer saved before profiles existed, through the generic one.
+	const profile = moonrakerProfile(p.kind, {
+		[MOONRAKER_PROFILE_KEY]: p.identifiers?.[MOONRAKER_PROFILE_KEY] ?? ''
+	});
+	return options.find(
+		(o) =>
+			o.via === p.connection && o.kind === p.kind && (p.connection !== 'lan' || o.profile === (profile ?? undefined))
+	);
 }
 
 /** "Elegoo · on your network", "Klipper · OctoEverywhere link", "Not connected". */
-export function connectionLabel(p: Pick<PrinterPublic, 'kind' | 'connection'>): string {
+export function connectionLabel(
+	p: Pick<PrinterPublic, 'kind' | 'connection'> & Partial<Pick<PrinterPublic, 'identifiers'>>
+): string {
 	if (p.connection === 'manual') return 'Not connected';
-	const type = TYPE_WORD[p.kind] ?? PRINTER_KIND_INFO[p.kind].label;
+	const type =
+		p.connection === 'lan' && printerTypeLabel({ kind: p.kind, identifiers: p.identifiers }) === 'Snapmaker U1'
+			? 'Snapmaker U1'
+			: (TYPE_WORD[p.kind] ?? PRINTER_KIND_INFO[p.kind].label);
 	return p.connection === 'link' ? `${type} · OctoEverywhere link` : `${type} · on your network`;
 }
 

@@ -45,7 +45,12 @@ export const PRINTER_KIND_INFO: Record<
 	moonraker: {
 		label: 'Klipper (Moonraker)',
 		defaultPort: 7125,
-		secrets: [{ key: 'apiKey', label: 'API key (optional)', secret: true }, SHARE_LINK_FIELD],
+		secrets: [
+			{ key: 'apiKey', label: 'API key (optional)', secret: true },
+			SHARE_LINK_FIELD,
+			// Set by a connection option (the Snapmaker U1), never typed: see `moonraker-profile.ts`.
+			{ key: 'profile', label: 'Profile', secret: false, hidden: true }
+		],
 		hint: 'Moonraker WebSocket on port 7125.'
 	},
 	octoprint: {
@@ -77,6 +82,8 @@ export interface SecretField {
 	/** Secret values are write-only: never returned to the browser. */
 	secret: boolean;
 	hint?: string;
+	/** Stored with the printer but never shown as an input (set by the connection option). */
+	hidden?: boolean;
 }
 
 export const PRINTER_STATES = [
@@ -96,6 +103,13 @@ export interface PrinterFilament {
 	type?: string;
 }
 
+export interface PrinterNozzle {
+	c: number | null;
+	targetC?: number | null;
+	/** The tool in use right now. */
+	active?: boolean;
+}
+
 /** What every adapter reports, whatever the protocol. */
 export interface PrinterStatus {
 	state: PrinterState;
@@ -106,7 +120,10 @@ export interface PrinterStatus {
 	fileName?: string;
 	elapsedSec?: number;
 	remainingSec?: number;
+	/** The active nozzle (on a toolchanger, the tool in use). */
 	nozzleC?: number;
+	/** Every nozzle, in tool order; only set when the printer has more than one. */
+	nozzles?: PrinterNozzle[];
 	bedC?: number;
 	chamberC?: number;
 	filaments?: PrinterFilament[];
@@ -116,6 +133,15 @@ export interface PrinterStatus {
 	message?: string;
 	/** Protocol detail for debugging (never secrets). */
 	raw?: Record<string, unknown>;
+}
+
+/** Printer type for a card: "Klipper (Moonraker)", or "Snapmaker U1" for a printer with that profile. */
+export function printerTypeLabel(p: {
+	kind: PrinterKind;
+	identifiers?: Record<string, string>;
+}): string {
+	if (p.kind === 'moonraker' && p.identifiers?.profile === 'snapmaker-u1') return 'Snapmaker U1';
+	return PRINTER_KIND_INFO[p.kind].label;
 }
 
 export const OFFLINE: PrinterStatus = { state: 'offline', progress: null };

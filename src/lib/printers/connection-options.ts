@@ -4,6 +4,7 @@
  * real hardware. Browser-safe, no Node imports. The server filters nothing out: it reports
  * `available` per mode (`connectionOptionsFor`) and enforces the same rule on every route.
  */
+import { PROFILE_CATALOG_ID, SNAPMAKER_U1 } from './moonraker-profile.ts';
 import type { PrinterKind } from './status.ts';
 
 export type ConnectionKey =
@@ -12,6 +13,7 @@ export type ConnectionKey =
 	| 'octoeverywhere-klipper'
 	| 'octoeverywhere-octoprint'
 	| 'klipper-lan'
+	| 'snapmaker-u1-lan'
 	| 'octoprint-lan'
 	| 'bambu-lan'
 	| 'manual';
@@ -38,6 +40,13 @@ export interface ConnectionOption {
 	/** For `via: 'link'`: the printer type behind the link, in the maintainer's words. */
 	linkPrinterType?: 'Elegoo' | 'Klipper' | 'OctoPrint';
 	fields: ConnectionField[];
+	/**
+	 * Moonraker profile stored with the printer (`moonraker-profile.ts`): how a printer made from
+	 * this option is told apart from a generic Klipper one, and how it is edited again.
+	 */
+	profile?: string;
+	/** Catalog model the form preselects for a new printer. */
+	defaultCatalogId?: string;
 	/** Has a camera (Bambu LAN has none; Not connected has none). */
 	camera: boolean;
 	/** Offered on the hosted site (`TMT_MODE=public`): OctoEverywhere links and Not connected only. */
@@ -158,6 +167,21 @@ export const CONNECTION_OPTIONS: readonly ConnectionOption[] = [
 		via: 'lan',
 		group: 'lan',
 		fields: [name, address, port('Port (default 7125)'), apiKey(false), model],
+		camera: true,
+		hosted: false,
+		verifiedOnHardware: false
+	},
+	{
+		key: 'snapmaker-u1-lan',
+		label: 'Snapmaker U1',
+		kind: 'moonraker',
+		via: 'lan',
+		group: 'lan',
+		fields: [name, address, port('Port (default: 80, then 7125)'), apiKey(false), model],
+		profile: SNAPMAKER_U1,
+		defaultCatalogId: PROFILE_CATALOG_ID[SNAPMAKER_U1],
+		// Stock firmware publishes no webcam: the custom camera address (or a webcam Moonraker
+		// lists) is what shows a picture, as for any Klipper printer.
 		camera: true,
 		hosted: false,
 		verifiedOnHardware: false
