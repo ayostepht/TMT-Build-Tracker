@@ -45,6 +45,62 @@ export function mergeStatus(into: Obj, patch: Obj): Obj {
 	return into;
 }
 
+/** Metadata requests per connection: one at a time, spaced, and a hard cap. */
+export const META_MIN_INTERVAL_MS = 5000;
+export const META_MAX_ASKS = 20;
+
+/**
+ * Keeps a printer that changes its file name on every message from making the server fire a
+ * request each time: at most one `run` in flight, at least `minMs` between starts, at most `max`
+ * in total. `want` remembers only the latest name; it is run when the slot frees and the
+ * interval and cap allow (older wanted names are dropped).
+ */
+export class MetaQueue {
+	private wanted: string | undefined;
+	private busy = false;
+	private last = -Infinity;
+	private count = 0;
+	private timer: ReturnType<typeof setTimeout> | undefined;
+	constructor(
+		private run: (name: string) => Promise<void>,
+		private alive: () => boolean,
+		private minMs = META_MIN_INTERVAL_MS,
+		private max = META_MAX_ASKS
+	) {}
+	want(name: string) {
+		this.wanted = name;
+		this.pump();
+	}
+	stop() {
+		clearTimeout(this.timer);
+		this.timer = undefined;
+		this.wanted = undefined;
+	}
+	private pump() {
+		if (this.busy || this.timer || this.wanted === undefined || !this.alive()) return;
+		if (this.count >= this.max) return void (this.wanted = undefined);
+		const wait = this.last + this.minMs - Date.now();
+		if (wait > 0) {
+			this.timer = setTimeout(() => {
+				this.timer = undefined;
+				this.pump();
+			}, wait);
+			return;
+		}
+		const name = this.wanted;
+		this.wanted = undefined;
+		this.busy = true;
+		this.count++;
+		this.last = Date.now();
+		void this.run(name)
+			.catch(() => {})
+			.finally(() => {
+				this.busy = false;
+				this.pump();
+			});
+	}
+}
+
 /** Extruder objects in tool order: `extruder` is T1, `extruder3` is T4. */
 export const EXTRUDER_KEYS = ['extruder', 'extruder1', 'extruder2', 'extruder3'] as const;
 /** Objects only a toolchanger has; subscribed to only when the printer lists them. */
@@ -74,6 +130,12 @@ export interface FileMeta {
 }
 /** Most layers a print can plausibly have (0.01 mm layers on a 1 m part are 100000). */
 export const MAX_LAYER_COUNT = 100_000;
+
+/** A layer number from the printer: a positive whole number up to `MAX_LAYER_COUNT`, else undefined. */
+const layerNo = (v: unknown): number | undefined => {
+	const n = num(v);
+	return n !== undefined && Number.isInteger(n) && n > 0 && n <= MAX_LAYER_COUNT ? n : undefined;
+};
 
 /** Reads only the numeric fields we use, each checked; text fields are never used. */
 export function parseFileMeta(j: unknown): FileMeta | null {
@@ -157,8 +219,8 @@ export function normalizeMoonraker(st: Obj, meta?: FileMeta): PrinterStatus {
 		});
 	if (state === 'printing' || state === 'paused' || state === 'done') {
 		// Stock Snapmaker firmware reports null: then only the file's total (if known) is shown.
-		out.layer = num(info.current_layer);
-		out.totalLayers = num(info.total_layer) ?? meta?.layerCount;
+		out.layer = layerNo(info.current_layer);
+		out.totalLayers = layerNo(info.total_layer) ?? meta?.layerCount;
 		out.elapsedSec = elapsed === undefined ? undefined : Math.round(elapsed);
 		if (state !== 'done') {
 			const left = remainingSeconds(meta, frac, elapsed);
@@ -187,6 +249,7 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 	let stale: ReturnType<typeof setTimeout> | undefined;
 	let connectTimer: ReturnType<typeof setTimeout> | undefined;
 	let acc: Obj = {};
+	let metaQueue: MetaQueue | undefined;
 	const link = shareLinkFor(cfg.kind, cfg.secrets);
 	// Profile (Snapmaker U1): which ports to try with none typed, and the extra tool objects.
 	const profile = link ? null : moonrakerProfile(cfg.kind, cfg.secrets);
@@ -251,6 +314,7 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 
 	async function open() {
 		if (subj.closed) return;
+		metaQueue?.stop();
 		let named: string; // http(s) origin the REST calls go to
 		let wsBase: string;
 		let pin: SocketPin | undefined; // link: the validated public address the socket must dial
@@ -335,8 +399,8 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 		let meta: FileMeta | undefined;
 		let metaFile: string | undefined;
 		let wasActive = false;
-		const askMeta = (name: string) => {
-			void (async () => {
+		const askMeta = (name: string): Promise<void> =>
+			(async () => {
 				try {
 					const r = await guardedFetch(
 						shareLinkUrl(named, `/server/files/metadata?filename=${encodeURIComponent(name)}`),
@@ -348,6 +412,7 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 					);
 					if (isRedirect(r.status) || !r.ok) return;
 					const m = parseFileMeta(await readJsonCapped(r));
+					// A later name may be wanted by now: an answer for an older one is dropped.
 					if (!m || subj.closed || ws !== sock || metaFile !== name) return;
 					meta = m;
 					emitStatus(true);
@@ -355,7 +420,8 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 					/* no metadata: the status stays as it is */
 				}
 			})();
-		};
+		const queue = new MetaQueue(askMeta, () => !subj.closed && ws === sock);
+		metaQueue = queue;
 		const emitStatus = (fromMeta = false) => {
 			subj.emit(normalizeMoonraker(acc, meta));
 			if (fromMeta) return;
@@ -375,7 +441,7 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 			) {
 				metaFile = name;
 				meta = undefined;
-				askMeta(name);
+				queue.want(name);
 			}
 		};
 		let subscribed = false;
@@ -479,6 +545,7 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 	return {
 		status$: (cb) => subj.subscribe(cb),
 		close: () => {
+			metaQueue?.stop();
 			subj.closed = true;
 			clearInterval(ping);
 			clearTimeout(retry);

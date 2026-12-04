@@ -62,4 +62,19 @@ describe('Moonraker profile (Snapmaker U1)', () => {
 		});
 		expect(decryptSecrets(row.secretEnc).profile).toBeUndefined();
 	});
+	it('is never kept on a printer that has a share link', () => {
+		const db = setup();
+		const link = 'https://shared-testtoken12345678.octoeverywhere.com';
+		const row = createPrinter(db, 'o', 'u1', {
+			name: 'L',
+			kind: 'moonraker',
+			secrets: { shareLink: link, profile: 'snapmaker-u1' }
+		});
+		expect(decryptSecrets(row.secretEnc).profile).toBeUndefined();
+		expect(toPublic(row, true).identifiers.profile).toBeUndefined();
+		// a LAN U1 that gains a link loses the profile
+		const lan = createPrinter(db, 'o', 'u1', body({ profile: 'snapmaker-u1' }));
+		const linked = updatePrinter(db, lan.id, 'o', { secrets: { shareLink: link } });
+		expect(decryptSecrets(linked.secretEnc).profile).toBeUndefined();
+	});
 });

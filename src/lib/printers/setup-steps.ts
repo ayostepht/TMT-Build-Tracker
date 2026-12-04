@@ -90,7 +90,7 @@ export const SETUP_TEXT: Record<ConnectionKey, SetupText> = {
 			'Press Test connection, then Add printer. The app only reads status; it never starts, stops or moves the printer. This has not been confirmed on a real Snapmaker U1 yet, so please tell us how it went.',
 			'Camera: stock firmware does not publish one, so there is no picture for now. With a camera address of your own, or firmware that publishes a webcam through Moonraker, it shows as for any Klipper printer.'
 		],
-		anchor: 'klipper-moonraker'
+		anchor: 'snapmaker-u1'
 	},
 	'octoprint-lan': {
 		description: 'Live status and camera',

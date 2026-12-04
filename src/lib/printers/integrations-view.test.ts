@@ -144,6 +144,10 @@ describe('saved printers', () => {
 });
 
 describe('setup text', () => {
+	it('the Snapmaker U1 points at its own guide section', () => {
+		expect(SETUP_TEXT['snapmaker-u1-lan'].anchor).toBe('snapmaker-u1');
+		expect(guideUrl('snapmaker-u1')).toMatch(/printers\.md#snapmaker-u1$/);
+	});
 	it('every option has a description, 3 to 5 steps and a guide anchor', () => {
 		for (const o of connectionOptionsFor(false)) {
 			const t = SETUP_TEXT[o.key];

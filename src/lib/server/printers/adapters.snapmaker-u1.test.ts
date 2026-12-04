@@ -4,11 +4,14 @@
  * only: nothing here contacts a printer.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PrinterStatus } from '#lib/printers/status.ts';
 import { adapters } from './adapters';
 import {
 	MAX_LAYER_COUNT,
+	META_MAX_ASKS,
+	META_MIN_INTERVAL_MS,
+	MetaQueue,
 	normalizeMoonraker,
 	parseFileMeta,
 	remainingSeconds,
@@ -19,6 +22,7 @@ import type { AdapterHandle, PrinterConfig } from './types';
 
 const cleanup: (() => unknown)[] = [];
 afterEach(async () => {
+	vi.useRealTimers();
 	setProfilePorts(null);
 	while (cleanup.length) await cleanup.pop()!();
 });
@@ -305,9 +309,9 @@ describe('file metadata over REST', () => {
 			method: 'notify_status_update',
 			params: [{ print_stats: { filename: 'next.gcode' } }, 1]
 		});
-		await until(() => m.metaAsks.length === 2);
+		await until(() => m.metaAsks.length === 2, 9000);
 		expect(m.metaAsks[1].path).toBe('/server/files/metadata?filename=next.gcode');
-	});
+	}, 12000);
 
 	it('missing, erroring, hostile and oversized answers are silent and never retried', async () => {
 		const answers: (unknown | number)[] = [
@@ -337,5 +341,131 @@ describe('file metadata over REST', () => {
 		await until(() => seen.find((x) => x.state === 'idle'));
 		await new Promise((r) => setTimeout(r, 100));
 		expect(m.metaAsks).toEqual([]);
+	});
+});
+
+describe('metadata requests are bounded', () => {
+	/** A request that stays in flight until `finish()` is called. */
+	function queue(max = META_MAX_ASKS) {
+		const asked: string[] = [];
+		const pending: (() => void)[] = [];
+		const q = new MetaQueue(
+			(name) =>
+				new Promise<void>((r) => {
+					asked.push(name);
+					pending.push(r);
+				}),
+			() => true,
+			META_MIN_INTERVAL_MS,
+			max
+		);
+		const finish = async () => {
+			pending.shift()?.();
+			await vi.advanceTimersByTimeAsync(0);
+		};
+		return { q, asked, finish };
+	}
+
+	it('a name that changes on every message gives one in-flight request, spaced, latest name wins', async () => {
+		vi.useFakeTimers();
+		const { q, asked, finish } = queue();
+		for (let i = 0; i < 1000; i++) q.want(`f${i}.gcode`);
+		expect(asked).toEqual(['f0.gcode']); // one at once, the rest only remembered
+		await finish(); // answered, but the interval has not passed
+		for (let i = 1000; i < 2000; i++) q.want(`f${i}.gcode`);
+		expect(asked).toEqual(['f0.gcode']);
+		await vi.advanceTimersByTimeAsync(META_MIN_INTERVAL_MS);
+		expect(asked).toEqual(['f0.gcode', 'f1999.gcode']); // only the latest name
+		q.stop();
+	});
+
+	it('never more than one in flight, however slow the answer', async () => {
+		vi.useFakeTimers();
+		const { q, asked, finish } = queue();
+		q.want('a.gcode');
+		await vi.advanceTimersByTimeAsync(60_000);
+		q.want('b.gcode');
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(asked).toEqual(['a.gcode']);
+		await finish();
+		expect(asked).toEqual(['a.gcode', 'b.gcode']);
+		q.stop();
+	});
+
+	it('the cap holds', async () => {
+		vi.useFakeTimers();
+		const { q, asked, finish } = queue(3);
+		for (let i = 0; i < 10; i++) {
+			q.want(`f${i}.gcode`);
+			await vi.advanceTimersByTimeAsync(META_MIN_INTERVAL_MS);
+			await finish();
+		}
+		expect(asked).toHaveLength(3);
+		q.stop();
+	});
+
+	it('the normal case: one file per print, the next print asks again after the interval', async () => {
+		vi.useFakeTimers();
+		const { q, asked, finish } = queue();
+		q.want('a.gcode');
+		await finish();
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+		q.want('b.gcode');
+		expect(asked).toEqual(['a.gcode', 'b.gcode']);
+		await finish();
+		q.stop();
+	});
+
+	it('over a real connection, a file name that changes on every message costs one GET', async () => {
+		const m = await mock({ status: REAL_U1, metadata: () => META_OK });
+		const seen = collect(adapters.moonraker(cfg(m.ws.port)));
+		await until(() => seen.find((x) => x.state === 'printing'));
+		for (let i = 0; i < 100; i++)
+			m.ws.broadcast({
+				jsonrpc: '2.0',
+				method: 'notify_status_update',
+				params: [{ print_stats: { filename: `n${i}.gcode` } }, 1]
+			});
+		await new Promise((r) => setTimeout(r, 400));
+		expect(m.metaAsks.length).toBe(1);
+	});
+});
+const META_OK = { result: { estimated_time: 7200, layer_count: 120 } };
+
+describe('hostile numbers from the printer', () => {
+	it('temperatures outside -50..1000 are missing, in the nozzle list too', () => {
+		const s = normalizeMoonraker({
+			toolhead: { extruder: 'extruder1' },
+			extruder: { temperature: 1e308, target: -1e9 },
+			extruder1: { temperature: 200, target: 1001 },
+			heater_bed: { temperature: -51 }
+		});
+		expect(s.nozzleC).toBe(200);
+		expect(s.bedC).toBeUndefined();
+		expect(s.nozzles).toEqual([
+			{ c: null, targetC: null, active: false },
+			{ c: 200, targetC: null, active: true }
+		]);
+		expect(normalizeMoonraker({ extruder: { temperature: -50 } }).nozzleC).toBe(-50);
+		expect(normalizeMoonraker({ extruder: { temperature: 1000 } }).nozzleC).toBe(1000);
+	});
+	it('layer numbers from the printer are positive whole numbers up to the limit, else unset', () => {
+		const st = (cur: unknown, total: unknown) =>
+			normalizeMoonraker({
+				print_stats: { state: 'printing', info: { current_layer: cur, total_layer: total } }
+			});
+		expect(st(5, 120)).toMatchObject({ layer: 5, totalLayers: 120 });
+		for (const bad of [0, -3, 1.5, 1e12, MAX_LAYER_COUNT + 1, '9', NaN]) {
+			const s = st(bad, bad);
+			expect(s.layer).toBeUndefined();
+			expect(s.totalLayers).toBeUndefined();
+		}
+		// a bad printer total falls back to the file's
+		expect(
+			normalizeMoonraker(
+				{ print_stats: { state: 'printing', info: { total_layer: 1e12 } } },
+				{ layerCount: 80 }
+			).totalLayers
+		).toBe(80);
 	});
 });

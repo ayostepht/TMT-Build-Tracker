@@ -228,6 +228,8 @@ function mergeSecrets(kind: PrinterKind, current: Secrets, supplied: Secrets | u
 		if (v) next[k] = v;
 		else delete next[k];
 	}
+	// A printer reached through a link never carries the U1 profile (it is a LAN-only setting).
+	if (next[SHARE_LINK_KEY]) delete next[MOONRAKER_PROFILE_KEY];
 	return next;
 }
 

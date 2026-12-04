@@ -208,7 +208,7 @@ describe('Klipper (Moonraker) through an OctoEverywhere link', () => {
 		expect(s.progress).toBe(50);
 		expect(urls).toEqual([`wss://${HOST}/websocket?token=TOK`]);
 		// the token, then the file's metadata (once), both on https://<link>
-		await until(() => asked.length === 2);
+		await until(() => asked.length === 2 && web.hits.length === 2);
 		expect(asked[0]).toMatchObject({ hostname: HOST, port: 443, path: '/access/oneshot_token' });
 		expect(asked[1]).toMatchObject({
 			hostname: HOST,
