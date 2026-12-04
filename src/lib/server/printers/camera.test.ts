@@ -215,7 +215,7 @@ describe('camera source defaults', () => {
 		});
 		expect(err).toBeNull();
 	});
-	it('Snapmaker U1 with no port asks 80 then 7125; the empty stock list is a quiet no camera', async () => {
+	it('Snapmaker U1 with no port asks 80 then 7125; the empty stock list is the built-in still camera on the first port that answered', async () => {
 		const asked: string[] = [];
 		const fetchFn = (async (u: string) => {
 			asked.push(u);
@@ -223,11 +223,15 @@ describe('camera source defaults', () => {
 				headers: { 'content-type': 'application/json' }
 			});
 		}) as unknown as typeof fetch;
-		const none = await resolveCameraSource(
+		const stock = await resolveCameraSource(
 			t({ kind: 'moonraker', port: null, secrets: { profile: 'snapmaker-u1' } }),
 			{ fetchFn }
 		);
-		expect(none).toBeNull();
+		expect(stock).toMatchObject({
+			origin: 'snapmaker-u1',
+			stills: true,
+			urls: ['http://10.0.0.5:80/server/files/camera/monitor.jpg']
+		});
 		expect(asked).toEqual([
 			'http://10.0.0.5:80/server/webcams/list',
 			'http://10.0.0.5:7125/server/webcams/list'

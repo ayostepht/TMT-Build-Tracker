@@ -1071,7 +1071,7 @@ export interface CameraInfo {
 	supported: boolean;
 	enabled: boolean;
 	available: boolean;
-	origin: 'custom' | 'default' | 'moonraker' | 'octoprint' | null;
+	origin: 'custom' | 'default' | 'moonraker' | 'octoprint' | 'snapmaker-u1' | null;
 }
 export const printerCameraInfo = (printerId: string) =>
 	call<CameraInfo>('GET', `/api/printers/${encodeURIComponent(printerId)}/camera`);

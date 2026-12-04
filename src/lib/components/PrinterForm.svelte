@@ -116,7 +116,7 @@
 		f.kind === 'elegoo-sdcp'
 			? (defaultCameraUrl(f.kind, f.host.trim() || 'printer-address') ?? '')
 			: option?.profile
-				? 'Automatic: none on stock firmware'
+				? 'Automatic: the printer’s built-in camera'
 				: f.kind === 'moonraker'
 					? 'Automatic: the webcam set up in Klipper'
 					: 'Automatic: the webcam set in OctoPrint (needs an API key)'
