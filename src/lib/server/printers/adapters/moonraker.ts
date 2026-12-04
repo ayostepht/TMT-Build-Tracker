@@ -1,7 +1,9 @@
+import { sanePrintSeconds } from '#lib/domain/format.ts';
 import { isObj, type Obj } from '#lib/domain/guards.ts';
 /** Klipper via Moonraker: WebSocket JSON-RPC with `printer.objects.subscribe`. Read-only. */
 import type { PrinterStatus } from '#lib/printers/status.ts';
 import { shareLinkFor, shareLinkUrl } from '#lib/printers/share-link.ts';
+import { defaultPorts, moonrakerProfile, SNAPMAKER_U1 } from '#lib/printers/moonraker-profile.ts';
 import {
 	guardedFetch,
 	ipForUrl,
@@ -43,11 +45,143 @@ export function mergeStatus(into: Obj, patch: Obj): Obj {
 	return into;
 }
 
-export function normalizeMoonraker(st: Obj): PrinterStatus {
+/** Metadata requests per connection: one at a time, spaced, and a hard cap. */
+export const META_MIN_INTERVAL_MS = 5000;
+export const META_MAX_ASKS = 20;
+
+/**
+ * Keeps a printer that changes its file name on every message from making the server fire a
+ * request each time: at most one `run` in flight, at least `minMs` between starts, at most `max`
+ * in total. `want` remembers only the latest name; it is run when the slot frees and the
+ * interval and cap allow (older wanted names are dropped).
+ */
+export class MetaQueue {
+	private wanted: string | undefined;
+	private busy = false;
+	private last = -Infinity;
+	private count = 0;
+	private timer: ReturnType<typeof setTimeout> | undefined;
+	constructor(
+		private run: (name: string) => Promise<void>,
+		private alive: () => boolean,
+		private minMs = META_MIN_INTERVAL_MS,
+		private max = META_MAX_ASKS
+	) {}
+	want(name: string) {
+		this.wanted = name;
+		this.pump();
+	}
+	stop() {
+		clearTimeout(this.timer);
+		this.timer = undefined;
+		this.wanted = undefined;
+	}
+	private pump() {
+		if (this.busy || this.timer || this.wanted === undefined || !this.alive()) return;
+		if (this.count >= this.max) return void (this.wanted = undefined);
+		const wait = this.last + this.minMs - Date.now();
+		if (wait > 0) {
+			this.timer = setTimeout(() => {
+				this.timer = undefined;
+				this.pump();
+			}, wait);
+			return;
+		}
+		const name = this.wanted;
+		this.wanted = undefined;
+		this.busy = true;
+		this.count++;
+		this.last = Date.now();
+		void this.run(name)
+			.catch(() => {})
+			.finally(() => {
+				this.busy = false;
+				this.pump();
+			});
+	}
+}
+
+/** Extruder objects in tool order: `extruder` is T1, `extruder3` is T4. */
+export const EXTRUDER_KEYS = ['extruder', 'extruder1', 'extruder2', 'extruder3'] as const;
+/** Objects only a toolchanger has; subscribed to only when the printer lists them. */
+const TOOL_OBJECTS = ['extruder1', 'extruder2', 'extruder3', 'toolhead'] as const;
+const BASE_OBJECTS = {
+	print_stats: null,
+	display_status: null,
+	virtual_sdcard: null,
+	extruder: ['temperature', 'target'],
+	heater_bed: ['temperature', 'target']
+};
+/** What the extra objects are asked for (the real ones carry about 20 more keys we do not need). */
+const toolObjects = (listed: Set<string>): Obj => {
+	const o: Obj = {};
+	for (const k of TOOL_OBJECTS) {
+		if (!listed.has(k)) continue;
+		o[k] = k === 'toolhead' ? ['extruder'] : ['temperature', 'target'];
+	}
+	return o;
+};
+
+/** The few numbers read from a file's slicer metadata (`/server/files/metadata`). */
+export interface FileMeta {
+	/** Slicer's estimated print time, seconds. */
+	estimatedSec?: number;
+	layerCount?: number;
+}
+/** Most layers a print can plausibly have (0.01 mm layers on a 1 m part are 100000). */
+export const MAX_LAYER_COUNT = 100_000;
+
+/** A layer number from the printer: a positive whole number up to `MAX_LAYER_COUNT`, else undefined. */
+const layerNo = (v: unknown): number | undefined => {
+	const n = num(v);
+	return n !== undefined && Number.isInteger(n) && n > 0 && n <= MAX_LAYER_COUNT ? n : undefined;
+};
+
+/** Reads only the numeric fields we use, each checked; text fields are never used. */
+export function parseFileMeta(j: unknown): FileMeta | null {
+	const r = isObj(j) && isObj(j.result) ? j.result : null;
+	if (!r) return null;
+	const out: FileMeta = {};
+	const est = num(r.estimated_time);
+	// Same bounds as `sanePrintSeconds`: more than 0 and at most 30 days.
+	if (est !== undefined && sanePrintSeconds(0, est) !== null) out.estimatedSec = Math.round(est);
+	const lc = num(r.layer_count);
+	if (lc !== undefined && Number.isInteger(lc) && lc > 0 && lc <= MAX_LAYER_COUNT)
+		out.layerCount = lc;
+	return out.estimatedSec === undefined && out.layerCount === undefined ? null : out;
+}
+
+/**
+ * Time left. With a slicer estimate: `estimate * (1 - progress)` (progress as the printer reports
+ * it), or `estimate - print_duration` when there is no progress; clamped to 0..estimate. Without
+ * one: elapsed / progress extrapolation (today's behaviour).
+ */
+export function remainingSeconds(
+	meta: FileMeta | undefined,
+	frac: number | undefined,
+	elapsed: number | undefined
+): number | undefined {
+	const est = meta?.estimatedSec;
+	if (est !== undefined) {
+		if (frac !== undefined) return Math.round(Math.min(est, Math.max(0, est * (1 - frac))));
+		if (elapsed !== undefined) return Math.round(Math.min(est, Math.max(0, est - elapsed)));
+		return undefined;
+	}
+	if (elapsed && frac && frac > 0.01) return Math.max(0, Math.round(elapsed / frac - elapsed));
+	return undefined;
+}
+
+export function normalizeMoonraker(st: Obj, meta?: FileMeta): PrinterStatus {
 	const ps = isObj(st.print_stats) ? st.print_stats : {};
 	const ds = isObj(st.display_status) ? st.display_status : {};
 	const vs = isObj(st.virtual_sdcard) ? st.virtual_sdcard : {};
-	const ex = isObj(st.extruder) ? st.extruder : {};
+	// The active tool: `toolhead.extruder` names it (a toolchanger); else the one extruder.
+	const th = isObj(st.toolhead) ? st.toolhead : {};
+	const activeKey =
+		typeof th.extruder === 'string' && (EXTRUDER_KEYS as readonly string[]).includes(th.extruder)
+			? th.extruder
+			: 'extruder';
+	const ex = isObj(st[activeKey]) ? (st[activeKey] as Obj) : {};
 	const hb = isObj(st.heater_bed) ? st.heater_bed : {};
 	const info = isObj(ps.info) ? ps.info : {};
 	const st0 = typeof ps.state === 'string' ? ps.state : 'standby';
@@ -73,17 +207,38 @@ export function normalizeMoonraker(st: Obj): PrinterStatus {
 		nozzleC: temp(ex.temperature),
 		bedC: temp(hb.temperature)
 	};
+	const present = EXTRUDER_KEYS.filter((k) => isObj(st[k]));
+	if (present.length > 1)
+		out.nozzles = present.map((k) => {
+			const e = st[k] as Obj;
+			return {
+				c: temp(e.temperature) ?? null,
+				targetC: temp(e.target) ?? null,
+				active: k === activeKey
+			};
+		});
 	if (state === 'printing' || state === 'paused' || state === 'done') {
-		out.layer = num(info.current_layer);
-		out.totalLayers = num(info.total_layer);
+		// Stock Snapmaker firmware reports null: then only the file's total (if known) is shown.
+		out.layer = layerNo(info.current_layer);
+		out.totalLayers = layerNo(info.total_layer) ?? meta?.layerCount;
 		out.elapsedSec = elapsed === undefined ? undefined : Math.round(elapsed);
-		if (state !== 'done' && elapsed && frac && frac > 0.01)
-			out.remainingSec = Math.max(0, Math.round(elapsed / frac - elapsed));
+		if (state !== 'done') {
+			const left = remainingSeconds(meta, frac, elapsed);
+			if (left !== undefined) out.remainingSec = left;
+		}
 	}
 	if (st0 === 'cancelled') out.cancelled = true;
 	if (state === 'error') out.message = safeText(ps.message, 200) || 'Klipper error';
 	return out;
 }
+
+let portOverride: Record<string, readonly number[]> | null = null;
+/** Test seam: replace a profile's default ports (port 80 cannot be bound by a test). */
+export function setProfilePorts(p: Record<string, readonly number[]> | null) {
+	portOverride = p;
+}
+const portsFor = (profile: string | null): readonly number[] =>
+	(profile && portOverride?.[profile]) || defaultPorts(profile);
 
 export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 	const subj = new StatusSubject();
@@ -94,12 +249,23 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 	let stale: ReturnType<typeof setTimeout> | undefined;
 	let connectTimer: ReturnType<typeof setTimeout> | undefined;
 	let acc: Obj = {};
+	let metaQueue: MetaQueue | undefined;
+	const link = shareLinkFor(cfg.kind, cfg.secrets);
+	// Profile (Snapmaker U1): which ports to try with none typed, and the extra tool objects.
+	const profile = link ? null : moonrakerProfile(cfg.kind, cfg.secrets);
+	const ports = cfg.port ? [cfg.port] : portsFor(profile);
+	let portAt = 0;
+	let gotData = false; // a valid message arrived on the current connection
 	const hostile = new HostileGuard();
 	// OctoEverywhere shared link: https/wss to the link host (the web interface's own paths), no
 	// port. A relay that hangs up must not be re-dialled every few seconds, so `attempt` resets
 	// only once a valid message arrived and the delays are the slower `linkBackoff` ones.
-	const link = shareLinkFor(cfg.kind, cfg.secrets);
-	const delay = (extra = 0) => (link ? linkBackoff(attempt++) : backoff(attempt++ + extra));
+	const delay = (extra = 0) => {
+		// A connection that never produced a message: try the next port (U1 without a typed port).
+		if (!gotData && ports.length > 1) portAt = (portAt + 1) % ports.length;
+		gotData = false;
+		return link ? linkBackoff(attempt++) : backoff(attempt++ + extra);
+	};
 
 	/**
 	 * Close the socket we hold (it hung, or went silent) and retry on the normal backoff; through a
@@ -148,6 +314,7 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 
 	async function open() {
 		if (subj.closed) return;
+		metaQueue?.stop();
 		let named: string; // http(s) origin the REST calls go to
 		let wsBase: string;
 		let pin: SocketPin | undefined; // link: the validated public address the socket must dial
@@ -161,8 +328,9 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 				wsBase = `wss://${link.host}`;
 			} else {
 				const t = await resolveAllowed(cfg.host);
-				named = `http://${ipForUrl(t.host)}:${cfg.port ?? 7125}`; // keeps the Host header; guardedFetch pins the IP
-				wsBase = `ws://${ipForUrl(t.ip)}:${cfg.port ?? 7125}`;
+				const port = ports[portAt];
+				named = `http://${ipForUrl(t.host)}:${port}`; // keeps the Host header; guardedFetch pins the IP
+				wsBase = `ws://${ipForUrl(t.ip)}:${port}`;
 			}
 		} catch (e) {
 			if (subj.closed) return;
@@ -226,27 +394,87 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 				Math.max(hostile.trip(), link ? linkBackoff(attempt++) : 0)
 			);
 		};
+		// Slicer metadata of the file being printed: asked once per file name per connection (a
+		// reconnect asks again), never on later status updates. Any failure is silent.
+		let meta: FileMeta | undefined;
+		let metaFile: string | undefined;
+		let wasActive = false;
+		const askMeta = (name: string): Promise<void> =>
+			(async () => {
+				try {
+					const r = await guardedFetch(
+						shareLinkUrl(named, `/server/files/metadata?filename=${encodeURIComponent(name)}`),
+						{
+							headers: cfg.secrets.apiKey ? { 'X-Api-Key': cfg.secrets.apiKey } : {},
+							signal: AbortSignal.timeout(5000),
+							...(link ? { allowShareLink: true } : {})
+						}
+					);
+					if (isRedirect(r.status) || !r.ok) return;
+					const m = parseFileMeta(await readJsonCapped(r));
+					// A later name may be wanted by now: an answer for an older one is dropped.
+					if (!m || subj.closed || ws !== sock || metaFile !== name) return;
+					meta = m;
+					emitStatus(true);
+				} catch {
+					/* no metadata: the status stays as it is */
+				}
+			})();
+		const queue = new MetaQueue(askMeta, () => !subj.closed && ws === sock);
+		metaQueue = queue;
+		const emitStatus = (fromMeta = false) => {
+			subj.emit(normalizeMoonraker(acc, meta));
+			if (fromMeta) return;
+			const ps = isObj(acc.print_stats) ? acc.print_stats : {};
+			const name = ps.filename;
+			const nowActive = ps.state === 'printing' || ps.state === 'paused';
+			// A new print (also of the same file name, which may have been re-sliced) or a new name.
+			const fresh = nowActive && (!wasActive || name !== metaFile);
+			wasActive = nowActive;
+			if (
+				fresh &&
+				typeof name === 'string' &&
+				name &&
+				name.length <= 255 &&
+				// eslint-disable-next-line no-control-regex
+				!/[\u0000-\u001f]/.test(name)
+			) {
+				metaFile = name;
+				meta = undefined;
+				queue.want(name);
+			}
+		};
+		let subscribed = false;
+		let withTools = false;
+		let listTimer: ReturnType<typeof setTimeout> | undefined;
+		const subscribe = (listed: Set<string>) => {
+			if (subscribed || ws !== sock) return;
+			subscribed = true;
+			clearTimeout(listTimer);
+			const tools = toolObjects(listed);
+			withTools = Object.keys(tools).length > 0;
+			sock.send(
+				JSON.stringify({
+					jsonrpc: '2.0',
+					method: 'printer.objects.subscribe',
+					params: { objects: { ...BASE_OBJECTS, ...tools } },
+					id: 1
+				})
+			);
+		};
 		sock.onopen = () => {
 			clearTimeout(connectTimer);
 			if (!link) attempt = 0;
 			acc = {};
 			armStale();
-			sock.send(
-				JSON.stringify({
-					jsonrpc: '2.0',
-					method: 'printer.objects.subscribe',
-					params: {
-						objects: {
-							print_stats: null,
-							display_status: null,
-							virtual_sdcard: null,
-							extruder: ['temperature', 'target'],
-							heater_bed: ['temperature', 'target']
-						}
-					},
-					id: 1
-				})
-			);
+			gotData = false;
+			if (profile === SNAPMAKER_U1) {
+				// Ask which objects exist first: an unknown one can fail the whole subscribe. If the
+				// list never comes (or fails) the plain subscribe goes out after a short wait.
+				sock.send(JSON.stringify({ jsonrpc: '2.0', method: 'printer.objects.list', id: 3 }));
+				clearTimeout(listTimer);
+				listTimer = setTimeout(() => subscribe(new Set()), 4000);
+			} else subscribe(new Set());
 			clearInterval(ping);
 			ping = setInterval(() => {
 				if (sock.readyState === 1)
@@ -271,20 +499,36 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 			const m: unknown = JSON.parse(data);
 			if (!isObj(m)) return;
 			attempt = 0;
+			gotData = true;
 			hostile.good();
 			armStale();
-			if (m.id === 1 && isObj(m.result) && isObj(m.result.status)) {
+			if (m.id === 3) {
+				// printer.objects.list: only the (capped) names that are tool objects matter.
+				const names = isObj(m.result) && Array.isArray(m.result.objects) ? m.result.objects : [];
+				subscribe(new Set(names.slice(0, 1000).filter((n): n is string => typeof n === 'string')));
+			} else if (m.id === 1 && isObj(m.error) && withTools) {
+				// The subscribe with the extra objects was refused: ask for the plain set instead.
+				withTools = false;
+				sock.send(
+					JSON.stringify({
+						jsonrpc: '2.0',
+						method: 'printer.objects.subscribe',
+						params: { objects: BASE_OBJECTS },
+						id: 1
+					})
+				);
+			} else if (m.id === 1 && isObj(m.result) && isObj(m.result.status)) {
 				acc = mergeStatus({}, m.result.status);
-				subj.emit(normalizeMoonraker(acc));
+				emitStatus();
 			} else if (
 				m.method === 'notify_status_update' &&
 				Array.isArray(m.params) &&
 				isObj(m.params[0])
 			) {
 				mergeStatus(acc, m.params[0]);
-				subj.emit(normalizeMoonraker(acc));
+				emitStatus();
 			} else if (m.id === 2 && subj.current?.state === 'offline') {
-				subj.emit(normalizeMoonraker(acc));
+				emitStatus();
 			}
 		};
 		sock.onerror = () => {};
@@ -301,6 +545,7 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 	return {
 		status$: (cb) => subj.subscribe(cb),
 		close: () => {
+			metaQueue?.stop();
 			subj.closed = true;
 			clearInterval(ping);
 			clearTimeout(retry);

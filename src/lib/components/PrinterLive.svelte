@@ -93,11 +93,18 @@
 	<div class="facts">
 		{#if live?.layer !== undefined && live.totalLayers}<span data-testid="live-layer"
 				>Layer {live.layer} / {live.totalLayers}</span
+			>{:else if live?.totalLayers}<span data-testid="live-layer">{live.totalLayers} layers</span
 			>{/if}
 		{#if live?.remainingSec !== undefined}<span data-testid="live-left"
 				>{fmtRemaining(live.remainingSec)} left</span
 			>{/if}
-		{#if live?.nozzleC !== undefined}<span>Nozzle {Math.round(live.nozzleC)}°</span>{/if}
+		{#if live?.nozzles && live.nozzles.length > 1}
+			{#each live.nozzles as n, i (i)}
+				<span class:act={n.active} title={n.active ? 'In use' : undefined} data-testid="live-nozzle"
+					>T{i + 1} {n.c == null ? '–' : `${Math.round(n.c)}°`}</span
+				>
+			{/each}
+		{:else if live?.nozzleC !== undefined}<span>Nozzle {Math.round(live.nozzleC)}°</span>{/if}
 		{#if live?.bedC !== undefined}<span>Bed {Math.round(live.bedC)}°</span>{/if}
 		{#if ctx.canEdit}<button class="btn ghost sm" type="button" disabled={busy} onclick={unlink}
 				>Not this plate</button
@@ -188,5 +195,9 @@
 		font-size: var(--fs-sm);
 		color: var(--muted);
 		align-items: center;
+	}
+	.facts .act {
+		color: var(--ink);
+		font-weight: 600;
 	}
 </style>

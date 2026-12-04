@@ -422,6 +422,18 @@ Route each to the agent named in brackets.
   aligned on `main` (component-level; moving the rule to `.btn.ghost` in `app.css` is an
   optional follow-up [design-studio-ui]); nothing shows a toast without changing data, so toast-over-dialog was checked with a
   synthetic toast (fine on phone and desktop).
+- **Snapmaker U1** [printers] (2026-12-04): stock firmware is supported in the self-hosted
+  edition through the Moonraker adapter (option `snapmaker-u1-lan`, experimental): status,
+  T1 to T4 nozzle temperatures, port 80 then 7125. Checked by the maintainer on a real stock
+  U1 with read-only requests (Moonraker answers on both ports without a key, four extruders,
+  `toolhead.extruder` names the active one, layer numbers are null, the webcam list is
+  empty); the app itself has not run against it yet, so `verifiedOnHardware` stays false
+  until the maintainer tries the `edge` image. Every Moonraker printer now takes time left
+  and the layer total from the file's slicer metadata. Next: the stock camera (stills after
+  `camera.start_monitor` over the WebSocket, kept alive while someone watches; the
+  maintainer allowed the call, see Ground rules). Later ideas: loaded filament colours and
+  tool mapping from `print_task_config`, `machine_state_manager` states, mDNS discovery
+  (`_snapmaker._tcp`), the nozzle list for multi-extruder generic Klipper, a current layer.
 - **Printers** [printers]: #42 fixed (2026-11-14): the build layout keeps one context across
   in-app build-to-build navigation, and the printer store was cached per context with a
   fixed build, so the next build's Now printing card lost its live panel and camera until

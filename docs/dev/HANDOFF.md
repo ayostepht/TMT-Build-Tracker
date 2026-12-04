@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-_Updated 2026-12-03. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
+_Updated 2026-12-04. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
 `docs/dev/STATUS.md`._
 
 ## Rules in force right now
@@ -17,6 +17,29 @@ _Updated 2026-12-03. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
+- **Snapmaker U1 (in flight, 2026-12-04).** The maintainer got a U1 on stock firmware and
+  asked for support in the self-hosted edition first (stock firmware cannot run
+  OctoEverywhere, so nothing for the hosted edition yet). **#139** (branch
+  `claude/focused-lamport-lgobl4` into `edge`): the "Snapmaker U1" LAN option on the
+  Moonraker adapter (profile marker, port 80 then 7125, T1 to T4 nozzles), slicer time and
+  layer total from file metadata for every Moonraker printer, guide, changelog. Verifier
+  green (check, lint, 2614 unit tests, build, 11 printer e2e specs), security review done
+  (its three findings fixed in the pull request). No migration. Merge it once CI is green,
+  then the maintainer tries the `edge` image against their printer; `verifiedOnHardware`
+  stays false until they confirm.
+  **Decided by the maintainer (2026-12-04):** the U1 camera wake call
+  (`camera.start_monitor` over the Moonraker WebSocket) is allowed; `CLAUDE.md` Ground
+  rules and the `printers` / `security-reviewer` agent files say so (in #139). **Next slice:
+  the stock camera** [printers, then security-reviewer]: while someone watches, send the
+  wake call over the socket (params `{"domain":"lan","interval":0,"req_id":<id>}`, repeated
+  every few seconds; it answers "Method not found" over HTTP) and read the roughly 1 fps
+  still at `/server/files/camera/monitor.jpg`; feed the existing camera hub, stop when the
+  last viewer leaves; allow-list the call in one place; add the U1 row to the guide's "what
+  the app sends" table in the same pull request. None of this has been seen working on the
+  maintainer's printer: ask them to try it. Research notes (Snapmaker's `u1-moonraker`
+  `repeater.py`, two Home Assistant integrations) are summarised in STATUS "Snapmaker U1".
+  This cloud session cannot reach the maintainer's network; they run read-only `curl`
+  checks on request.
 - **Issue #113 "custom parts" is done in both editions** (2026-11-24). Here, all merged
   into `edge`: #114 (fd48d08; migration `0005_custom_pieces`; restorable "Not printing";
   "Add a custom part" from a .3mf), #117 (8a62302; migration `0006_custom_library`; saved
@@ -191,7 +214,7 @@ _Updated 2026-12-03. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   reading of sliced 3MF files over the upload limit with a stall watchdog on uploads (its
   #50): here the limit is 1024 MB, so only the size pre-check and the no-stall handling
   would matter. Offer it to the maintainer.
-- **Next step:** the maintainer tries r70 on the test copy (`edge` f9b7cc1, deployed
+- **Next step:** merge #139 when CI is green, then the U1 camera slice (above). Also still open: the maintainer tries r70 on the test copy (`edge` f9b7cc1, deployed
   2026-12-03): mapping an upload plate to a custom part (#136), the upload review default and
   started warning (#129), whether the build total time is right after a print template (#130),
   custom parts in the setup wizard and Studio drafts (#126), and a big sliced 3MF upload

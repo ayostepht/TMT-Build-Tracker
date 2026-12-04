@@ -215,6 +215,31 @@ describe('camera source defaults', () => {
 		});
 		expect(err).toBeNull();
 	});
+	it('Snapmaker U1 with no port asks 80 then 7125; the empty stock list is a quiet no camera', async () => {
+		const asked: string[] = [];
+		const fetchFn = (async (u: string) => {
+			asked.push(u);
+			return new Response(JSON.stringify({ result: { webcams: [] } }), {
+				headers: { 'content-type': 'application/json' }
+			});
+		}) as unknown as typeof fetch;
+		const none = await resolveCameraSource(
+			t({ kind: 'moonraker', port: null, secrets: { profile: 'snapmaker-u1' } }),
+			{ fetchFn }
+		);
+		expect(none).toBeNull();
+		expect(asked).toEqual([
+			'http://10.0.0.5:80/server/webcams/list',
+			'http://10.0.0.5:7125/server/webcams/list'
+		]);
+		// a typed port is the only one asked
+		asked.length = 0;
+		await resolveCameraSource(
+			t({ kind: 'moonraker', port: 7126, secrets: { profile: 'snapmaker-u1' } }),
+			{ fetchFn }
+		);
+		expect(asked).toEqual(['http://10.0.0.5:7126/server/webcams/list']);
+	});
 	it('OctoPrint: webcam settings with the API key, else none', async () => {
 		const seen: { url?: string; headers?: unknown } = {};
 		const payload = {

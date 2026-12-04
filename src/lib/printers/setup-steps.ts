@@ -81,6 +81,17 @@ export const SETUP_TEXT: Record<ConnectionKey, SetupText> = {
 		],
 		anchor: 'klipper-moonraker'
 	},
+	'snapmaker-u1-lan': {
+		description: 'Live status of all four nozzles',
+		steps: [
+			'Stock firmware works: nothing needs to be installed on the printer. The printer and the computer that runs this app must be on the same network.',
+			'Find the printer’s IP address on its touchscreen (look in its network or Wi-Fi settings) or in your router’s list of devices.',
+			'Enter the address below. Leave the port empty (the app tries 80, then 7125) and the API key empty: a home network does not need one.',
+			'Press Test connection, then Add printer. The app only reads status; it never starts, stops or moves the printer. This has not been confirmed on a real Snapmaker U1 yet, so please tell us how it went.',
+			'Camera: stock firmware does not publish one, so there is no picture for now. With a camera address of your own, or firmware that publishes a webcam through Moonraker, it shows as for any Klipper printer.'
+		],
+		anchor: 'snapmaker-u1'
+	},
 	'octoprint-lan': {
 		description: 'Live status and camera',
 		steps: [

@@ -12,7 +12,7 @@ import { PRINTER_KINDS } from './status.ts';
 import { SETUP_TEXT, guideUrl, PRINTER_GUIDE_URL } from './setup-steps.ts';
 
 describe('chooser groups', () => {
-	it('groups in order: your network (4), OctoEverywhere (1 card, 3 types), Not connected', () => {
+	it('groups in order: your network (5), OctoEverywhere (1 card, 3 types), Not connected', () => {
 		const g = chooserGroups(connectionOptionsFor(false));
 		expect(g.map((x) => x.title)).toEqual([
 			'On your network',
@@ -22,6 +22,7 @@ describe('chooser groups', () => {
 		expect(g[0].entries.map((e) => e.id)).toEqual([
 			'elegoo-lan',
 			'klipper-lan',
+			'snapmaker-u1-lan',
 			'octoprint-lan',
 			'bambu-lan'
 		]);
@@ -52,6 +53,7 @@ describe('chooser groups', () => {
 		expect(by).toEqual({
 			'elegoo-lan': false,
 			'klipper-lan': true,
+			'snapmaker-u1-lan': true,
 			'octoprint-lan': true,
 			'bambu-lan': true,
 			octoeverywhere: false,
@@ -72,6 +74,7 @@ describe('chooser groups', () => {
 		expect(by).toEqual({
 			'elegoo-lan': 'Live status and camera',
 			'klipper-lan': 'Live status and camera',
+			'snapmaker-u1-lan': 'Live status of all four nozzles',
 			'octoprint-lan': 'Live status and camera',
 			'bambu-lan': 'Live status, no camera',
 			octoeverywhere: 'For Elegoo, Klipper or OctoPrint, from anywhere',
@@ -94,6 +97,25 @@ describe('saved printers', () => {
 		expect(optionForPrinter(opts, { kind: 'moonraker', connection: 'lan' })?.key).toBe(
 			'klipper-lan'
 		);
+		// A Moonraker printer saved with the U1 profile edits as the U1; one without it (every printer
+		// saved before profiles existed) stays a generic Klipper printer.
+		expect(
+			optionForPrinter(opts, {
+				kind: 'moonraker',
+				connection: 'lan',
+				identifiers: { profile: 'snapmaker-u1' }
+			})?.key
+		).toBe('snapmaker-u1-lan');
+		expect(
+			optionForPrinter(opts, { kind: 'moonraker', connection: 'lan', identifiers: {} })?.key
+		).toBe('klipper-lan');
+		expect(
+			optionForPrinter(opts, {
+				kind: 'moonraker',
+				connection: 'lan',
+				identifiers: { profile: 'something-else' }
+			})?.key
+		).toBe('klipper-lan');
 		expect(optionForPrinter(opts, { kind: 'manual', connection: 'manual' })?.key).toBe('manual');
 		expect(optionForPrinter(opts, { kind: 'bambu-lan', connection: 'lan' })?.key).toBe('bambu-lan');
 	});
@@ -105,6 +127,16 @@ describe('saved printers', () => {
 		expect(connectionLabel({ kind: 'elegoo-sdcp', connection: 'lan' })).toBe(
 			'Elegoo · on your network'
 		);
+		expect(
+			connectionLabel({
+				kind: 'moonraker',
+				connection: 'lan',
+				identifiers: { profile: 'snapmaker-u1' }
+			})
+		).toBe('Snapmaker U1 · on your network');
+		expect(connectionLabel({ kind: 'moonraker', connection: 'lan' })).toBe(
+			'Klipper · on your network'
+		);
 		expect(hasConnectedPrinter([{ connection: 'manual' }])).toBe(false);
 		expect(hasConnectedPrinter([])).toBe(false);
 		expect(hasConnectedPrinter([{ connection: 'manual' }, { connection: 'link' }])).toBe(true);
@@ -112,6 +144,10 @@ describe('saved printers', () => {
 });
 
 describe('setup text', () => {
+	it('the Snapmaker U1 points at its own guide section', () => {
+		expect(SETUP_TEXT['snapmaker-u1-lan'].anchor).toBe('snapmaker-u1');
+		expect(guideUrl('snapmaker-u1')).toMatch(/printers\.md#snapmaker-u1$/);
+	});
 	it('every option has a description, 3 to 5 steps and a guide anchor', () => {
 		for (const o of connectionOptionsFor(false)) {
 			const t = SETUP_TEXT[o.key];

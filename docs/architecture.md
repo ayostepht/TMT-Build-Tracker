@@ -517,7 +517,9 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
 
 - Read-only adapters (Elegoo SDCP, Moonraker, OctoPrint, Bambu LAN) in
   `src/lib/server/printers/`. The only write: Elegoo SDCP Cmd 386 `{"Enable":1}` via
-  `sdcpEnvelope` (`adapters/sdcp.ts`, `SDCP_ALLOWED_COMMANDS = [386]`).
+  `sdcpEnvelope` (`adapters/sdcp.ts`, `SDCP_ALLOWED_COMMANDS = [386]`). A second camera-on call, the
+  Snapmaker U1's `camera.start_monitor`, is allowed by the ground rule since 2026-12-04 but
+  not implemented yet.
 - **Camera:** `printers.camera_url` (override) + `camera_enabled`. Defaults at runtime
   (`camera-source.ts`): Elegoo `http://<host>:3031/video`; Moonraker
   `/server/webcams/list`; OctoPrint webcam settings; Bambu unsupported. Hub `camera.ts`
@@ -529,6 +531,27 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   Cmd 386: the enabler is sent before the first connect and on non-2xx/stall, throttled to
   once per 30 s per printer. UI: `CameraTile` on the Now printing card, collapsible
   (remembered as `tmt-camera-collapsed:<id>`, no requests while collapsed).
+- **Snapmaker U1 (stock firmware):** a Moonraker printer with a non-secret `profile`
+  (`snapmaker-u1`, `src/lib/printers/moonraker-profile.ts`) kept in `secretEnc` and reported as
+  `identifiers.profile`; no schema change. The connection option `snapmaker-u1-lan` sets it,
+  `optionForPrinter` / `connectionLabel` read it, `parsePrinterInput` rejects unknown values and
+  `mergeSecrets` drops it on other kinds and whenever a share link is present. With no port
+  typed the adapter and the webcam list try 80, then 7125 (the port only flips after a
+  connection that produced no valid message). On connect the U1 sends `printer.objects.list`,
+  then also subscribes to `extruder1..3` and `toolhead` when listed (a refused subscribe is
+  resent with the plain set); generic Klipper sends what it always did. `PrinterStatus.nozzles`
+  (`{c, targetC, active}[]`, only with more than one extruder) feeds the T1 to T4 line on
+  `PrinterCard` / `PrinterLive`; `nozzleC` is the tool named by `toolhead.extruder`. Stock
+  firmware publishes no webcam (empty list = quiet "no camera") and reports no layer numbers.
+- **Moonraker file metadata (every Moonraker printer, links included):** `MetaQueue` in
+  `adapters/moonraker.ts` asks `GET /server/files/metadata` once per new file name (one in
+  flight, 5 s apart, 20 per connection, silent on any failure) and reads only
+  `estimated_time` and `layer_count`. Time left is `estimate x (1 - progress)` (without
+  progress: `estimate - print_duration`), else the old elapsed / progress extrapolation; the
+  layer total falls back to `layer_count`; the current layer is never guessed from Z (the
+  card then reads "120 layers"). `temp()` (`types.ts`) drops values outside -50..1000 C and
+  printer layer numbers must be whole and at most `MAX_LAYER_COUNT`. The supervisor's
+  write-throttle key includes the layer total.
 - **Jobs:** the supervisor emits a `job` event on job create/link/finish. Link/expect take
   optional `partSlugs` on per-part plates. Dismissing a job with no logged run releases its
   Printing parts (`printer.job.release`). Auto-link needs plate numbers in file names.

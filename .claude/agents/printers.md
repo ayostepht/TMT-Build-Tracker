@@ -16,6 +16,10 @@ Your section: `docs/architecture.md` → "Printers and camera".
 - Every SDCP request goes through `sdcpEnvelope` (`adapters/sdcp.ts`): reads Cmd 0/1 with
   `{}`, writes only `SDCP_ALLOWED_COMMANDS = [386]` with exactly `{ Enable: 1 }`. Never
   widen it or add a write path to another adapter. If a task needs control, stop and report.
+- One more allowed call (maintainer, 2026-12-04): the Snapmaker U1 camera wake,
+  `camera.start_monitor` over the Moonraker WebSocket, sent only for the U1 option and only
+  from one named, allow-listed place (like `SDCP_ALLOWED_COMMANDS`). No other Moonraker
+  method that changes anything, and never `printer.gcode.script`.
 - No tests against a real printer unless the brief says so. Use `mock-sdcp.ts` and
   `mock-camera.ts`; real probes are opt-in (`TMT_REAL_ELEGOO`).
 

@@ -16,6 +16,7 @@ OctoEverywhere and OctoPrint are different things with similar names. OctoEveryw
 
 - **In regular use on a real printer:** Elegoo on your network, and Elegoo through an OctoEverywhere link (Centauri Carbon).
 - **Not yet run against real printers by the project:** Klipper (Moonraker), OctoPrint and Bambu Lab LAN mode on the network, and Klipper and OctoPrint through an OctoEverywhere link.
+- **Snapmaker U1:** its requests were checked on a real stock U1 with read-only requests, but the app itself has not yet been run end to end against one.
 - **Not yet confirmed:** whether an OctoEverywhere link carries everything Klipper and OctoPrint need (Moonraker's WebSocket, OctoPrint's status requests and the camera) is expected from OctoEverywhere's documentation but has not been checked.
 
 If you try one of these, please report what worked and what did not in the [issue tracker](https://github.com/ayostepht/TMT-Build-Tracker/issues).
@@ -27,7 +28,8 @@ The app reads status. It never moves, heats, pauses, stops or starts anything, a
 | Brand               | What the app sends                                                                                                                  |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Elegoo (SDCP)       | Status refresh (Cmd 0) and attributes refresh (Cmd 1), both with empty data, and one command, Cmd 386 `{"Enable":1}`: camera on.    |
-| Klipper (Moonraker) | A `printer.objects.subscribe` request and `server.info`: both only read.                                                            |
+| Klipper (Moonraker) | `printer.objects.subscribe`, `server.info` and, once per print, one `GET /server/files/metadata` for the file: all only read.       |
+| Snapmaker U1        | The same as Klipper, plus `printer.objects.list` to see which nozzles exist: all only read.                                         |
 | OctoPrint           | HTTP `GET` requests (`/api/job`, `/api/printer`) with your API key.                                                                 |
 | Bambu Lab (LAN)     | Subscribes to the printer's report topic and publishes the `pushall` request, which only asks the printer to resend its full state. |
 | Not connected       | Nothing. The app never contacts it.                                                                                                 |
@@ -73,11 +75,26 @@ If you already use OctoEverywhere with the printer, you can use its existing con
 
 ## Klipper (Moonraker)
 
-Not yet run against a real printer by the project. Choose **Klipper (Moonraker)** under **Add a printer**. Moonraker's WebSocket on port 7125 (the default). Add the printer with its IP address. The API key is optional: leave it empty when Moonraker trusts your network (in Moonraker's configuration the machine running this app must be a trusted client), and enter it if Moonraker requires one. The camera address is taken from the webcam list Moonraker reports; you can set your own, which must be on the same address as the printer.
+Not yet run against a real printer by the project. Choose **Klipper (Moonraker)** under **Add a printer**. Moonraker's WebSocket on port 7125 (the default). Add the printer with its IP address. The API key is optional: leave it empty when Moonraker trusts your network (in Moonraker's configuration the machine running this app must be a trusted client), and enter it if Moonraker requires one. The camera address is taken from the webcam list Moonraker reports; you can set your own, which must be on the same address as the printer. The app also reads the slicer's time estimate and layer count from the printing file's metadata on the printer (one extra read-only request per print): time left uses that estimate, and the card shows the layer total (for example "120 layers") when the printer does not report the current layer. This also applies through an OctoEverywhere link.
 
 ### Klipper (Moonraker) through an OctoEverywhere shared link
 
 Not yet run against a real printer by the project. You need Klipper with OctoEverywhere's companion installed and linked to your OctoEverywhere account, and a shared connection created there. Then, instead of the printer's address, paste an OctoEverywhere **shared link** (the same kind of link as for Elegoo above: `https://shared-<token>.octoeverywhere.com`, stored encrypted, shown once). Status uses the link's Moonraker WebSocket and the camera comes from the link too. Leave the API key empty unless Moonraker requires one. The app asks the link more gently than a local connection and backs off when it does not answer. This works on a hosted site.
+
+## Snapmaker U1
+
+Not yet run end to end against a real printer by the project. The U1's own Moonraker was checked on a stock U1 with read-only requests: it answers on ports 80 and 7125 without a key, reports its four nozzles and which one is active, reports no layer numbers and publishes no webcam. Choose **Snapmaker U1** under **Add a printer** (on your network; it does not work on a hosted site).
+
+1. Stock firmware works: nothing needs to be installed on the printer. The printer and the computer that runs this app must be on the same network.
+2. Find the printer's IP address on its touchscreen (network or Wi-Fi settings) or in your router's list of devices.
+3. Enter the name and address. Leave the port empty (the app tries 80, then 7125) and the API key empty: a home network does not need one. The model is preselected.
+4. Press **Test connection**, then **Add printer**.
+
+**What you get:** state, file name, progress, time left, and bed and nozzle temperatures. All four nozzles show as T1 to T4 with the active one highlighted. Time left uses the slicer's estimate from the printing file, and the card shows the layer total (for example "120 layers") because the U1 does not report the current layer. This is the same file-metadata read as for any Klipper printer (see below).
+
+**What you don't get:** no camera on stock firmware in this version, because the printer publishes no webcam. A camera address of your own, or firmware that publishes a webcam through Moonraker, works as for any Klipper printer. No OctoEverywhere link: OctoEverywhere needs a program installed on the printer, which a stock U1 does not have, so a hosted site cannot connect one. You can still add it there as **Not connected**.
+
+**If it does not connect:** a 401 (unauthorized) means this app's machine is outside the printer's trusted home-network ranges. Create an API key in the printer's web interface and enter it in the form. If the address is right and nothing answers, see [Troubleshooting](troubleshooting.md). Please tell us how it went in the [issue tracker](https://github.com/ayostepht/TMT-Build-Tracker/issues).
 
 ## OctoPrint
 
