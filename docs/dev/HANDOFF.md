@@ -17,19 +17,20 @@ _Updated 2026-12-05. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
-- **Spoolman per printer (2026-12-05), open: #144** (branch `claude/optimistic-pascal-pc71m3`,
-  into `edge`; no migration). The maintainer asked to choose per printer whether the app
-  writes to Spoolman (their U1's slicer updates Spoolman itself, their CC1's does not). Each
-  printer gets "Spoolman weights for prints on this printer" in the Spoolman card on the
-  Integrations page: same as the chapter, this app, or something else. Verifier gate passed on
-  6e7fd22 (check, lint, 2670 unit tests, build, 8 e2e specs); security review: no High or
-  Medium. Mock Spoolman only. Left: CI green on the head commit, then merge (own pull
-  request), deploy the `edge` image to the test copy with the maintainer's OK, and the
-  maintainer tries it with their real Spoolman. Known limits, told to the maintainer: runs
-  match a printer by name (a rename or a duplicate name falls back to the chapter's choice; a
-  printer id on runs would fix it and needs a migration), a switch to "This app" is not
-  retroactive, the one-off pre-link deduction follows the chapter's choice, and a frozen run
-  can hide a few pending grams in Spare. The hosted edition has no Spoolman, so no port.
+- **Spoolman per printer (2026-12-05). Merged: #144** (ca79efc, into `edge`; no migration).
+  The maintainer asked to choose per printer whether the app writes to Spoolman (their U1's
+  slicer updates Spoolman itself, their CC1's does not). Each printer gets "Spoolman weights
+  for prints on this printer" in the Spoolman card on the Integrations page: same as the
+  chapter, this app, or something else. Verifier gate, security review (no High or Medium)
+  and CI passed. Mock Spoolman only. Left: deploy the `edge` image to the test copy with the
+  maintainer's OK (not asked yet), then the maintainer tries it with their real Spoolman
+  (chapter on "This app", U1 on "Something else"). Known limits, told to the maintainer:
+  runs match a printer by name (a rename or a duplicate name falls back to the chapter's
+  choice; a printer id on runs would fix it and needs a migration), a switch to "This app"
+  is not retroactive, the one-off pre-link deduction follows the chapter's choice, and a
+  frozen run can hide a few pending grams in Spare. The hosted edition has no Spoolman, so
+  no port. Branch `claude/optimistic-pascal-pc71m3` holds a merge of `edge` plus this
+  handoff only.
 - **Snapmaker U1 (2026-12-04).** The maintainer got a U1 on stock firmware and asked for
   support in the self-hosted edition first (stock firmware cannot run OctoEverywhere, so
   nothing for the hosted edition yet). **Merged: #139** (dec12f7): the "Snapmaker U1" LAN
