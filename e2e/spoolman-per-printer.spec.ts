@@ -149,15 +149,13 @@ test.describe('Spoolman per printer', () => {
 		page
 	}) => {
 		test.setTimeout(120_000);
-		const { chapterUrl, buildId, role, ids } = await setup(page, 'spp-app');
+		const { chapterUrl, buildId, orgId, role, ids } = await setup(page, 'spp-app');
 		await connect(page, chapterUrl);
 		await page.getByTestId(`spoolman-printer-${ids['Printer B']}`).selectOption('other');
 		await expect(page.getByTestId(`spoolman-printer-${ids['Printer B']}`)).toHaveValue('other');
 		await expect
 			.poll(async () => {
-				const r = await page.request.get(
-					`/api/spoolman?org=${new URL(page.url()).pathname.split('/')[2]}`
-				);
+				const r = await page.request.get(`/api/spoolman?org=${orgId}`);
 				return (await r.json()).settings?.spoolmanKeptByPrinter?.[ids['Printer B']];
 			})
 			.toBe('other');
