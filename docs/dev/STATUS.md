@@ -258,7 +258,7 @@ plates, no warnings, export guard clean; 457.5 h from the maintainer's sliced fi
 
 Route each to the agent named in brackets.
 
-- **Spoolman per printer** (#144, open 2026-12-05; no migration) [printers]: the choice is in
+- **Spoolman per printer** (#144, merged into `edge` 2026-12-05 as ca79efc; no migration; not on the test copy yet) [printers]: the choice is in
   `organization_settings.settings.spoolmanKeptByPrinter` by printer id (no key = the
   chapter's `spoolmanKeptBy`), owner-only through `PUT /api/spoolman`. A run finds its printer
   by name (`keptByForRun`); `syncLocked` and Spare use the run's effective choice. Mock-tested
