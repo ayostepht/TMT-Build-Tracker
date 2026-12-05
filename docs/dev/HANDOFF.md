@@ -28,8 +28,15 @@ _Updated 2026-12-05. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   choice; a printer id on runs would fix it and needs a migration), a switch to "This app"
   is not retroactive, the one-off pre-link deduction follows the chapter's choice, and a
   frozen run can hide a few pending grams in Spare. The hosted edition has no Spoolman, so
-  no port. Branch `claude/optimistic-pascal-pc71m3` holds a merge of `edge` plus this
-  handoff only.
+  no port.
+  **Maintainer, 2026-12-05, on r72:** set-up worked and looks good. Still open: they are
+  waiting for a print on the U1 (set to "Something else") to finish, to confirm nothing is
+  written to Spoolman for it; ask how it went. They also checked the U1's progress on a real
+  print: the app showed 25% where the printer's own screen showed 19%. The app's figure
+  matched elapsed time against the sliced time and the layer count, and the printer's own
+  figure cannot be read on stock firmware, so they accept it as good enough: no change
+  wanted. Not yet said: whether that print was linked to a build plate as a job (asked),
+  which is what `verifiedOnHardware` for `snapmaker-u1-lan` waits for.
 - **Snapmaker U1 (2026-12-04).** The maintainer got a U1 on stock firmware and asked for
   support in the self-hosted edition first (stock firmware cannot run OctoEverywhere, so
   nothing for the hosted edition yet). **Merged: #139** (dec12f7): the "Snapmaker U1" LAN
