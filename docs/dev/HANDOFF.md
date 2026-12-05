@@ -52,8 +52,7 @@ _Updated 2026-12-05. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   build plate and "behaved exactly like the CC1"; progress read 25% against the printer's
   own 19%, accepted (see above). On the maintainer's word the option is marked verified:
   `verifiedOnHardware: true` for `snapmaker-u1-lan`, no Experimental tag, the "not yet
-  confirmed" wording gone from the setup steps, guide and changelog (pull request from
-  `claude/optimistic-pascal-pc71m3`; see "Next step").
+  confirmed" wording gone from the setup steps, guide and changelog. Merged: #148 (a78c188, into `edge`; no migration; not on the test copy yet, deploy with the maintainer's OK).
   **Coming:** the maintainer will flash the common modified firmware on the U1 ("it won't
   take any function away, it just adds features") and run more tests: expect a better
   camera stream (the adapter already prefers a webcam published through Moonraker and then
