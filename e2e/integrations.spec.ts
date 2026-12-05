@@ -51,17 +51,16 @@ test('the chooser renders every option from the options endpoint with its two la
 	for (const id of CARDS) await expect(page.getByTestId(`option-${id}`)).toBeVisible();
 	await expect(chooser.locator('button[data-testid^="option-"]')).toHaveCount(CARDS.length);
 
-	// One quiet "Experimental" tag, exactly on the four LAN options that are not verified.
+	// One quiet "Experimental" tag, exactly on the three LAN options that are not verified.
 	const experimental = opts.connectionOptions
 		.filter((o) => o.group === 'lan' && !o.verifiedOnHardware)
 		.map((o) => o.key);
-	expect(experimental.sort()).toEqual([
-		'bambu-lan',
-		'klipper-lan',
-		'octoprint-lan',
-		'snapmaker-u1-lan'
-	]);
-	await expect(chooser.getByTestId('experimental-tag')).toHaveCount(4);
+	expect(experimental.sort()).toEqual(['bambu-lan', 'klipper-lan', 'octoprint-lan']);
+	await expect(chooser.getByTestId('experimental-tag')).toHaveCount(3);
+	// The Snapmaker U1 has been run on a real printer: no tag.
+	await expect(
+		page.getByTestId('option-snapmaker-u1-lan').getByTestId('experimental-tag')
+	).toHaveCount(0);
 	for (const id of CARDS) {
 		const row = page.getByTestId(`option-${id}`);
 		await expect(row.getByTestId('experimental-tag')).toHaveCount(
