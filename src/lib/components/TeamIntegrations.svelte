@@ -224,7 +224,7 @@
 				{#if s.spoolmanUrl && store.printers.length}
 					<fieldset class="ti-kept" data-testid="spoolman-printers" disabled={!canEdit || busy}>
 						<legend>Spoolman weights for prints on this printer</legend>
-						<p class="muted" data-testid="spoolman-printer-help">
+						<p class="muted" data-testid="spoolman-printers-help">
 							This app: logged grams are taken off the linked spool. Something else: your slicer or
 							printer updates Spoolman, and the app never changes a weight for prints on that
 							printer.
