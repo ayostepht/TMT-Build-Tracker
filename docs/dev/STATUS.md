@@ -432,7 +432,7 @@ Route each to the agent named in brackets.
   optional follow-up [design-studio-ui]); nothing shows a toast without changing data, so toast-over-dialog was checked with a
   synthetic toast (fine on phone and desktop).
 - **Snapmaker U1** [printers] (2026-12-04): stock firmware is supported in the self-hosted
-  edition through the Moonraker adapter (option `snapmaker-u1-lan`, verified on the maintainer's real stock U1 2026-12-05: connect, camera, a print linked to its plate; progress is the app's own from time, 25% against the printer's 19%, accepted): status,
+  edition through the Moonraker adapter (option `snapmaker-u1-lan`, verified on the maintainer's real stock U1 2026-12-05, #148 a78c188: connect, camera, a print linked to its plate; progress is the app's own from time, 25% against the printer's 19%, accepted): status,
   T1 to T4 nozzle temperatures, port 80 then 7125. Checked by the maintainer on a real stock
   U1 with read-only requests (Moonraker answers on both ports without a key, four extruders,
   `toolhead.extruder` names the active one, layer numbers are null, the webcam list is
