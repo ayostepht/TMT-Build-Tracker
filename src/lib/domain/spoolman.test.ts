@@ -6,6 +6,8 @@ import {
 	haveGramsOf,
 	isDeductibleRun,
 	isPreLinkRun,
+	keptByForRun,
+	keptByPrinterName,
 	readSpoolmanStock,
 	runCountsForDeduction
 } from './spoolman.ts';
@@ -178,5 +180,94 @@ describe('filamentStats while linked', () => {
 		const s = stat(build(sm({ stock: null })));
 		expect(s.haveSource).toBe('unknown');
 		expect(s.short).toBe(false);
+	});
+});
+
+describe('keptByForRun', () => {
+	const by = { 'Printer A': 'app', 'Printer B': 'other' } as const;
+	it('a printer with its own choice wins over the workspace', () => {
+		expect(keptByForRun({ printer: 'Printer A' }, { workspace: 'other', byPrinterName: by })).toBe(
+			'app'
+		);
+		expect(keptByForRun({ printer: ' Printer B ' }, { workspace: 'app', byPrinterName: by })).toBe(
+			'other'
+		);
+	});
+	it('no printer, an unknown name or no overrides follow the workspace', () => {
+		for (const printer of [null, '', '  ', 'Printer C', 'printer a', 'toString'])
+			expect(keptByForRun({ printer }, { workspace: 'app', byPrinterName: by })).toBe('app');
+		expect(keptByForRun({ printer: 'Printer A' }, { workspace: 'other' })).toBe('other');
+		expect(keptByForRun({ printer: 'Printer A' }, { workspace: 'other', byPrinterName: {} })).toBe(
+			'other'
+		);
+	});
+});
+
+describe('keptByPrinterName', () => {
+	it('maps by trimmed name and drops printers with no choice', () => {
+		expect(
+			keptByPrinterName(
+				[
+					{ id: 'a', name: 'Printer A ' },
+					{ id: 'b', name: 'Printer B' }
+				],
+				{ a: 'app' }
+			)
+		).toEqual({ 'Printer A': 'app' });
+	});
+	it('two printers sharing a name that disagree fall back to the workspace', () => {
+		const ps = [
+			{ id: 'a', name: 'Same' },
+			{ id: 'b', name: 'Same' }
+		];
+		expect(keptByPrinterName(ps, { a: 'app', b: 'other' })).toEqual({});
+		expect(keptByPrinterName(ps, { a: 'app' })).toEqual({});
+		expect(keptByPrinterName(ps, { a: 'app', b: 'app' })).toEqual({ Same: 'app' });
+	});
+});
+
+describe('Spare with per-printer choices', () => {
+	const mixedView = (workspace: 'app' | 'other', byPrinter?: Record<string, 'app' | 'other'>) => {
+		const v = makeView();
+		const plate = v.plates.find((p) => !p.perPartRuns && p.parts.length)!;
+		const key = v.parts.find((p) => p.slug === plate.parts[0])!.role;
+		v.runs = [
+			run({ plateNumber: plate.number, date: '2026-03-12', grams: 50, printer: 'Printer A' }),
+			run({ plateNumber: plate.number, date: '2026-03-13', grams: 30, printer: 'Printer B' }),
+			run({ plateNumber: plate.number, date: '2026-03-14', grams: 20, printer: null })
+		];
+		v.spoolman = {
+			configured: true,
+			keptBy: workspace,
+			...(byPrinter ? { keptByPrinter: byPrinter } : {})
+		};
+		v.filaments = v.filaments.map((f) =>
+			f.key === key ? { ...f, spoolman: sm({ keptBy: workspace }) } : f
+		);
+		return { v, key };
+	};
+	const used = (v: BuildView, key: string) =>
+		filamentStats(v).find((s) => s.role === key)!.usedForSpare;
+
+	it('without overrides the numbers are the workspace-wide ones', () => {
+		const a = mixedView('app');
+		expect(used(a.v, a.key)).toBe(100);
+		const o = mixedView('other');
+		expect(used(o.v, o.key)).toBe(0);
+	});
+	it('workspace app, one printer on something else: its runs are not subtracted', () => {
+		const m = mixedView('app', { 'Printer B': 'other' });
+		expect(used(m.v, m.key)).toBe(70);
+	});
+	it('workspace other, one printer on this app: only its runs are subtracted', () => {
+		const m = mixedView('other', { 'Printer A': 'app' });
+		expect(used(m.v, m.key)).toBe(50);
+	});
+	it('what the ledger already delivered is taken off the pending grams', () => {
+		const m = mixedView('other', { 'Printer A': 'app' });
+		m.v.filaments = m.v.filaments.map((f) =>
+			f.key === m.key ? { ...f, spoolman: sm({ keptBy: 'other', deductedG: 50 }) } : f
+		);
+		expect(used(m.v, m.key)).toBe(0);
 	});
 });

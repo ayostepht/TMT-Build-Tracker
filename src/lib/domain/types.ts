@@ -71,6 +71,8 @@ export interface RoleSpoolman {
 	linkedAt: number | null;
 	/** Workspace "kept up to date by" mode, copied here so one slot can be read alone. */
 	keptBy: SpoolmanKeptBy;
+	/** Some printer is set differently from the workspace default, so the weights are kept up to date per printer. */
+	keptByMixed?: boolean;
 	/** Other builds of this workspace linked to the same Spoolman filament ("Shared with N other builds"). */
 	sharedWith: number;
 	/** Cached stock; null when the filament was never fetched. */
@@ -87,7 +89,14 @@ export interface RoleSpoolman {
 export interface BuildSpoolman {
 	/** A Spoolman address is saved for the workspace. */
 	configured: boolean;
+	/** The workspace default: what a printer set to "Same as the workspace" (and a run with no known printer) follows. */
 	keptBy: SpoolmanKeptBy;
+	/**
+	 * Per-printer overrides by printer NAME (a run stores the name): a printer set to 'app' or 'other'.
+	 * Absent / missing name = follows `keptBy`. Names that two printers share with different choices
+	 * are left out (they fall back to `keptBy`).
+	 */
+	keptByPrinter?: Record<string, SpoolmanKeptBy>;
 }
 
 /** A filament slot in this build: a template role with the build's chosen filament. */

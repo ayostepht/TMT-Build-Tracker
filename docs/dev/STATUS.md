@@ -258,6 +258,15 @@ plates, no warnings, export guard clean; 457.5 h from the maintainer's sliced fi
 
 Route each to the agent named in brackets.
 
+- **Spoolman per printer** (#144, open 2026-12-05; no migration) [printers]: the choice is in
+  `organization_settings.settings.spoolmanKeptByPrinter` by printer id (no key = the
+  chapter's `spoolmanKeptBy`), owner-only through `PUT /api/spoolman`. A run finds its printer
+  by name (`keptByForRun`); `syncLocked` and Spare use the run's effective choice. Mock-tested
+  only (`e2e/spoolman-per-printer.spec.ts`). Follow-ups if asked for: a printer id on
+  `print_runs` so a rename or a duplicate name cannot change which runs are covered
+  (migration, [kit-and-startup] then [printers]); Spare's `deductedG` is per slot, so a frozen
+  run on a printer now set to "Something else" can hide a few pending grams of another run; a
+  switch to "This app" is not retroactive; the one-off pre-link deduction follows the chapter.
 - **Print some pieces of a part** (#93, merged into `edge` 2026-11-20 as 3c6ea33, and #95, 2026-11-21 as 005f5ad; migration
   `0004_piece_prints`, additive; on the test copy since r64, #95 and #96 since r65): a part made of several pieces (Harness and Straps, 9
   pieces) has "Print some pieces…" in its row's status menu in every grouping (2026-11-23, superseding #95's "one button"): pick pieces (all ticked by default), mark them printing
