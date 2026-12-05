@@ -14,9 +14,8 @@ OctoEverywhere and OctoPrint are different things with similar names. OctoEveryw
 
 ## What works how well
 
-- **In regular use on a real printer:** Elegoo on your network, and Elegoo through an OctoEverywhere link (Centauri Carbon).
+- **In regular use on a real printer:** Elegoo on your network, Elegoo through an OctoEverywhere link (Centauri Carbon), and the Snapmaker U1 on your network (stock firmware: status, a print linked to its plate, and the built-in camera).
 - **Not yet run against real printers by the project:** Klipper (Moonraker), OctoPrint and Bambu Lab LAN mode on the network, and Klipper and OctoPrint through an OctoEverywhere link.
-- **Snapmaker U1:** its status requests were checked on a real stock U1 with read-only requests, but the app itself has not yet been run end to end against one, and the camera call is not yet confirmed on a real printer.
 - **Not yet confirmed:** whether an OctoEverywhere link carries everything Klipper and OctoPrint need (Moonraker's WebSocket, OctoPrint's status requests and the camera) is expected from OctoEverywhere's documentation but has not been checked.
 
 If you try one of these, please report what worked and what did not in the [issue tracker](https://github.com/ayostepht/TMT-Build-Tracker/issues).
@@ -98,7 +97,7 @@ How it works: stock firmware only writes camera pictures while a client keeps as
 
 If you set a camera address of your own, or the printer's firmware publishes a webcam through Moonraker (for example community firmware with a real stream), that camera is used instead and no wake call is sent.
 
-Not yet confirmed on a real U1: the wake call and the picture path come from Snapmaker's published firmware source. If the tile says "Camera unavailable", please tell us in the issue tracker.
+The progress percentage is worked out by the app from the slicer's time estimate and can differ by a few points from the printer's own screen, which stock firmware does not let the app read. If the tile says "Camera unavailable", please tell us in the issue tracker.
 
 **What you don't get:** an OctoEverywhere link, so a hosted site cannot connect a stock U1 (or show its camera): OctoEverywhere needs a program installed on the printer, which a stock U1 does not have. You can still add it there as **Not connected**.
 

@@ -87,7 +87,7 @@ export const SETUP_TEXT: Record<ConnectionKey, SetupText> = {
 			'Stock firmware works: nothing needs to be installed on the printer. The printer and the computer that runs this app must be on the same network.',
 			'Find the printer’s IP address on its touchscreen (look in its network or Wi-Fi settings) or in your router’s list of devices.',
 			'Enter the address below. Leave the port empty (the app tries 80, then 7125) and the API key empty: a home network does not need one.',
-			'Press Test connection, then Add printer. The app only reads status; it never starts, stops or moves the printer (the camera, below, is the one exception). This has not been confirmed on a real Snapmaker U1 yet, so please tell us how it went.',
+			'Press Test connection, then Add printer. The app only reads status; it never starts, stops or moves the printer (the camera, below, is the one exception). The progress percentage is worked out by the app from elapsed and sliced time, so it can differ a little from the printer’s own screen.',
 			'Camera: the printer’s built-in camera shows as a picture that updates about once a second while you watch, with nothing to install and no camera address needed. To do that the app asks the printer to switch its camera on, the one thing it ever sends that is not a read. A camera address of your own, or firmware that publishes a webcam through Moonraker, is used instead.'
 		],
 		anchor: 'snapmaker-u1'
