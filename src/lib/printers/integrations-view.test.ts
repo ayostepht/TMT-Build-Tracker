@@ -47,13 +47,13 @@ describe('chooser groups', () => {
 		expect(hostedLabel(false)).toBe('Needs the app on your own network');
 	});
 
-	it('only Klipper, OctoPrint and Bambu on the network are experimental', () => {
+	it('only Klipper, OctoPrint and Bambu on the network are experimental (not the Snapmaker U1)', () => {
 		const g = chooserGroups(connectionOptionsFor(false));
 		const by = Object.fromEntries(g.flatMap((x) => x.entries).map((e) => [e.id, e.experimental]));
 		expect(by).toEqual({
 			'elegoo-lan': false,
 			'klipper-lan': true,
-			'snapmaker-u1-lan': true,
+			'snapmaker-u1-lan': false,
 			'octoprint-lan': true,
 			'bambu-lan': true,
 			octoeverywhere: false,

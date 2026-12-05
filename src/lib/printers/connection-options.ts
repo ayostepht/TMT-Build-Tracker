@@ -184,7 +184,7 @@ export const CONNECTION_OPTIONS: readonly ConnectionOption[] = [
 		// lists) is what shows a picture, as for any Klipper printer.
 		camera: true,
 		hosted: false,
-		verifiedOnHardware: false
+		verifiedOnHardware: true
 	},
 	{
 		key: 'octoprint-lan',

@@ -35,8 +35,7 @@ _Updated 2026-12-05. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   print: the app showed 25% where the printer's own screen showed 19%. The app's figure
   matched elapsed time against the sliced time and the layer count, and the printer's own
   figure cannot be read on stock firmware, so they accept it as good enough: no change
-  wanted. Not yet said: whether that print was linked to a build plate as a job (asked),
-  which is what `verifiedOnHardware` for `snapmaker-u1-lan` waits for.
+  wanted. The Spoolman result for that U1 print is still not reported: ask.
 - **Snapmaker U1 (2026-12-04).** The maintainer got a U1 on stock firmware and asked for
   support in the self-hosted edition first (stock firmware cannot run OctoEverywhere, so
   nothing for the hosted edition yet). **Merged: #139** (dec12f7): the "Snapmaker U1" LAN
@@ -48,21 +47,19 @@ _Updated 2026-12-05. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   requests went through the verifier and a security review. The `edge` image holds both.
   Branch `claude/focused-lamport-lgobl4` holds merges of `edge` (a force-push to restart it
   was refused in the cloud session); it has nothing unmerged apart from this handoff.
-  **Maintainer on their real stock U1 (2026-12-04, `edge` image):** the printer was added
-  and showed up, the camera tile showed the picture and "Test camera" worked, so the wake
-  call and the picture path are right. They were printing something that is not a TMT part,
-  so job linking, time left and the layer total on a real build plate are not checked yet:
-  they will say when they have. Once they confirm, set `verifiedOnHardware: true` for
-  `snapmaker-u1-lan` [printers] and drop the "not yet confirmed" wording from the setup
-  steps, guide and changelog [printers, release-pwa]. The paragraph below predates this.
-  **Not seen on a real printer yet:** the app against the U1 at all, and everything about
-  the camera (the call's params, the picture path, how long the camera stays awake, whether
-  the wake socket must stay open). On the test copy since r71 (2026-12-04), now r72. The maintainer tries it there:
-  add the U1, check time left on a real print, open the camera tile and "Test camera". If
-  the tile reads "Camera unavailable" ("Camera answered 404"), the wake had no effect:
-  ask for a read-only `curl` of `/server/files/camera/monitor.jpg` and start from the
-  research notes in STATUS "Snapmaker U1". `verifiedOnHardware` stays false until they
-  confirm. This cloud session cannot reach the maintainer's network.
+  **Verified on the maintainer's real stock U1 (2026-12-04 and 12-05, `edge` image):** the
+  printer connects, the camera tile and "Test camera" work, and a real print linked to its
+  build plate and "behaved exactly like the CC1"; progress read 25% against the printer's
+  own 19%, accepted (see above). On the maintainer's word the option is marked verified:
+  `verifiedOnHardware: true` for `snapmaker-u1-lan`, no Experimental tag, the "not yet
+  confirmed" wording gone from the setup steps, guide and changelog (pull request from
+  `claude/optimistic-pascal-pc71m3`; see "Next step").
+  **Coming:** the maintainer will flash the common modified firmware on the U1 ("it won't
+  take any function away, it just adds features") and run more tests: expect a better
+  camera stream (the adapter already prefers a webcam published through Moonraker and then
+  sends no wake call; not seen on hardware), maybe the printer's own progress and current
+  layer, filament colours, and OctoEverywhere (which would open the hosted edition). Keep
+  stock and modified firmware documented separately if they differ.
   Later ideas (STATUS): loaded filament colours and tool mapping, machine states, mDNS
   discovery, a current layer, the nozzle list for multi-extruder generic Klipper. Lint in a
   checkout that holds an agent worktree under `.claude/worktrees/` fails in prettier
