@@ -664,6 +664,16 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   `pendingExpected(db, org, buildId?)`. A disabled printer reads "Monitoring stopped";
   buttons "Stop monitoring" / "Resume monitoring".
 
+- **Spoolman per printer (unreleased):** `organization_settings.settings.spoolmanKeptByPrinter`
+  (printer id → `'app' | 'other'`; no key = follow the workspace's `spoolmanKeptBy`; pruned in
+  `DELETE /api/printers/[id]`; written owner-only through `PUT /api/spoolman`, UI in
+  `TeamIntegrations.svelte`). A run resolves its printer by name (`print_runs.printer`) with
+  `keptByForRun` in `domain/spoolman.ts`; no name, no match or two same-named printers that
+  disagree fall back to the workspace. `syncLocked` uses the run's effective choice in place of
+  `spoolmanAutoDeduct`; a run that stops being eligible keeps its ledger grams and is topped up
+  when eligible again. `BuildSpoolman.keptByPrinter` (by name) feeds `linkedAppRunGrams`, so
+  Spare subtracts only undelivered post-link runs on app-kept printers; `RoleSpoolman.keptByMixed`
+  drives the "per printer" slot line. The one-off pre-link deduction still follows the workspace.
 - **Spoolman filaments (#59, unreleased):** modules `spoolman/{lock,cache,engine,link,suggest,
 mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (in-process,
   per workspace), ledger `[spool, g, role]`, `runCountsForDeduction`, auto-advance to the next
