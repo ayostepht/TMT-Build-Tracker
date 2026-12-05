@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, runMigrations, type Db } from './db';
-import { organization, organizationSettings, spoolmanCache } from './db/schema';
+import { organization, organizationSettings, printers, spoolmanCache } from './db/schema';
 import {
 	getDeductions,
+	getKeptByPrinterName,
 	getOrgSettings,
 	ledgerRole,
 	prelinkLedgerKey,
 	setDeduction,
-	setOrgSettings
+	setOrgSettings,
+	setPrinterKeptBy
 } from './org-settings';
 import { eq } from 'drizzle-orm';
 
@@ -108,5 +110,38 @@ describe('spoolman_cache', () => {
 		expect(
 			db.select().from(spoolmanCache).where(eq(spoolmanCache.organizationId, 'org1')).all()
 		).toHaveLength(1);
+	});
+});
+
+describe('spoolmanKeptByPrinter', () => {
+	const addPrinter = (id: string, name: string) =>
+		db
+			.insert(printers)
+			.values({ id, organizationId: 'org1', name, kind: 'moonraker', host: 'printer.example.test' })
+			.run();
+	it('starts empty and is set, cleared and left alone by workspace changes', () => {
+		expect(getOrgSettings(db, 'org1').spoolmanKeptByPrinter).toEqual({});
+		setPrinterKeptBy(db, 'org1', 'p1', 'other');
+		setPrinterKeptBy(db, 'org1', 'p2', 'app');
+		setOrgSettings(db, 'org1', { spoolmanKeptBy: 'app' });
+		expect(getOrgSettings(db, 'org1').spoolmanKeptByPrinter).toEqual({ p1: 'other', p2: 'app' });
+		setPrinterKeptBy(db, 'org1', 'p1', null);
+		expect(getOrgSettings(db, 'org1').spoolmanKeptByPrinter).toEqual({ p2: 'app' });
+	});
+	it('ignores junk in the stored json', () => {
+		db.insert(organizationSettings)
+			.values({
+				organizationId: 'org1',
+				settings: { spoolmanKeptByPrinter: { a: 'app', b: 'maybe', c: 3 } }
+			})
+			.run();
+		expect(getOrgSettings(db, 'org1').spoolmanKeptByPrinter).toEqual({ a: 'app' });
+	});
+	it('maps to printer names, skipping printers that no longer exist', () => {
+		addPrinter('p1', 'Printer A');
+		addPrinter('p2', 'Printer B');
+		setPrinterKeptBy(db, 'org1', 'p1', 'other');
+		setPrinterKeptBy(db, 'org1', 'gone', 'app');
+		expect(getKeptByPrinterName(db, 'org1')).toEqual({ 'Printer A': 'other' });
 	});
 });

@@ -62,7 +62,13 @@ import {
 } from '../db/schema';
 import { normalizeRole } from '../access';
 import { fromCacheData } from '../spoolman/client';
-import { getDeductions, getOrgSettings, ledgerRole, prelinkLedgerKey } from '../org-settings';
+import {
+	getDeductions,
+	getKeptByPrinterName,
+	getOrgSettings,
+	ledgerRole,
+	prelinkLedgerKey
+} from '../org-settings';
 import { layoutBed } from '#lib/printers/layout-bed.ts';
 
 function defaultLayoutKey(db: Db, templateId: string): string | null {
@@ -167,7 +173,12 @@ export function startedBuildIds(db: Db, buildIds: string[]): Set<string> {
  */
 function attachSpoolman(db: Db, view: BuildView, orgId: string): void {
 	const cfg = getOrgSettings(db, orgId);
-	view.spoolman = { configured: !!cfg.spoolmanUrl, keptBy: cfg.spoolmanKeptBy };
+	const byPrinter = cfg.spoolmanUrl ? getKeptByPrinterName(db, orgId, cfg) : {};
+	view.spoolman = {
+		configured: !!cfg.spoolmanUrl,
+		keptBy: cfg.spoolmanKeptBy,
+		...(Object.keys(byPrinter).length ? { keptByPrinter: byPrinter } : {})
+	};
 	const links = new Map(
 		db
 			.select()
@@ -278,6 +289,9 @@ function attachSpoolman(db: Db, view: BuildView, orgId: string): void {
 			spoolId: f.spoolmanSpoolId,
 			linkedAt,
 			keptBy: cfg.spoolmanKeptBy,
+			...(Object.values(byPrinter).some((v) => v !== cfg.spoolmanKeptBy)
+				? { keptByMixed: true }
+				: {}),
 			sharedWith: filamentId != null ? (shared.get(filamentId)?.size ?? 0) : 0,
 			stock: c
 				? readSpoolmanStock(

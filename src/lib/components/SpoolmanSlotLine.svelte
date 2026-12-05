@@ -131,7 +131,9 @@
 						>Shared with {sp.sharedWith} other build{sp.sharedWith === 1 ? '' : 's'}</span
 					>
 				{/if}
-				{#if sp?.keptBy === 'other'}<span>Weights kept up to date elsewhere</span>{/if}
+				{#if sp?.keptByMixed}<span data-testid="spoolman-kept-mixed"
+						>Weights kept up to date per printer</span
+					>{:else if sp?.keptBy === 'other'}<span>Weights kept up to date elsewhere</span>{/if}
 			</div>
 			{#if sp && sp.preLinkLoggedG > 0 && sp.prelinkDeductedG <= 0 && sp.keptBy === 'app' && canEdit}
 				<div class="note" data-testid="spoolman-prelink-note">

@@ -12,7 +12,13 @@ import { isPieceRun, printingPieces, runTargets } from './actions.ts';
 import { isCustomPlate, partBySlug } from './custom.ts';
 import { fmtH } from './format.ts';
 import { paceOf, type Pace } from './pace.ts';
-import { haveGramsOf, isDeductibleRun, isPreLinkRun, isSpoolmanLinked } from './spoolman.ts';
+import {
+	haveGramsOf,
+	isDeductibleRun,
+	isPreLinkRun,
+	isSpoolmanLinked,
+	keptByForRun
+} from './spoolman.ts';
 import type {
 	BuildView,
 	FilamentRole,
@@ -211,6 +217,29 @@ export function linkedRunGrams(
 		else postG += g;
 	}
 	return { preG: Math.round(preG * 10) / 10, postG: Math.round(postG * 10) / 10 };
+}
+
+/**
+ * The part of `postG` that is the app's to deliver: post-link runs on a printer the app keeps
+ * Spoolman up to date for (`keptByForRun`: the printer's choice, else the workspace's). Runs on a
+ * "something else" printer are already in Spoolman's weight. Pure.
+ */
+export function linkedAppRunGrams(
+	view: BuildView,
+	role: string,
+	linkedAt: number | null | undefined
+): number {
+	const sp = view.spoolman;
+	let g = 0;
+	for (const r of view.runs) {
+		if (!isDeductibleRun(r) || isPreLinkRun(r, linkedAt)) continue;
+		const kept = keptByForRun(r, {
+			workspace: sp?.keptBy ?? 'app',
+			byPrinterName: sp?.keptByPrinter
+		});
+		if (kept === 'app') g += runRoleGrams(view, r)[role] ?? 0;
+	}
+	return Math.round(g * 10) / 10;
 }
 
 // ---- Grams: one source order for parts, plates and units ---------------------------------------
@@ -665,10 +694,15 @@ export function filamentStats(view: BuildView): FilamentStat[] {
 		const linkedRuns = isSpoolmanLinked(sm)
 			? linkedRunGrams(view, f.key, sm!.linkedAt)
 			: { preG: 0, postG: used };
+		const perPrinter = Object.keys(view.spoolman?.keptByPrinter ?? {}).length > 0;
 		const have = haveGramsOf({
 			appStockG: stockKg(f) * 1000,
 			usedG: used,
 			postLinkUsedG: linkedRuns.postG,
+			postLinkAppUsedG:
+				perPrinter && isSpoolmanLinked(sm)
+					? linkedAppRunGrams(view, f.key, sm!.linkedAt)
+					: undefined,
 			spoolman: sm
 		});
 		const haveGrams = have.haveGrams;
