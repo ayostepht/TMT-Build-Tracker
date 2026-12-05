@@ -7,6 +7,13 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r72** (published `sha-ca79efc` = `edge` ca79efc = #144 "Spoolman: choose per printer who
+  updates the weights", digest `sha256:71ba8d5dcc01…5df30d4ab`, same as `edge`, 2026-12-05;
+  `edge` 812c6ae adds docs only): each printer gets "Spoolman weights for prints on this
+  printer" (same as the chapter, this app, or something else), stored in the chapter's
+  settings. No migration (journal stays at 7), no rehearsal. Live: health ok, no startup
+  errors, integrity ok, sign-in page and `get-session` answer on both addresses. Not checked
+  signed in. Rollback: stop, re-tag `r71` as `test` (backup `tmt-backup-pre-r72.db`).
 - **r71** (published `sha-70db451` = `edge` 70db451 = #140 "Snapmaker U1: the built-in camera
   on stock firmware", digest `sha256:134d99e24723…61d8dce92`, same as `edge`, 2026-12-04;
   `edge` 375bc26 adds docs only): brings #139 (Snapmaker U1 LAN option, T1 to T4 nozzles,
