@@ -11,12 +11,19 @@ describe('connection options', () => {
 		for (const k of PRINTER_KINDS) expect(CONNECTION_OPTIONS.some((o) => o.kind === k)).toBe(true);
 	});
 
-	it('only Elegoo (LAN and link) and the Snapmaker U1 are marked verified on real hardware', () => {
+	it('Elegoo, the Snapmaker U1, and Klipper and COSMOS (LAN and link) are marked verified on real hardware', () => {
 		expect(
 			CONNECTION_OPTIONS.filter((o) => o.verifiedOnHardware)
 				.map((o) => o.key)
 				.sort()
-		).toEqual(['elegoo-lan', 'octoeverywhere-elegoo', 'snapmaker-u1-lan']);
+		).toEqual([
+			'centauri-cosmos-lan',
+			'elegoo-lan',
+			'klipper-lan',
+			'octoeverywhere-elegoo',
+			'octoeverywhere-klipper',
+			'snapmaker-u1-lan'
+		]);
 	});
 
 	it('link options exist exactly for the kinds that can use a link, and require the link', () => {
@@ -60,7 +67,7 @@ describe('connection options', () => {
 		expect(connectionOptionsFor(false).every((o) => o.available)).toBe(true);
 	});
 
-	it('Centauri Carbon (COSMOS): a Klipper-kind LAN option with its profile, experimental, not hosted', () => {
+	it('Centauri Carbon (COSMOS): a Klipper-kind LAN option with its profile, verified, not hosted', () => {
 		const o = CONNECTION_OPTIONS.find((x) => x.key === 'centauri-cosmos-lan')!;
 		expect(o).toMatchObject({
 			label: 'Centauri Carbon (COSMOS)',
@@ -68,7 +75,7 @@ describe('connection options', () => {
 			via: 'lan',
 			group: 'lan',
 			hosted: false,
-			verifiedOnHardware: false,
+			verifiedOnHardware: true,
 			camera: true,
 			profile: 'centauri-carbon-cosmos',
 			defaultCatalogId: 'elegoo-centauri-carbon'

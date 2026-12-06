@@ -487,9 +487,7 @@ Route each to the agent named in brackets.
   profile, the webcam list gives absolute addresses on port 8080 on the LAN and relay paths
   on the link host through a shared connection (snapshot and stream both answered), job
   history is on, file metadata carries per-filament grams, colours and thumbnails, and a
-  CANVAS shows as AFC lane objects. Not yet run in the app on the real printer: flip
-  `verifiedOnHardware` for `centauri-cosmos-lan` and `octoeverywhere-klipper` after the
-  maintainer's test. Later ideas: stage text from `display_status.message` (empty in two
+  CANVAS shows as AFC lane objects. Verified by the maintainer on their real CC1 on 2026-12-06 (test copy r74): `centauri-cosmos-lan`, `klipper-lan`, `octoeverywhere-klipper` and the connection-type switch; OctoPrint (network and link) and Bambu LAN stay Experimental. Later ideas: stage text from `display_status.message` (empty in two
   samples), firmware shutdown (`webhooks.state`) shown as an error instead of idle, CANVAS
   lane colours, the filament sensor (`filament_switch_sensor extruder_tool_start` with a
   CANVAS), used filament and job history, thumbnails, excluded objects. Files sliced with
