@@ -73,7 +73,7 @@
 		"@gltf-transform/core": "^4.5.1",
 		"@gltf-transform/extensions": "^4.5.1",
 		"@gltf-transform/functions": "^4.5.1",
-		"better-auth": "^1.7.28",
+		"better-auth": "^1.7.29",
 		"better-sqlite3": "^13.2.0",
 		"fast-xml-parser": "^5.12.1",
 		"fflate": "^0.8.3",
