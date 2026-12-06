@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-_Updated 2026-12-05. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
+_Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
 `docs/dev/STATUS.md`._
 
 ## Rules in force right now
@@ -17,6 +17,15 @@ _Updated 2026-12-05. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
+- **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
+  plates; the Print tab by plate showed it under one plate only and the other plate was
+  missing. Fix on branch `claude/peaceful-cray-2i980s` (grouping, `PartRow`, the Print page,
+  unit tests and `e2e/print-split-part.spec.ts`; no migration), pull request into `edge`
+  to follow the verifier. Left: merge when CI is green, deploy with the maintainer's OK, port
+  to the hosted edition (same bug there, reported by the maintainer). Questions for the
+  maintainer are in STATUS "A part on several plates": whether each plate should show its
+  own sliced grams and time instead of an even split, and whether plates should record
+  their pieces so status and piece counts work per plate.
 - **Spoolman per printer (2026-12-05). Merged: #144** (ca79efc, into `edge`; no migration).
   The maintainer asked to choose per printer whether the app writes to Spoolman (their U1's
   slicer updates Spoolman itself, their CC1's does not). Each printer gets "Spoolman weights

@@ -267,6 +267,17 @@ Route each to the agent named in brackets.
   (migration, [kit-and-startup] then [printers]); Spare's `deductedG` is per slot, so a frozen
   run on a printer now set to "Something else" can hide a few pending grams of another run; a
   switch to "This app" is not retroactive; the one-off pre-link deduction follows the chapter.
+- **A part on several plates** [build-state] (2026-12-06, maintainer's report: Harness and
+  Straps sliced onto two plates): the Print tab by plate now lists the part under each plate
+  (`groupParts` is one-to-many for plates; the row chip names its group's plate; only the
+  first row carries `#part-<slug>`; `e2e/print-split-part.spec.ts`). Still open: `now.ts`
+  `plateOf`, `accounting.ts` `partGrams`, `stats-core.ts` and `view.ts` (skipped parts) use the
+  first plate for such a part; `units()` may count the part's grams on both plates when
+  neither has its own figures (read, not tested); a template-learned plate gets the part's
+  time and grams divided evenly by its plate count (`estimateArranged`), not the plate's own
+  sliced figures; plates do not record which pieces they carry, so there is no "n of 9
+  pieces on this plate" and the status stays per part (a run on one plate marks the whole
+  part). The hosted edition has the same bug: port the fix.
 - **Print some pieces of a part** (#93, merged into `edge` 2026-11-20 as 3c6ea33, and #95, 2026-11-21 as 005f5ad; migration
   `0004_piece_prints`, additive; on the test copy since r64, #95 and #96 since r65): a part made of several pieces (Harness and Straps, 9
   pieces) has "Print some pieces…" in its row's status menu in every grouping (2026-11-23, superseding #95's "one button"): pick pieces (all ticked by default), mark them printing
