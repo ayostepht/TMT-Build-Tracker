@@ -501,27 +501,38 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		};
 	}
 
+	// A run note ("Print twice") describes the kit's own count of prints: once the maker changes a
+	// plate's number of prints it no longer fits and is left out, so the plain "Print N times" shows.
 	const runNotes = new Map(
 		db
-			.select({ number: templatePlates.number, runNote: templatePlates.runNote })
+			.select({
+				number: templatePlates.number,
+				runNote: templatePlates.runNote,
+				runs: templatePlates.runs
+			})
 			.from(templatePlates)
 			.where(eq(templatePlates.templateId, tpl.id))
 			.all()
-			.map((p) => [p.number, p.runNote])
+			.map((p) => [p.number, { note: p.runNote, runs: p.runs }])
 	);
 	// Plates copied from a built-in layout take their run note from that layout.
-	const layoutNotes = new Map<string, Map<number, string | null>>();
+	const layoutNotes = new Map<string, Map<number, { note: string | null; runs: number }>>();
 	for (const l of db
 		.select()
 		.from(templatePlateLayouts)
 		.where(eq(templatePlateLayouts.templateId, tpl.id))
 		.all())
-		layoutNotes.set(l.key, new Map(l.plates.map((p) => [p.number, p.runNote ?? null])));
-	const noteFor = (source: string | null, number: number): string | null => {
+		layoutNotes.set(
+			l.key,
+			new Map(l.plates.map((p) => [p.number, { note: p.runNote ?? null, runs: p.runs }]))
+		);
+	const noteFor = (source: string | null, number: number, runs: number): string | null => {
 		if (isCustomSource(source)) return null;
-		if (source?.startsWith('layout:')) return layoutNotes.get(source.slice(7))?.get(number) ?? null;
 		if (source?.startsWith('upload:') || source === 'arranged') return null;
-		return runNotes.get(number) ?? null;
+		const n = source?.startsWith('layout:')
+			? layoutNotes.get(source.slice(7))?.get(number)
+			: runNotes.get(number);
+		return n && n.runs === runs ? (n.note ?? null) : null;
 	};
 	const rawPlates = db
 		.select()
@@ -632,7 +643,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 					: base;
 			})(),
 			runs: p.runs,
-			runNote: noteFor(p.source, p.number),
+			runNote: noteFor(p.source, p.number, p.runs),
 			perPartRuns: p.perPartRuns,
 			parts: p.parts,
 			partPieces: p.partPieces ?? {},
