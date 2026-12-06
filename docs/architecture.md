@@ -58,7 +58,8 @@ Sections match the subagents in `.claude/agents/`:
 - **Mutations:** `mutateBuild` (users) / `mutateBuildSystem` (printer-driven) in
   `src/lib/server/builds/actions.ts`: access check → domain function → patches + `activity`
   row in one transaction → SSE emit. State rules live in `src/lib/domain/actions.ts` and
-  return `PartPatch[]`.
+  return `PartPatch[]`. An outcome with `skip: true` writes no activity row and emits no
+  event, in both.
 - **Run history is the source of truth** for run-driven statuses: `recompute.ts`
   (`recomputeParts`) replays a part's runs through `applyRun`; `deleteRun`/`updateRun`
   recompute targeted parts (`?recompute=0` to skip). Undo right after logging:
@@ -127,6 +128,9 @@ Sections match the subagents in `.claude/agents/`:
   Success log covers), `filamentStats` (`unknownParts`), `splitGramsByRole`, `now.ts`,
   `LogRunSheet` and `printer-match.ts` all use them. `build_plates.slicer_grams_source` is
   inferred for older rows by `gramsSourceOf` (`server/builds/view.ts`). `updatePart`
+  takes piece ticks as `comp: { index, on }` (one piece, merged into the part's current
+  ticks by `mergePieceTick` inside `mutateBuild`; what the UI sends, with an optimistic
+  patch) or as `comps` (the whole tick map, kept for older clients; never both in one body);
   `manualGrams` (0-20000 g, 0/null clears, activity `part.grams`, drafts refused);
   request-supplied part slugs go through `hasPart` (own keys only).
 - **Started builds** (#56): `domain/started.ts` `buildStarted(view, live)` /

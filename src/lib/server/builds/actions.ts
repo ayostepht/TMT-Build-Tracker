@@ -16,6 +16,7 @@ import {
 	setPieceTicks,
 	pieceTickError,
 	keepLoggedTicks,
+	mergePieceTick,
 	setPrintStart,
 	setRunEstimate,
 	setStatus,
@@ -415,17 +416,32 @@ export function updatePart(
 		const patch: PartPatch = { slug };
 		// Ticking pieces by hand also settles a piece print under way (`setPieceTicks`).
 		let ticked: PartPatch | null = null;
+		if (body.comps !== undefined && body.comp !== undefined)
+			bad('Send either comps or comp, not both');
+		const nPieces = view.parts.find((p) => p.slug === slug)?.components.length ?? 0;
+		let comps: Record<string, boolean> | null = null;
 		if (body.comps !== undefined) {
 			if (!isObj(body.comps)) bad('comps must be an object');
 			const entries = Object.entries(body.comps);
 			if (entries.length > MAX_PIECES) bad('comps lists too many pieces');
-			const nPieces = view.parts.find((p) => p.slug === slug)?.components.length ?? 0;
-			const comps: Record<string, boolean> = {};
+			comps = {};
 			for (const [k, v] of entries) {
 				if (typeof v !== 'boolean') bad('comps values must be booleans');
 				// Only the part's own piece indexes are kept; other keys are dropped, not refused.
 				if (/^\d+$/.test(k) && Number(k) < nPieces) comps[k] = v;
 			}
+		} else if (body.comp !== undefined) {
+			// One piece changed: merged into the ticks as they are now (under the build lock).
+			const c = body.comp;
+			if (!isObj(c) || Object.keys(c).some((k) => k !== 'index' && k !== 'on'))
+				bad('comp must be { index, on }');
+			const index = c.index;
+			if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= nPieces)
+				bad('comp.index must be a piece of this part');
+			if (typeof c.on !== 'boolean') bad('comp.on must be true or false');
+			comps = mergePieceTick(view, slug, index as number, c.on);
+		}
+		if (comps) {
 			// A piece a Success print log covers stays ticked: unticking it is refused.
 			const locked = pieceTickError(view, slug, comps);
 			if (locked) bad(locked);
@@ -1411,6 +1427,7 @@ export function mutateBuildSystem(
 		const view = loadBuildView(tx, buildId, viewAs);
 		if (!view) throw new ApiError(404, 'Not found');
 		const o = fn(tx, view, now);
+		if (o.skip) return o;
 		if (view.build.kind === 'draft' && !draftAllows(o.kind))
 			throw new ApiError(400, 'Drafts have no build tracking. Make it a build first.');
 		if (o.patches?.length) applyPatches(tx, buildId, o.patches, now);
@@ -1427,7 +1444,8 @@ export function mutateBuildSystem(
 		pruneActivity(tx, buildId);
 		return o;
 	});
-	emitBuildEvent(buildId, { type: 'changed', kind: out.kind, by, at: now.toISOString() });
+	if (!out.skip)
+		emitBuildEvent(buildId, { type: 'changed', kind: out.kind, by, at: now.toISOString() });
 	return out;
 }
 

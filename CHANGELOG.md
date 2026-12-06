@@ -6,6 +6,10 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Fixed
+
+- **Ticking two pieces quickly no longer loses one.** On a part made of several pieces (Harness and Straps, for example), ticking two pieces one right after the other could drop the first tick. Each tick is now saved on its own, also when two people tick pieces of the same part at the same time, and the piece count updates straight away.
+
 ## [0.10.0] - 2026-12-06
 
 **Upgrading:** back up your `/data` folder first. This release adds three database migrations (0005, 0006 and 0007, all additive: a "not printing" flag on a build's parts and a table for a build's custom parts, a table for the custom parts a workspace saves for new builds, and a column that records which pieces of a part each plate carries; existing data is not rewritten). They run automatically when the container starts and cannot be undone, so to go back to 0.9.4 you restore the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).

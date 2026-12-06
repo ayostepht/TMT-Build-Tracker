@@ -11,6 +11,7 @@ import { catalogPrinter } from '#lib/printers/catalog.ts';
 import type { PrinterStatus } from '#lib/printers/status.ts';
 import { openDb, runMigrations, type Db } from '../db';
 import {
+	activity,
 	buildPlates,
 	builds,
 	member,
@@ -250,6 +251,23 @@ describe('the second plate of a split part while the first is on a printer', () 
 		}
 		expect(msg).toMatch(/already printing \(plate 18\)/);
 		expect(getExpected(db, 'org1', printer2)).toBeNull();
+	});
+	it('a skipped automatic link writes no activity row, however often it is retried', () => {
+		linkTo(startJob(), 18);
+		db.update(buildPlates)
+			.set({ name: 'Harness Plate Beta' })
+			.where(and(eq(buildPlates.buildId, buildId), eq(buildPlates.number, 90)))
+			.run();
+		const count = () =>
+			db.select().from(activity).where(eq(activity.buildId, buildId)).all().length;
+		const before = count();
+		const file = { ...printing(5, 300), fileName: 'Harness Plate Beta.gcode' };
+		processStatus(db, printer2, file, at(6));
+		// a progress step retries the link (every 10%)
+		processStatus(db, printer2, { ...file, progress: 15 }, at(7));
+		processStatus(db, printer2, { ...file, progress: 25 }, at(8));
+		expect(count()).toBe(before);
+		expect(jobs().find((j) => j.printerId === printer2)!.buildId).toBeNull();
 	});
 	it('relinking the same job from one plate to the other is not blocked by itself', () => {
 		const jobId = startJob();
