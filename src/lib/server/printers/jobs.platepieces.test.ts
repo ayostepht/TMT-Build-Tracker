@@ -11,8 +11,6 @@ import { catalogPrinter } from '#lib/printers/catalog.ts';
 import type { PrinterStatus } from '#lib/printers/status.ts';
 import { openDb, runMigrations, type Db } from '../db';
 import {
-	activity,
-	buildParts,
 	buildPlates,
 	builds,
 	member,
@@ -25,23 +23,12 @@ import {
 } from '../db/schema';
 import { createBuild } from '../builds/create';
 import { setPartPieces } from '../builds/part-pieces';
-import { printingAction, setPartStatus, updatePart } from '../builds/actions';
+import { printingAction } from '../builds/actions';
 import { loadBuildView } from '../builds/view';
-import { getExpected, setExpected, setOrgSettings } from '../org-settings';
+import { getExpected } from '../org-settings';
 import { templateSeeds } from '../seed';
 import { seedTemplates } from '../seed/run';
-import { plateRunGrams } from '#lib/domain/printer-match.ts';
-import {
-	checkPieces,
-	confirmJobRuns,
-	dismissJob,
-	expectOnPrinterJob,
-	linkJob,
-	pendingExpected,
-	processStatus,
-	toJobView,
-	unlinkJob
-} from './jobs';
+import { confirmJobRuns, expectOnPrinterJob, linkJob, processStatus } from './jobs';
 import { createPrinter } from './store';
 
 const H = 'harness';

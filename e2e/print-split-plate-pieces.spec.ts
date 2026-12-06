@@ -118,6 +118,9 @@ test('the pieces sheet needs every piece on a plate, then each plate tracks its 
 	await expect(picks).toHaveCount(N);
 	const save = sheet.getByTestId('plate-pieces-save');
 	await expect(sheet.getByTestId('plate-pieces-clear')).toHaveCount(0);
+	// Nothing placed yet: Save is off from the start, and the sheet says why.
+	await expect(save).toBeDisabled();
+	await expect(sheet.getByTestId('plate-pieces-error')).toBeVisible();
 
 	// All but the last piece placed: not savable, and the sheet says what is missing.
 	for (let i = 0; i < N - 1; i++) await picks.nth(i).selectOption(String(i < 4 ? A : B));
@@ -251,19 +254,3 @@ test('a viewer cannot change the assignment and has no sheet', async ({ page, br
 		await joiner.context.close();
 	}
 });
-
-// App bug (reported, not worked around): with no piece placed at all the sheet's proposal is empty,
-// `validatePartPieces` names no part and passes it, so Save is enabled; the server then refuses it
-// ("plate 17 has no piece of it"). Expected to fail until Save is disabled from the start.
-test.fail(
-	'the pieces sheet opens with Save disabled while no piece is placed',
-	async ({ page }) => {
-		test.setTimeout(120_000);
-		const { buildId } = await splitBuild(page, 'ppempty', false);
-		const { b } = await openPrint(page, buildId);
-		await chooseExtra(b.getByTestId('part-status'), 'part-plate-pieces');
-		const sheet = page.locator('dialog[data-testid="plate-pieces-sheet"][open]');
-		await expect(sheet).toBeVisible();
-		await expect(sheet.getByTestId('plate-pieces-save')).toBeDisabled({ timeout: 3000 });
-	}
-);
