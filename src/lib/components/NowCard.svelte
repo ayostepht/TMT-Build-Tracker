@@ -7,7 +7,7 @@
 		paceOf,
 		parseDur,
 		toLocalInput,
-		type nowPrinting
+		nowPrinting
 	} from '#lib/domain/index.ts';
 	import { resolve } from '$app/paths';
 	import { printing, updatePlate } from '#lib/client/api.ts';
@@ -38,6 +38,14 @@
 	const fid = $derived(`now-${item.plate}`);
 	const pstore = printerStoreFor(ctx, ctx.view.build.organizationId, ctx.view.build.id);
 	$effect(() => pstore.acquire());
+	// Safety net: a running linked job whose plate has no card here (its plate was removed, or the view
+	// still shows another plate of a split part) shows on the first card holding one of its parts.
+	const cards = $derived(nowPrinting(ctx.view));
+	function orphan(j: { plateNumber: number | null; partSlugs: string[] }): boolean {
+		if (cards.some((c) => c.plate === j.plateNumber)) return false;
+		const mine = cards.find((c) => c.parts.some((p) => j.partSlugs.includes(p.slug)));
+		return mine?.plate === item.plate;
+	}
 	const liveJobs = $derived(
 		pstore.jobs.filter(
 			(j) =>
