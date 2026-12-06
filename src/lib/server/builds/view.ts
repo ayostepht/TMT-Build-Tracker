@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { MAX_PIECES, tickLoggedPieces } from '#lib/domain/actions.ts';
+import { readLegacyRuns, readLegacyState } from '#lib/domain/plate-pieces.ts';
 import { filterSteps } from '#lib/domain/assembly.ts';
 import { CUSTOM_SECTION, isCustomSource } from '#lib/domain/custom.ts';
 import { linkedRunGrams } from '#lib/domain/accounting.ts';
@@ -399,13 +400,19 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 	// A part that is N identical copies of one piece and has no pieces of its own (the tires: 16 of one
 	// footprint) gets N generated pieces, so "Print some pieces…" can take any number of them per print.
 	const copiesOf = new Map<string, number>();
+	// Only the piece count and the first piece's copies are read (SQLite JSON functions), not the whole footprint.
 	for (const r of db
-		.select({ slug: templatePrintGeometry.slug, footprint: templatePrintGeometry.footprint })
+		.select({
+			slug: templatePrintGeometry.slug,
+			pieces: sql<number | null>`json_array_length(${templatePrintGeometry.footprint}, '$.pieces')`,
+			copies: sql<
+				number | null
+			>`json_extract(${templatePrintGeometry.footprint}, '$.pieces[0].copies')`
+		})
 		.from(templatePrintGeometry)
 		.where(eq(templatePrintGeometry.templateId, tpl.id))
 		.all()) {
-		const pcs = (r.footprint as unknown as { pieces?: { copies?: number }[] } | null)?.pieces;
-		const n = pcs?.length === 1 ? Math.round(pcs[0].copies ?? 1) : 1;
+		const n = r.pieces === 1 ? Math.round(Number(r.copies ?? 1)) : 1;
 		if (n >= 2 && n <= MAX_PIECES) copiesOf.set(r.slug, n);
 	}
 	const allParts: PartDef[] = db
@@ -565,6 +572,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 			return {
 				...p,
 				runs: 1,
+				legacyRuns: k,
 				estSeconds: p.estSeconds ? p.estSeconds * k : p.estSeconds,
 				manualEstSeconds: p.manualEstSeconds ? p.manualEstSeconds * k : p.manualEstSeconds,
 				slicerGrams: p.slicerGrams ? p.slicerGrams * k : p.slicerGrams,
@@ -675,6 +683,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 					: base;
 			})(),
 			runs: p.runs,
+			...('legacyRuns' in p ? { legacyRuns: p.legacyRuns as number } : {}),
 			runNote: noteFor(p.source, p.number, p.runs),
 			perPartRuns: p.perPartRuns,
 			parts: p.parts,
@@ -692,7 +701,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		.map((p) => ({ ...p, parts: p.parts.filter((s) => !inactive.has(s)) }))
 		.filter((p) => p.parts.length > 0);
 
-	const runs: PrintRun[] = db
+	const rawRuns: PrintRun[] = db
 		.select({ r: printRuns, userName: user.name })
 		.from(printRuns)
 		.leftJoin(user, eq(user.id, printRuns.userId))
@@ -716,6 +725,8 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 			note: r.note,
 			createdAt: r.createdAt ? r.createdAt.getTime() : null
 		}));
+	// Old whole-plate logs of a copies plate stored as several runs are read as piece runs (nothing is rewritten).
+	const runs = readLegacyRuns({ plates, parts }, rawRuns);
 
 	const acts: ActivityItem[] = db
 		.select({ a: activity, userName: user.name })
@@ -851,7 +862,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		canEdit: access.canEdit,
 		filaments,
 		parts,
-		state: tickLoggedPieces({ runs, parts }, state),
+		state: readLegacyState({ plates, runs }, tickLoggedPieces({ runs, parts }, state)),
 		variantGroups,
 		variantChoices,
 		allParts,

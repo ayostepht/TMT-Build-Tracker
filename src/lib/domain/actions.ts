@@ -213,7 +213,9 @@ export function pieceListError(
 	const part = view.parts.find((p) => p.slug === slug);
 	if (!part || part.components.length < 2) return 'That part has no separate pieces';
 	if (!comps.length) return 'Pick at least one piece';
-	if (comps.length > MAX_PIECES || comps.length >= part.components.length)
+	// A log of copies (the tires) may name every piece: "all that are left" must be stored explicitly.
+	const allOk = mode === 'log' && !!part.copies;
+	if (comps.length > MAX_PIECES || (!allOk && comps.length >= part.components.length))
 		return 'Pick some of the pieces, not all of them (use the whole-part action for that)';
 	const seen = new Set<number>();
 	for (const c of comps) {

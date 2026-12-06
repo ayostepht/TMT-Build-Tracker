@@ -5,6 +5,7 @@
  */
 import { applyRun, isPieceRun, plateWholeWins, runTargets, type RunOpts } from './actions.ts';
 import { plateByNumber } from './accounting.ts';
+import { readLegacyRuns } from './plate-pieces.ts';
 import type { BuildView, PartPatch, PartState, PrintRun } from './types.ts';
 
 /**
@@ -32,6 +33,8 @@ export function recomputeParts(
 		keepPieces?: boolean;
 	} = {}
 ): PartPatch[] {
+	// An edited or filtered history may hold old whole-plate logs of a copies plate as raw rows: read them as pieces again.
+	runs = readLegacyRuns(view, runs);
 	const out: PartPatch[] = [];
 	for (const slug of new Set(slugs)) {
 		const cur = view.state[slug];

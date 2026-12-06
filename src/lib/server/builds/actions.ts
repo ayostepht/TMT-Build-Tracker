@@ -64,7 +64,7 @@ import { isPersonalOrg } from '../teams';
 import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
 import { isObj, type Obj } from '#lib/domain/guards.ts';
-import { sanePrintSeconds } from '#lib/domain/format.ts';
+import { MAX_PRINT_SECONDS, sanePrintSeconds } from '#lib/domain/format.ts';
 import { BUILD_HOSPITAL_MAX, BUILD_NAME_MAX, BUILD_RECIPIENT_MAX, PART_SLUG_MAX } from './limits';
 
 interface Outcome {
@@ -756,6 +756,27 @@ function runOutcome(
 				body = { ...body, comps: on };
 			}
 		}
+		// A whole-plate Success or Failed log on a plate of copies of one part (the tires) always names its
+		// pieces, "all that are left" included, so that a log without them can only be an old one
+		// (`readLegacyRuns`: one of the plate's old several prints).
+		if (
+			(body.comps === undefined || body.comps === null) &&
+			plateNumber !== null &&
+			!partSlug &&
+			!partSlugs &&
+			(body.result === 'Success' || body.result === 'Failed') &&
+			(body.split === undefined || body.split === null)
+		) {
+			const only = view.plates.find((p) => p.number === plateNumber)?.parts;
+			const slug = only?.length === 1 ? only[0] : null;
+			if (slug && view.parts.find((p) => p.slug === slug)?.copies) {
+				const left = piecesLeft(view, slug);
+				if (view.state[slug]?.status !== 'Printed' && left.length) {
+					partSlug = slug;
+					body = { ...body, comps: left };
+				}
+			}
+		}
 		if (body.comps !== undefined && body.comps !== null) {
 			const piece = (): number[] => {
 				if (!partSlug) bad('Pieces need a part');
@@ -1041,6 +1062,21 @@ function setPlateRuns(
 		const k = row.runs / runs;
 		const scale = (rec: Record<string, number> | null) =>
 			Object.fromEntries(Object.entries(rec ?? {}).map(([r, g]) => [r, roundTo(g * k, 2)]));
+		// A per-print figure may never pass the limits a typed one has: refuse (clamping would change the total).
+		const grams = [
+			row.slicerGrams ?? 0,
+			...Object.values(row.slicerByPart),
+			...Object.values(row.filamentGrams)
+		];
+		const secs = [row.estSeconds ?? 0, row.manualEstSeconds ?? 0];
+		if (grams.some((g) => g * k > MAX_PART_GRAMS))
+			bad(
+				`The plate's grams per print would pass ${MAX_PART_GRAMS} g with ${runs} print${runs === 1 ? '' : 's'}. Choose a higher number.`
+			);
+		if (secs.some((x) => x * k > MAX_PRINT_SECONDS))
+			bad(
+				`The plate's time per print would pass 30 days with ${runs} print${runs === 1 ? '' : 's'}. Choose a higher number.`
+			);
 		tx.update(buildPlates)
 			.set({
 				runs,

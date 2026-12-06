@@ -10,14 +10,17 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { describeActivity } from '#lib/domain/activity.ts';
 import { plateGrams, timeStats, units, estTotal } from '#lib/domain/accounting.ts';
+import { piecesLeft } from '#lib/domain/actions.ts';
 import type { BuildView } from '#lib/domain/types.ts';
 import { openDb, runMigrations, type Db } from '../db';
 import {
 	activity,
 	buildPlates,
 	builds,
+	buildParts,
 	member,
 	organization,
+	printRuns,
 	printerJobs,
 	printers,
 	templates,
@@ -460,5 +463,165 @@ describe('identical copies (the tires): any number per print', () => {
 	it('the number of prints of that plate is fixed, the pieces decide', () => {
 		const id = mk();
 		expect(() => setRuns(id, 23, 4)).toThrow(/pieces on this plate decide/);
+	});
+});
+
+describe('limits of a re-split', () => {
+	it('refuses a count that would push a per-print figure past the typed limits', () => {
+		const id = mk();
+		db.update(buildPlates)
+			.set({ runs: 20, slicerGrams: 20000, estSeconds: 100000 })
+			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 1)))
+			.run();
+		expect(() => setRuns(id, 1, 1)).toThrow(/pass 20000 g/);
+		db.update(buildPlates)
+			.set({ slicerGrams: 10, estSeconds: 1_500_000 })
+			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 1)))
+			.run();
+		expect(() => setRuns(id, 1, 10)).toThrow(/30 days/);
+		expect(plate(id, 1).runs).toBe(20);
+		setRuns(id, 1, 20); // same count: nothing to refuse
+		db.update(buildPlates)
+			.set({ estSeconds: 100000 })
+			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 1)))
+			.run();
+		setRuns(id, 1, 10); // within the limits
+		expect(plate(id, 1).runs).toBe(10);
+	});
+});
+
+describe('old whole-plate logs of the tires plate (stored as two runs) read as pieces', () => {
+	const T = 'tires';
+	/** An old log: a whole-plate row without pieces, as written before the tires had any. */
+	const old = (id: string, date: string, result = 'Success') =>
+		db
+			.insert(printRuns)
+			.values({
+				buildId: id,
+				plateNumber: 23,
+				partSlug: null,
+				partSlugs: null,
+				comps: null,
+				date,
+				result,
+				grams: 450,
+				hours: 40,
+				userId: 'owner',
+				note: ''
+			} as never)
+			.returning({ id: printRuns.id })
+			.get().id;
+	const setStored = (id: string, status: string, printedOn: string | null = null) =>
+		db
+			.update(buildParts)
+			.set({ status, printedOn } as never)
+			.where(and(eq(buildParts.buildId, id), eq(buildParts.partSlug, T)))
+			.run();
+	const ticked = (id: string) =>
+		Object.entries(view(id).state[T].comps)
+			.filter(([, on]) => on)
+			.map(([i]) => Number(i));
+
+	it('one old Success is 8 of 16: To print, 8 left, the rest of the plate still to print', () => {
+		const id = mk();
+		const leftBefore = timeStats(view(id)).leftSec;
+		old(id, '2026-03-01');
+		setStored(id, 'Printing'); // what the old code stored between the two prints
+		const v = view(id);
+		expect(v.runs[0]).toMatchObject({ partSlug: T, legacyOf: 2, comps: [0, 1, 2, 3, 4, 5, 6, 7] });
+		expect(v.state[T].status).toBe('To print');
+		expect(ticked(id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+		expect(piecesLeft(v, T)).toEqual([8, 9, 10, 11, 12, 13, 14, 15]);
+		// half of the plate's 2 x 167796 s is done
+		expect(leftBefore - timeStats(v).leftSec).toBeCloseTo(167796, -2);
+		// the stored row was not rewritten
+		const row = db.select().from(printRuns).where(eq(printRuns.buildId, id)).get()!;
+		expect(row.comps).toBeNull();
+		expect(row.partSlug).toBeNull();
+	});
+
+	it('two old Successes complete the part', () => {
+		const id = mk();
+		old(id, '2026-03-01');
+		old(id, '2026-03-02');
+		setStored(id, 'Printed', '2026-03-02');
+		expect(view(id).state[T].status).toBe('Printed');
+		expect(ticked(id)).toHaveLength(16);
+	});
+
+	it('an old Success, then a new 2-piece print: 10 of 16', () => {
+		const id = mk();
+		old(id, '2026-03-01');
+		setStored(id, 'Printing');
+		addRun(db, id, 'owner', {
+			date: '2026-03-05',
+			result: 'Success',
+			plateNumber: 23,
+			partSlug: T,
+			comps: [8, 9]
+		});
+		expect(ticked(id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+		expect(view(id).state[T].status).toBe('To print');
+	});
+
+	it('deleting the old run frees its 8, and the second old run is re-read as the first share', () => {
+		const id = mk();
+		const first = old(id, '2026-03-01');
+		old(id, '2026-03-02');
+		setStored(id, 'Printed', '2026-03-02');
+		deleteRun(db, id, 'owner', first);
+		expect(view(id).state[T].status).toBe('To print');
+		expect(ticked(id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+		expect(piecesLeft(view(id), T)).toHaveLength(8);
+	});
+
+	it('a new whole-plate log names its pieces: all that are left', () => {
+		const id = mk();
+		old(id, '2026-03-01');
+		setStored(id, 'Printing');
+		log(id, 23);
+		const rows = db.select().from(printRuns).where(eq(printRuns.buildId, id)).all();
+		const fresh = rows.find((r) => r.comps)!;
+		expect(fresh.partSlug).toBe(T);
+		expect(fresh.comps).toEqual([8, 9, 10, 11, 12, 13, 14, 15]);
+		expect(view(id).state[T].status).toBe('Printed');
+		expect(ticked(id)).toHaveLength(16);
+	});
+
+	it('a first new log on a fresh tires plate means all 16, stored explicitly', () => {
+		const id = mk();
+		log(id, 23);
+		const row = db.select().from(printRuns).where(eq(printRuns.buildId, id)).get()!;
+		expect(row.comps).toHaveLength(16);
+		expect(view(id).state[T].status).toBe('Printed');
+	});
+
+	it('splits 16 over 3 prints as 5, 5 and 6', () => {
+		const id = mk();
+		db.update(buildPlates)
+			.set({ runs: 3 })
+			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 23)))
+			.run();
+		old(id, '2026-03-01');
+		old(id, '2026-03-02');
+		old(id, '2026-03-03');
+		const sizes = view(id).runs.map((r) => r.comps?.length);
+		expect(sizes).toEqual([5, 5, 6]);
+	});
+
+	it('a plate stored as one run keeps an old log as all the pieces', () => {
+		const id = mk('h2d');
+		const n = view(id).plates.find((p) => p.parts.includes(T))!.number;
+		db.insert(printRuns)
+			.values({
+				buildId: id,
+				plateNumber: n,
+				date: '2026-03-01',
+				result: 'Success',
+				userId: 'owner',
+				note: ''
+			} as never)
+			.run();
+		expect(view(id).runs[0].legacyOf).toBeUndefined();
 	});
 });
