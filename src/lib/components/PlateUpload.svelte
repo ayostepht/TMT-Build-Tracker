@@ -632,21 +632,22 @@
 								<div class="pp-list">
 									{#each comps as comp, i (i)}
 										{@const other = pieceElsewhere(c.slug, pl.index, i)}
-										<label
-											class="pp-opt"
-											class:dup={other.length > 0 && piecesOn(c.slug, pl.index).includes(i)}
-										>
+										{@const here = piecesOn(c.slug, pl.index).includes(i)}
+										<label class="pp-opt" class:dup={here ? other.length > 0 : other.length === 0}>
 											<input
 												type="checkbox"
-												checked={piecesOn(c.slug, pl.index).includes(i)}
+												checked={here}
 												onchange={(ev) =>
 													togglePiece(c.slug, pl.index, i, ev.currentTarget.checked)}
 												data-testid="upload-piece"
 												data-piece={i}
 											/>
 											<span
-												>{comp.name}{#if other.length}<span class="meta pp-also"
+												>{comp.name}{#if here && other.length}<span class="meta pp-also"
 														>also on plate {other.join(', ')}</span
+													>{:else if !here && other.length}<span class="meta pp-also"
+														>on plate {other.join(', ')}</span
+													>{:else if !here}<span class="meta pp-also">not on any plate yet</span
 													>{/if}</span
 											>
 										</label>
