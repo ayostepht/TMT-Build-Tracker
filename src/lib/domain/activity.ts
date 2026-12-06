@@ -212,7 +212,7 @@ function describeMarked(a: ActivityItem, view: Names): string {
 			return `${who} took ${parts(p.slugs)} off the printer${num(p.unlinkedJobs) ? '; the running print is no longer linked to it' : ''}`;
 		case 'printing.pieces': {
 			// "Change…" on the Now printing card of a plate of copies: how many are on this print.
-			const n = pieceCount(p.count) || num(p.count) || 0;
+			const n = num(p.count) ?? 0;
 			const of = num(p.of);
 			return `${who} changed the print to ${n}${of ? ` of ${of}` : ''} ${n === 1 ? 'piece' : 'pieces'} of ${parts(p.slugs)}`;
 		}

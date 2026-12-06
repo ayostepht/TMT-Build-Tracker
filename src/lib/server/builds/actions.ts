@@ -676,7 +676,8 @@ export function printingAction(db: Db, buildId: string, userId: string, body: un
 				if (slugs.length !== 1) bad('Pieces belong to a single part');
 				const slug = slugs[0];
 				const st = view.state[slug];
-				if (st.status !== 'Printing' || betweenRuns(view, slug)) bad('That part is not on the printer');
+				if (st.status !== 'Printing' || betweenRuns(view, slug))
+					bad('That part is not on the printer');
 				const plate = view.plates.find((p) => p.parts.includes(slug));
 				const c = plate ? copiesOnlyPart(view, plate.number) : null;
 				if (!c) bad('A number of pieces only applies to a plate of identical copies');
@@ -684,18 +685,18 @@ export function printingAction(db: Db, buildId: string, userId: string, body: un
 				if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > c.left.length)
 					bad(`The number must be a whole number from 1 to ${c.left.length}`);
 				const comps = n === c.left.length ? null : c.left.slice(0, n);
-				// A running job linked to the part carries the same list.
+				// A running job linked to the part (or a finished one still waiting for its log) carries the same list.
 				for (const j of tx
 					.select()
 					.from(printerJobs)
-					.where(
-						and(
-							eq(printerJobs.buildId, buildId),
-							inArray(printerJobs.status, ['printing', 'paused'])
-						)
-					)
+					.where(eq(printerJobs.buildId, buildId))
 					.all()
-					.filter((j) => j.partSlugs?.length === 1 && j.partSlugs[0] === slug))
+					.filter(
+						(j) =>
+							j.partSlugs?.length === 1 &&
+							j.partSlugs[0] === slug &&
+							(j.status === 'printing' || j.status === 'paused' || !j.runId)
+					))
 					tx.update(printerJobs).set({ comps }).where(eq(printerJobs.id, j.id)).run();
 				return {
 					kind: 'printing.pieces',
