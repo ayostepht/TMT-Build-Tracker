@@ -76,7 +76,9 @@ test('two plates with the same part take the time and grams of their own file pl
 	await open(true);
 	await dlg.getByTestId('outcome-template').check();
 	await dlg.getByTestId('apply-upload').click();
-	const done = page.getByRole('status').filter({ hasText: 'Print template learned from sliced.3mf' });
+	const done = page
+		.getByRole('status')
+		.filter({ hasText: 'Print template learned from sliced.3mf' });
 	await expect(done).toBeVisible();
 	await expect(done).toContainText(
 		'3 of your plates now show the time and grams of their own file plate.'
