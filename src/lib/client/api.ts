@@ -1022,6 +1022,8 @@ export interface OrgSettingsDto {
 	spoolmanAutoDeduct: boolean;
 	/** Who keeps Spoolman's weights up to date: 'app' (this app deducts logged grams) or 'other'. */
 	spoolmanKeptBy: 'app' | 'other';
+	/** Per-printer override by printer id; a printer with no entry follows `spoolmanKeptBy`. */
+	spoolmanKeptByPrinter: Record<string, 'app' | 'other'>;
 	autoLogPrints: boolean;
 }
 
@@ -1071,7 +1073,7 @@ export interface CameraInfo {
 	supported: boolean;
 	enabled: boolean;
 	available: boolean;
-	origin: 'custom' | 'default' | 'moonraker' | 'octoprint' | null;
+	origin: 'custom' | 'default' | 'moonraker' | 'octoprint' | 'snapmaker-u1' | null;
 }
 export const printerCameraInfo = (printerId: string) =>
 	call<CameraInfo>('GET', `/api/printers/${encodeURIComponent(printerId)}/camera`);
@@ -1127,6 +1129,16 @@ export const getOrgSettings = (org: string) =>
 	);
 export const saveOrgSettings = (org: string, patch: Partial<OrgSettingsDto>) =>
 	call<{ settings: OrgSettingsDto }>('PUT', '/api/spoolman', { ...patch, organizationId: org });
+/** One printer's Spoolman choice ('app' | 'other'; null = same as the workspace). Owners only. */
+export const setPrinterSpoolmanKeptBy = (
+	org: string,
+	printerId: string,
+	value: 'app' | 'other' | null
+) =>
+	call<{ settings: OrgSettingsDto }>('PUT', '/api/spoolman', {
+		organizationId: org,
+		spoolmanKeptByPrinter: { [printerId]: value }
+	});
 export const testSpoolman = (org: string, spoolmanUrl?: string) =>
 	call<{ version: string | null; spoolCount: number }>('POST', '/api/spoolman/test', {
 		organizationId: org,

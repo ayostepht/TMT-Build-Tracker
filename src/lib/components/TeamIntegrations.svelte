@@ -3,6 +3,7 @@
 	import {
 		getOrgSettings,
 		getPrinterOptions,
+		setPrinterSpoolmanKeptBy,
 		saveOrgSettings,
 		testSpoolman,
 		type OrgSettingsDto
@@ -58,6 +59,25 @@
 			s = (await saveOrgSettings(orgId, patch)).settings;
 			url = s.spoolmanUrl ?? '';
 			msg = note;
+		} catch (e) {
+			err = e instanceof Error ? e.message : 'Could not save';
+		} finally {
+			busy = false;
+		}
+	}
+	async function savePrinterKeptBy(printerId: string, value: string) {
+		busy = true;
+		err = '';
+		msg = '';
+		try {
+			s = (
+				await setPrinterSpoolmanKeptBy(
+					orgId,
+					printerId,
+					value === 'app' || value === 'other' ? value : null
+				)
+			).settings;
+			msg = 'Saved';
 		} catch (e) {
 			err = e instanceof Error ? e.message : 'Could not save';
 		} finally {
@@ -197,6 +217,40 @@
 						</span>
 					</label>
 				</fieldset>
+				<p class="muted" data-testid="spoolman-per-printer-note">
+					Each printer can override this below, for example when your slicer already updates
+					Spoolman for one printer.
+				</p>
+				{#if s.spoolmanUrl && store.printers.length}
+					<fieldset class="ti-kept" data-testid="spoolman-printers" disabled={!canEdit || busy}>
+						<legend>Spoolman weights for prints on this printer</legend>
+						<p class="muted" data-testid="spoolman-printers-help">
+							This app: logged grams are taken off the linked spool. Something else: your slicer or
+							printer updates Spoolman, and the app never changes a weight for prints on that
+							printer.
+						</p>
+						{#each store.printers as p (p.id)}
+							<label class="ti-printer">
+								<span class="ti-pname">{p.name}</span>
+								<select
+									class="ti-psel"
+									value={s.spoolmanKeptByPrinter?.[p.id] ?? 'default'}
+									data-testid={`spoolman-printer-${p.id}`}
+									aria-label={`Spoolman weights for prints on ${p.name}`}
+									onchange={(e) => savePrinterKeptBy(p.id, e.currentTarget.value)}
+								>
+									<option value="default"
+										>Same as the chapter ({s.spoolmanKeptBy === 'app'
+											? 'This app'
+											: 'Something else'})</option
+									>
+									<option value="app">This app</option>
+									<option value="other">Something else</option>
+								</select>
+							</label>
+						{/each}
+					</fieldset>
+				{/if}
 				{#if s.spoolmanUrl}
 					<p class="muted" data-testid="spoolman-where">
 						Link a filament to its Spoolman filament on the build's Overview (filaments), in the
@@ -314,6 +368,25 @@
 	.ti-radio span span {
 		display: block;
 		font-size: var(--fs-sm);
+	}
+	.ti-printer {
+		display: grid;
+		gap: var(--sp-2);
+		min-width: 0;
+	}
+	.ti-pname {
+		font-weight: 600;
+		font-size: var(--fs-md);
+	}
+	.ti-psel {
+		width: 100%;
+		min-width: 0;
+		max-width: 22rem;
+	}
+	@media (pointer: coarse) {
+		.ti-psel {
+			font-size: 16px;
+		}
 	}
 	.ti-row {
 		display: flex;

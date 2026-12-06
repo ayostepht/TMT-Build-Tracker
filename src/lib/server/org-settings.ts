@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from './db';
-import { organizationSettings } from './db/schema';
+import { keptByPrinterName } from '#lib/domain/spoolman.ts';
+import { organizationSettings, printers } from './db/schema';
 
 export interface OrgSettings {
 	spoolmanUrl: string | null;
@@ -12,6 +13,11 @@ export interface OrgSettings {
 	 * 'other' = something else does (the app never writes weights; Spare follows this).
 	 */
 	spoolmanKeptBy: SpoolmanKeptBy;
+	/**
+	 * Per-printer override of `spoolmanKeptBy`, by printer id. A printer with no entry follows the
+	 * workspace choice. Only 'app' and 'other' are stored.
+	 */
+	spoolmanKeptByPrinter: Record<string, SpoolmanKeptBy>;
 }
 
 export type SpoolmanKeptBy = 'app' | 'other';
@@ -25,6 +31,7 @@ export type DeductionEntry = [spoolId: number, grams: number, role?: string];
 type Extra = {
 	autoLogPrints?: boolean;
 	spoolmanKeptBy?: SpoolmanKeptBy;
+	spoolmanKeptByPrinter?: Record<string, unknown>;
 	spoolmanDeductions?: Record<string, DeductionEntry[]>;
 };
 
@@ -39,6 +46,13 @@ export function ledgerRole(e: DeductionEntry): string | null {
  */
 export function prelinkLedgerKey(buildId: string, roleKey: string): string {
 	return `prelink:${buildId}:${roleKey}`;
+}
+
+function normalizeKeptByPrinter(raw: unknown): Record<string, SpoolmanKeptBy> {
+	const out: Record<string, SpoolmanKeptBy> = {};
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+	for (const [id, v] of Object.entries(raw)) if (v === 'app' || v === 'other') out[id] = v;
+	return out;
 }
 
 function normalizeEntries(raw: unknown): DeductionEntry[] {
@@ -65,7 +79,8 @@ export function getOrgSettings(db: Db, orgId: string): OrgSettings {
 		// Not chosen yet: a workspace with no Spoolman address starts as 'app'; one that already has an
 		// address keeps what it had (auto-deduct on = 'app', off = 'other').
 		spoolmanKeptBy:
-			extra.spoolmanKeptBy ?? (r?.spoolmanUrl ? (r.spoolmanAutoDeduct ? 'app' : 'other') : 'app')
+			extra.spoolmanKeptBy ?? (r?.spoolmanUrl ? (r.spoolmanAutoDeduct ? 'app' : 'other') : 'app'),
+		spoolmanKeptByPrinter: normalizeKeptByPrinter(extra.spoolmanKeptByPrinter)
 	};
 }
 
@@ -110,6 +125,45 @@ function upsert(
 		db.insert(organizationSettings)
 			.values({ organizationId: orgId, ...row })
 			.run();
+}
+
+/**
+ * Set or clear one printer's "kept up to date by" choice ('app' | 'other'; null = follow the
+ * workspace). The caller checks the printer belongs to the workspace; clearing never needs it
+ * (that is how a deleted printer's entry is pruned).
+ */
+export function setPrinterKeptBy(
+	db: Db,
+	orgId: string,
+	printerId: string,
+	value: SpoolmanKeptBy | null
+): void {
+	upsert(db, orgId, (settings) => {
+		const all = normalizeKeptByPrinter(settings.spoolmanKeptByPrinter);
+		if (value) all[printerId] = value;
+		else delete all[printerId];
+		settings.spoolmanKeptByPrinter = all;
+		return {};
+	});
+}
+
+/**
+ * The per-printer choices as `keptByForRun` reads them: by printer name (a logged run stores the
+ * name). Empty when no printer has its own choice. A name two printers share with different
+ * choices is left out, so its runs follow the workspace.
+ */
+export function getKeptByPrinterName(
+	db: Db,
+	orgId: string,
+	cfg: OrgSettings = getOrgSettings(db, orgId)
+): Record<string, SpoolmanKeptBy> {
+	if (!Object.keys(cfg.spoolmanKeptByPrinter).length) return {};
+	const rows = db
+		.select({ id: printers.id, name: printers.name })
+		.from(printers)
+		.where(eq(printers.organizationId, orgId))
+		.all();
+	return keptByPrinterName(rows, cfg.spoolmanKeptByPrinter);
 }
 
 export function setOrgSettings(db: Db, orgId: string, patch: Partial<OrgSettings>): void {

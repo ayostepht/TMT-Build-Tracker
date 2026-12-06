@@ -2,7 +2,7 @@
 	import { printerCameraInfo } from '#lib/client/api.ts';
 
 	/**
-	 * The printer's camera on the Now printing card: a snapshot every 5 s, or the MJPEG stream
+	 * The printer's camera on the Now printing card: a snapshot every 5 s (every second for a Snapmaker U1), or the MJPEG stream
 	 * behind the Live toggle. Shows nothing when the printer has no camera, and a quiet
 	 * "Camera unavailable" with Retry when it fails. Pauses while the tab is hidden.
 	 */
@@ -10,7 +10,11 @@
 	const label = $derived(name ? `Live camera: ${name}` : 'Live camera');
 
 	const REFRESH_MS = 5000;
+	/** The U1's built-in camera writes about one picture a second: ask as often. */
+	const U1_REFRESH_MS = 1000;
 	let available = $state(false);
+	let origin = $state<string | null>(null);
+	const refreshMs = $derived(origin === 'snapmaker-u1' ? U1_REFRESH_MS : REFRESH_MS);
 	let live = $state(false);
 	let failed = $state(false);
 	let loaded = $state(false);
@@ -69,7 +73,9 @@
 		let off = false;
 		printerCameraInfo(printerId)
 			.then((i) => {
-				if (!off) available = i.supported && i.enabled && i.available;
+				if (off) return;
+				available = i.supported && i.enabled && i.available;
+				origin = i.origin;
 			})
 			.catch(() => {
 				if (!off) available = false;
@@ -79,7 +85,7 @@
 		};
 	});
 
-	// Snapshot mode: fetch now and every 5 s while visible; the previous frame stays until the next arrives.
+	// Snapshot mode: fetch now and every 5 s (1 s for the U1) while visible; the previous frame stays until the next arrives.
 	$effect(() => {
 		void attempt;
 		if (!available || live || hidden || failed || collapsed) return;
@@ -110,7 +116,7 @@
 			}
 		}
 		void grab();
-		const t = setInterval(grab, REFRESH_MS);
+		const t = setInterval(grab, refreshMs);
 		return () => {
 			ctl.abort();
 			clearInterval(t);
@@ -215,7 +221,7 @@
 						onclick={() => setLive(!live)}
 						data-testid="camera-live">{live ? 'Live: on' : 'Live'}</button
 					>
-					<span class="muted">{live ? 'Streaming' : 'Updates every 5 s'}</span>
+					<span class="muted">{live ? 'Streaming' : `Updates every ${refreshMs / 1000} s`}</span>
 				</div>
 			{/if}
 		</div>

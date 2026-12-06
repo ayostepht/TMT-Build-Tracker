@@ -81,6 +81,28 @@ export const SETUP_TEXT: Record<ConnectionKey, SetupText> = {
 		],
 		anchor: 'klipper-moonraker'
 	},
+	'snapmaker-u1-lan': {
+		description: 'Live status of all four nozzles',
+		steps: [
+			'Stock firmware works: nothing needs to be installed on the printer. The printer and the computer that runs this app must be on the same network.',
+			'Find the printer’s IP address on its touchscreen (look in its network or Wi-Fi settings) or in your router’s list of devices.',
+			'Enter the address below. Leave the port empty (the app tries 80, then 7125) and the API key empty: a home network does not need one.',
+			'Press Test connection, then Add printer. The app only reads status; it never starts, stops or moves the printer (the camera, below, is the one exception). The progress percentage is worked out by the app from elapsed and sliced time, so it can differ a little from the printer’s own screen.',
+			'Camera: the printer’s built-in camera shows as a picture that updates about once a second while you watch, with nothing to install and no camera address needed. To do that the app asks the printer to switch its camera on, the one thing it ever sends that is not a read. A camera address of your own, or firmware that publishes a webcam through Moonraker, is used instead.'
+		],
+		anchor: 'snapmaker-u1'
+	},
+	'centauri-cosmos-lan': {
+		description: 'Live status and camera',
+		steps: [
+			'This is for a Centauri Carbon (first generation) that has been flashed with COSMOS, OpenCentauri’s open firmware. Follow OpenCentauri’s own instructions to flash it. A printer on Elegoo’s stock firmware uses “Elegoo on your network” instead.',
+			'Find the printer’s IP address on its screen or in your router’s list of devices. It keeps the address it had before the flash.',
+			'Enter the address below. Leave the port empty (the app tries 80, then 7125) and leave the API key empty: COSMOS needs none on your network.',
+			'Press Test connection, then Add printer. The app only reads status; it never starts, stops or moves the printer. The camera shows automatically.',
+			'Slice your plates with the COSMOS profile for OrcaSlicer (OpenCentauri provides it), not with Elegoo’s stock profile.'
+		],
+		anchor: 'centauri-carbon-with-cosmos'
+	},
 	'octoprint-lan': {
 		description: 'Live status and camera',
 		steps: [

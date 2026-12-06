@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONNECTION_OPTIONS, connectionOptionsFor } from './connection-options.ts';
 import { PRINTER_KIND_INFO, PRINTER_KINDS } from './status.ts';
+import { catalogPrinter } from './catalog.ts';
 import { supportsShareLink } from './share-link.ts';
 
 describe('connection options', () => {
@@ -10,12 +11,12 @@ describe('connection options', () => {
 		for (const k of PRINTER_KINDS) expect(CONNECTION_OPTIONS.some((o) => o.kind === k)).toBe(true);
 	});
 
-	it('only Elegoo (LAN and link) is marked verified on real hardware', () => {
+	it('only Elegoo (LAN and link) and the Snapmaker U1 are marked verified on real hardware', () => {
 		expect(
 			CONNECTION_OPTIONS.filter((o) => o.verifiedOnHardware)
 				.map((o) => o.key)
 				.sort()
-		).toEqual(['elegoo-lan', 'octoeverywhere-elegoo']);
+		).toEqual(['elegoo-lan', 'octoeverywhere-elegoo', 'snapmaker-u1-lan']);
 	});
 
 	it('link options exist exactly for the kinds that can use a link, and require the link', () => {
@@ -57,5 +58,48 @@ describe('connection options', () => {
 		]);
 		expect(hosted.find((o) => o.key === 'elegoo-lan')!.unavailableReason).toMatch(/hosted site/);
 		expect(connectionOptionsFor(false).every((o) => o.available)).toBe(true);
+	});
+
+	it('Centauri Carbon (COSMOS): a Klipper-kind LAN option with its profile, experimental, not hosted', () => {
+		const o = CONNECTION_OPTIONS.find((x) => x.key === 'centauri-cosmos-lan')!;
+		expect(o).toMatchObject({
+			label: 'Centauri Carbon (COSMOS)',
+			kind: 'moonraker',
+			via: 'lan',
+			group: 'lan',
+			hosted: false,
+			verifiedOnHardware: false,
+			camera: true,
+			profile: 'centauri-carbon-cosmos',
+			defaultCatalogId: 'elegoo-centauri-carbon'
+		});
+		expect(catalogPrinter(o.defaultCatalogId!)).toBeTruthy();
+		expect(o.fields.map((f) => f.key)).toEqual(['name', 'host', 'port', 'apiKey', 'catalogId']);
+		expect(o.fields.find((f) => f.key === 'apiKey')?.required).toBe(false);
+		expect(connectionOptionsFor(true).find((x) => x.key === o.key)!.available).toBe(false);
+	});
+
+	it('Snapmaker U1: a Klipper-kind LAN option with its profile and model, verified, not hosted', () => {
+		const o = CONNECTION_OPTIONS.find((x) => x.key === 'snapmaker-u1-lan')!;
+		expect(o).toMatchObject({
+			label: 'Snapmaker U1',
+			kind: 'moonraker',
+			via: 'lan',
+			group: 'lan',
+			hosted: false,
+			verifiedOnHardware: true,
+			camera: true,
+			profile: 'snapmaker-u1',
+			defaultCatalogId: 'snapmaker-u1'
+		});
+		expect(catalogPrinter(o.defaultCatalogId!)).toBeTruthy();
+		expect(o.fields.map((f) => f.key)).toEqual(['name', 'host', 'port', 'apiKey', 'catalogId']);
+		expect(o.fields.find((f) => f.key === 'apiKey')?.required).toBe(false);
+		// the generic option has no profile
+		expect(CONNECTION_OPTIONS.find((x) => x.key === 'klipper-lan')!.profile).toBeUndefined();
+		// unavailable on the hosted site
+		const hosted = connectionOptionsFor(true).find((x) => x.key === 'snapmaker-u1-lan')!;
+		expect(hosted.available).toBe(false);
+		expect(hosted.unavailableReason).toMatch(/hosted site/);
 	});
 });

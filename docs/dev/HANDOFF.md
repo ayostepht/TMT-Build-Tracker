@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-_Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
+_Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
 `docs/dev/STATUS.md`._
 
 ## Rules in force right now
@@ -17,6 +17,84 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
+- **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
+  plates; the Print tab by plate showed it under one plate only and the other plate was
+  missing. Fix on branch `claude/peaceful-cray-2i980s` (grouping, `PartRow`, the Print page,
+  unit tests and `e2e/print-split-part.spec.ts`; no migration), open as #151 into `edge`;
+  the verifier gate passed. Left: merge when CI is green; deploy to the test copy (the
+  maintainer said yes, 2026-12-06; from the Unraid session); port to the hosted edition (the
+  maintainer said yes; same bug there; this cloud session could not attach that repository,
+  the diff of #151 is the whole port). Next, approved by the maintainer: each uploaded plate
+  shows its own sliced time and grams. "Keep my plates" only learns a total per part, and the
+  view divides it evenly over the part's plates; the change writes the file plate's own
+  figures onto the matching uploaded plate (same number and parts; typed values win) in
+  `server/builds/plates.ts` [plates-3mf], and stops the part's grams counting on both plates
+  when neither has figures, in `domain/accounting.ts` [build-state]; no migration; the
+  maintainer re-uploads the sliced file once afterwards. On hold (maintainer, 2026-12-06):
+  plates recording which pieces of a part they carry (design in STATUS "A part on several
+  plates").
+- **Centauri Carbon on COSMOS (2026-12-06). Merged: #150** (a9683df, into `edge`; no
+  migration). The maintainer flashed their CC1 with COSMOS (Klipper + Moonraker on port 80;
+  the old Elegoo entries no longer connect) and asked what the app can gain, hosted edition
+  included. #150 went through the verifier and two security reviews (no High or Medium) and
+  CI: connection-type switch on an existing printer (a link to link switch reuses the saved
+  link; "Not connected" both ways, the maintainer expects to need it for the U1), the option
+  "Centauri Carbon (COSMOS)" (Experimental), `:PORT/path` camera addresses, chamber
+  temperature. What was read from the real printer is in STATUS "Centauri Carbon on COSMOS".
+  On the test copy since r74 (2026-12-06); not run against the real printer from the app yet.
+  Left, each on the maintainer's word: they switch the old CC1
+  entry to COSMOS, run Test connection, check the camera tile and link a print to its plate
+  (then flip `verifiedOnHardware`); port the switch to the hosted edition (its Klipper link
+  option exists already; status and the camera answered through a shared connection in a
+  direct read, the WebSocket was not tried). Next round, not started: firmware shutdown as
+  an error, stage text, CANVAS colours, filament sensor, used filament. Open check: the
+  current layer still read 1 after 7.5 minutes of a print; look again later in a print.
+- **Spoolman per printer (2026-12-05). Merged: #144** (ca79efc, into `edge`; no migration).
+  The maintainer asked to choose per printer whether the app writes to Spoolman (their U1's
+  slicer updates Spoolman itself, their CC1's does not). Each printer gets "Spoolman weights
+  for prints on this printer" in the Spoolman card on the Integrations page: same as the
+  chapter, this app, or something else. Verifier gate, security review (no High or Medium)
+  and CI passed. Mock Spoolman only. On the test copy since r72 (2026-12-05). Left: the maintainer tries it with their real Spoolman
+  (chapter on "This app", U1 on "Something else"). Known limits, told to the maintainer:
+  runs match a printer by name (a rename or a duplicate name falls back to the chapter's
+  choice; a printer id on runs would fix it and needs a migration), a switch to "This app"
+  is not retroactive, the one-off pre-link deduction follows the chapter's choice, and a
+  frozen run can hide a few pending grams in Spare. The hosted edition has no Spoolman, so
+  no port.
+  **Maintainer, 2026-12-05, on r72:** set-up worked and looks good. Still open: they are
+  waiting for a print on the U1 (set to "Something else") to finish, to confirm nothing is
+  written to Spoolman for it; ask how it went. They also checked the U1's progress on a real
+  print: the app showed 25% where the printer's own screen showed 19%. The app's figure
+  matched elapsed time against the sliced time and the layer count, and the printer's own
+  figure cannot be read on stock firmware, so they accept it as good enough: no change
+  wanted. The Spoolman result for that U1 print is still not reported: ask.
+- **Snapmaker U1 (2026-12-04).** The maintainer got a U1 on stock firmware and asked for
+  support in the self-hosted edition first (stock firmware cannot run OctoEverywhere, so
+  nothing for the hosted edition yet). **Merged: #139** (dec12f7): the "Snapmaker U1" LAN
+  option on the Moonraker adapter (profile marker, port 80 then 7125, T1 to T4 nozzles) and
+  slicer time and layer total from file metadata for every Moonraker printer. No migration.
+  **Merged: #140** (70db451): stills from the built-in camera after the allow-listed
+  `camera.start_monitor` wake (the maintainer allowed the call; Ground rules in
+  `CLAUDE.md`), with `e2e/printer-camera-u1.spec.ts` against a fake stock U1. Both pull
+  requests went through the verifier and a security review. The `edge` image holds both.
+  Branch `claude/focused-lamport-lgobl4` holds merges of `edge` (a force-push to restart it
+  was refused in the cloud session); it has nothing unmerged apart from this handoff.
+  **Verified on the maintainer's real stock U1 (2026-12-04 and 12-05, `edge` image):** the
+  printer connects, the camera tile and "Test camera" work, and a real print linked to its
+  build plate and "behaved exactly like the CC1"; progress read 25% against the printer's
+  own 19%, accepted (see above). On the maintainer's word the option is marked verified:
+  `verifiedOnHardware: true` for `snapmaker-u1-lan`, no Experimental tag, the "not yet
+  confirmed" wording gone from the setup steps, guide and changelog. Merged: #148 (a78c188, into `edge`; no migration; on the test copy since r73, 2026-12-06).
+  **Coming:** the maintainer will flash the common modified firmware on the U1 ("it won't
+  take any function away, it just adds features") and run more tests: expect a better
+  camera stream (the adapter already prefers a webcam published through Moonraker and then
+  sends no wake call; not seen on hardware), maybe the printer's own progress and current
+  layer, filament colours, and OctoEverywhere (which would open the hosted edition). Keep
+  stock and modified firmware documented separately if they differ.
+  Later ideas (STATUS): loaded filament colours and tool mapping, machine states, mDNS
+  discovery, a current layer, the nozzle list for multi-extruder generic Klipper. Lint in a
+  checkout that holds an agent worktree under `.claude/worktrees/` fails in prettier
+  (ignored by git, not by `.prettierignore`): exclude it or add it there [release-pwa].
 - **Issue #113 "custom parts" is done in both editions** (2026-11-24). Here, all merged
   into `edge`: #114 (fd48d08; migration `0005_custom_pieces`; restorable "Not printing";
   "Add a custom part" from a .3mf), #117 (8a62302; migration `0006_custom_library`; saved
@@ -27,7 +105,7 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   names read from an uploaded file are cleaned and capped, thumbnails survive an error
   after a saved add; no migration). The maintainer tested #114, #117 and #122 in the local
   demo ("works exactly as intended", then "demo test looks good"). The test copy has
-  0f432ad (r69); #124 is not on it yet. The issue is still open: close it when the
+  f9b7cc1 (r70), with #124. The issue is still open: close it when the
   maintainer says so. **Hosted edition:** ported there as its #45 (5f2d54c, one migration
   `0003_custom_parts`), opened and merged from this session on the maintainer's word (they
   took a database backup first); its image is published, the deploy is theirs. Decided by
@@ -54,7 +132,7 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - **0.9.3 released** 2026-11-19: tag `v0.9.3` on `main` a64fa26; `latest`, `0.9.3`, `0.9` and
   `sha-a64fa26` share one digest (checked 2026-11-20). Recorded in STATUS item 0. Contents:
   Spoolman filaments (#71, #77, #81 fixes #79), #74, #76, #80, resource limits (#82, #84).
-- **Test copy:** r69 = `edge` 0f432ad (0.9.4 plus #114, #115, #117, #119 and #122 "Custom parts: your own name, typed time and grams, and a Custom parts page"; no migration) deployed 2026-11-23 (r68 = 48c1f8f earlier the same day, with migrations 0005 and 0006 rehearsed on a copy of the real database; r67 = fbd401d and r66 = 76a65c0 on 2026-11-22; r64 = 7efeb4d with migration 0004, rehearsed on a copy of the real database, 2026-11-20); see
+- **Test copy:** r74 = `edge` a9683df (0.9.4 plus everything merged up to #150; no migration) deployed 2026-12-06 (r73 = a78c188 with #148 earlier the same day; r72 = ca79efc with #144 on 2026-12-05; r71 = 70db451 with #139 and #140 on 2026-12-04; r70 = f9b7cc1 with #124 to #136 on 2026-12-03; r69 = 0f432ad with #122 on 2026-11-23; r68 = 48c1f8f earlier the same day, with migrations 0005 and 0006 rehearsed on a copy of the real database; r67 = fbd401d and r66 = 76a65c0 on 2026-11-22; r64 = 7efeb4d with migration 0004, rehearsed on a copy of the real database, 2026-11-20); see
   `docs/dev/CHANGELOG.md`. The maintainer confirmed the #79 Spare figures on real data.
 - **Spoolman (#59)** is complete and closed.
 - **Merged into `edge` 2026-11-20, on the test copy since r64:**
@@ -123,7 +201,7 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   `print-some-pieces-printer.spec.ts:188`, which also fails locally on `edge` and passes in
   CI; CI's full suite was green. Open, low: the 6 minute answer timeout of `sendRaw` now also
   covers the print-geometry import, which works inside the request (both editions): give that
-  upload a longer answer time. Not on the test copy yet.
+  upload a longer answer time. On the test copy since r70.
 - **Merged into `edge` 2026-12-01: #136 (1a3d89f) "Upload review: a plate of the file can go on
   a custom part; check names and numbers read from a 3MF"** (no schema change). The
   maintainer asked for it ("I don't think I have the option to map a plate to one of the
@@ -149,7 +227,7 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   `actionTimeout` in `playwright.config.ts`, would end the class of "click before hydration"
   test races found three times this week; in `camera.ts`, a stream that opens during the
   "not ready" retry window and then stalls reconnects without sending camera-on again until
-  `enableWaitMs` runs out (judged harmless, not changed). Not on the test copy yet.
+  `enableWaitMs` runs out (judged harmless, not changed). On the test copy since r70.
 - **Merged into `edge` 2026-12-01, three small follow-ups and a dependency update.** #133:
   Dependabot's npm patch group (better-auth 1.7.28, kit 3.4.1, svelte 5.59.2, adapter-node
   6.0.6, ws 8.23.1, vitest 5.1.2, lint tooling, vite 8.4.0). #134: `confirmOnPrinter` in
@@ -163,7 +241,7 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   `sendRaw`'s `answerMessage`. The hosted edition has the same changes (its #53 and #54).
   Rule for e2e: `waitForLoadState('networkidle')` does not wait for client-side navigation
   or fetches; wait for a URL or a response. No pull requests are open in either repository.
-  Not on the test copy yet.
+  On the test copy since r70.
 - **Merged into `edge` 2026-11-30: #131 (67c1748)**, the npm minor and patch group
   (better-auth 1.7.27, adapter-node 6.0.5, kit 3.4.0, svelte 5.59.1, typescript-eslint
   8.73.0, vitest 5.1.1), replacing Dependabot's #128 (closed): `prettier-plugin-svelte` is
@@ -171,16 +249,14 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   edition. CI's first e2e run failed `printers.spec.ts:245` twice: the test clicked the setup
   wizard's Next three times behind `waitForLoadState('networkidle')`, which does not wait
   for client-side step changes, so on a slow runner the clicks repeated a step. It now uses
-  `toSetupStep`; reproduced with CDP CPU throttling (x6, 150 ms latency). No pull requests are open in either repository. Not on the
-  test copy yet; it changes the framework versions, so check sign-in and the origin handling
-  first after a deploy.
+  `toSetupStep`; reproduced with CDP CPU throttling (x6, 150 ms latency). No pull requests are open in either repository. On the test copy since r70; sign-in and the origin check answered as before there.
 - **Merged into `edge` 2026-11-30: #130 (e5ba9e7) "Plates from an unsliced project take their
   print time from a print template"** (no schema change). The maintainer's build showed about
   75 h instead of the 321.8 h of their sliced file: plates from an unsliced project took the
   learned grams but not the learned time when the sliced file was used as a print template
   (`learnedRows` in `builds/view.ts` left out every uploaded plate). Fixed and pinned by
   `builds/plate-times*.test.ts`; the upload review also says how many hours skipped plates
-  cost. Not on the test copy yet. The reproduction gives 0 h, not 75 h, before the fix, so
+  cost. On the test copy since r70. The reproduction gives 0 h, not 75 h, before the fix, so
   ask the maintainer whether their total is right afterwards. The hosted edition has the same
   fix as its #52.
 - **Merged into `edge` 2026-11-30: #129 (1bd9d35) "Upload review: 'Use these plates' is the
@@ -188,14 +264,18 @@ _Updated 2026-11-30. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   uploaded a sliced `.gcode.3mf` and got times and grams but unchanged plates: the review
   preselected "Use as print template". "Use these plates" is now always preselected (badge
   "Usual choice"), the other option reads "Keep my plates, only learn times and grams", and
-  a started build shows a warning before its plates are replaced. Not on the test copy yet.
+  a started build shows a warning before its plates are replaced. On the test copy since r70.
   The hosted edition has the same change (its #51) and, not ported here, the browser-side
   reading of sliced 3MF files over the upload limit with a stall watchdog on uploads (its
   #50): here the limit is 1024 MB, so only the size pre-check and the no-stall handling
   would matter. Offer it to the maintainer.
-- **Next step:** deploy `edge` to the test copy when the maintainer says so (it has #129, #130 and the two pull requests below once merged). The test copy runs `edge` 0f432ad (r69), with #113 (all but #124)
-  and #115 on it. Still for the
-  maintainer on the test copy (r69): swatch taps on an iPhone (the touch change is
+- **Next step:** the maintainer tries r74 on the test copy (`edge` a9683df, deployed
+  2026-12-06): switch the old CC1 entry to "Centauri Carbon (COSMOS)", Test connection, the
+  camera tile and a linked print (see "Centauri Carbon on COSMOS" above); per-printer Spoolman
+  with their real Spoolman (see "Spoolman per printer" above). Also still open from r70 (`edge` f9b7cc1): mapping an upload plate to a custom part (#136), the upload review default and
+  started warning (#129), whether the build total time is right after a print template (#130),
+  custom parts in the setup wizard and Studio drafts (#126), and a big sliced 3MF upload
+  (#132). Still for the maintainer on the test copy: swatch taps on an iPhone (the touch change is
   unconfirmed on iOS Safari) and Share a picture's share sheet on iPhone and Android. Then
   pick from the follow-ups below or STATUS "Next steps".
 - CI (#119, 48c1f8f, 2026-11-23): the `image` hangs came from the arm64 half running the

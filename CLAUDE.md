@@ -206,8 +206,11 @@ _Every specialist in `.claude/agents/` follows this; agent files only add area r
   edge, or tilt it (no code exists that can: the 3D re-orientation code was removed on
   2026-11-11; do not add any back, see the header of `src/lib/domain/arrange.ts`). A part
   that doesn't fit flat is reported as oversize, with advice.
-- **Printers are read-only.** The only command ever sent is Elegoo SDCP Cmd 386
-  `{"Enable":1}` (camera on), through `sdcpEnvelope`. Never move, heat, pause, stop or start.
+- **Printers are read-only.** The only commands ever sent are the two camera-on calls:
+  Elegoo SDCP Cmd 386 `{"Enable":1}`, through `sdcpEnvelope`, and the Snapmaker U1's
+  `camera.start_monitor` over its Moonraker WebSocket (maintainer, 2026-12-04: stock firmware
+  only writes camera stills while a client keeps asking). Never move, heat, pause, stop or
+  start, and never send G-code.
 - **MakeGood files: CC0, shipped as a kit pack, never in git.** The converted model and
   print geometry ship as a versioned kit pack (GitHub release asset, baked into the Docker
   image, sha256 in `kitpacks/index.json`), installed on first start. Always credit

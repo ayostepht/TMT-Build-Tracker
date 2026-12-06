@@ -205,6 +205,68 @@ describe('camera source defaults', () => {
 			host: '10.0.0.5'
 		});
 	});
+	it('COSMOS: absolute same-host URLs on port 8080 are the camera; no stills, no wake, ports 80 then 7125', async () => {
+		const asked: string[] = [];
+		const cams = {
+			result: {
+				webcams: [
+					{
+						enabled: true,
+						stream_url: 'http://10.0.0.5:8080/stream',
+						snapshot_url: 'http://10.0.0.5:8080/snapshot'
+					}
+				]
+			}
+		};
+		const fetchFn = (async (u: string) => {
+			asked.push(u);
+			// 80 is closed in this test: the list answers on 7125 only
+			if (u.includes(':80/')) throw new Error('refused');
+			return new Response(JSON.stringify(cams), {
+				headers: { 'content-type': 'application/json' }
+			});
+		}) as unknown as typeof fetch;
+		const s = await resolveCameraSource(
+			t({ kind: 'moonraker', port: null, secrets: { profile: 'centauri-carbon-cosmos' } }),
+			{ fetchFn }
+		);
+		expect(asked).toEqual([
+			'http://10.0.0.5:80/server/webcams/list',
+			'http://10.0.0.5:7125/server/webcams/list'
+		]);
+		expect(s).toEqual({
+			urls: ['http://10.0.0.5:8080/stream', 'http://10.0.0.5:8080/snapshot'],
+			origin: 'moonraker',
+			host: '10.0.0.5'
+		});
+		expect(s?.stills).toBeUndefined();
+		expect(s?.headers).toBeUndefined();
+	});
+	it('COSMOS: the port-relative config form resolves to the printer host on that port; a foreign host is dropped', async () => {
+		const cams = {
+			result: {
+				webcams: [
+					{
+						enabled: true,
+						stream_url: ':8080/stream',
+						snapshot_url: 'http://evil.test:8080/snapshot'
+					}
+				]
+			}
+		};
+		const s = await resolveCameraSource(
+			t({ kind: 'moonraker', port: 80, secrets: { profile: 'centauri-carbon-cosmos' } }),
+			{ fetchFn: jsonFetch(cams) as typeof fetch }
+		);
+		expect(s?.urls).toEqual(['http://10.0.0.5:8080/stream']);
+	});
+	it('COSMOS with an empty webcam list has no camera (no stills fallback)', async () => {
+		const s = await resolveCameraSource(
+			t({ kind: 'moonraker', port: null, secrets: { profile: 'centauri-carbon-cosmos' } }),
+			{ fetchFn: jsonFetch({ result: { webcams: [] } }) as typeof fetch }
+		);
+		expect(s).toBeNull();
+	});
 	it('Moonraker with no webcams, or an error: none', async () => {
 		const none = await resolveCameraSource(t({ kind: 'moonraker' }), {
 			fetchFn: jsonFetch({ result: { webcams: [] } }) as typeof fetch
@@ -214,6 +276,35 @@ describe('camera source defaults', () => {
 			fetchFn: (async () => new Response('x', { status: 500 })) as typeof fetch
 		});
 		expect(err).toBeNull();
+	});
+	it('Snapmaker U1 with no port asks 80 then 7125; the empty stock list is the built-in still camera on the first port that answered', async () => {
+		const asked: string[] = [];
+		const fetchFn = (async (u: string) => {
+			asked.push(u);
+			return new Response(JSON.stringify({ result: { webcams: [] } }), {
+				headers: { 'content-type': 'application/json' }
+			});
+		}) as unknown as typeof fetch;
+		const stock = await resolveCameraSource(
+			t({ kind: 'moonraker', port: null, secrets: { profile: 'snapmaker-u1' } }),
+			{ fetchFn }
+		);
+		expect(stock).toMatchObject({
+			origin: 'snapmaker-u1',
+			stills: true,
+			urls: ['http://10.0.0.5:80/server/files/camera/monitor.jpg']
+		});
+		expect(asked).toEqual([
+			'http://10.0.0.5:80/server/webcams/list',
+			'http://10.0.0.5:7125/server/webcams/list'
+		]);
+		// a typed port is the only one asked
+		asked.length = 0;
+		await resolveCameraSource(
+			t({ kind: 'moonraker', port: 7126, secrets: { profile: 'snapmaker-u1' } }),
+			{ fetchFn }
+		);
+		expect(asked).toEqual(['http://10.0.0.5:7126/server/webcams/list']);
 	});
 	it('OctoPrint: webcam settings with the API key, else none', async () => {
 		const seen: { url?: string; headers?: unknown } = {};

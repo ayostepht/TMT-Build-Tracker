@@ -1,7 +1,8 @@
 import { ApiError, requireMember, requireOwner } from '#lib/server/access.ts';
 import { readJson, requireUserId, respond } from '#lib/server/api.ts';
 import { getDb } from '#lib/server/db/index.ts';
-import { getOrgSettings, setOrgSettings } from '#lib/server/org-settings.ts';
+import { getOrgSettings, setOrgSettings, setPrinterKeptBy } from '#lib/server/org-settings.ts';
+import { listPrinters } from '#lib/server/printers/store.ts';
 import { assertOutboundAllowed, hostBlockReason } from '#lib/server/printers/outbound.ts';
 import { normalizeSpoolmanUrl, SpoolmanError } from '#lib/server/spoolman/client.ts';
 import type { RequestHandler } from './$types';
@@ -61,6 +62,22 @@ export const PUT: RequestHandler = (event) =>
 				throw new ApiError(400, "spoolmanKeptBy must be 'app' or 'other'");
 			patch.spoolmanKeptBy = body.spoolmanKeptBy;
 		}
+		// Per-printer choice: { printerId: 'app' | 'other' | null } (null or 'default' = same as the workspace).
+		const perPrinter: [string, 'app' | 'other' | null][] = [];
+		if (body.spoolmanKeptByPrinter !== undefined) {
+			const m = body.spoolmanKeptByPrinter;
+			if (!m || typeof m !== 'object' || Array.isArray(m))
+				throw new ApiError(400, 'spoolmanKeptByPrinter must be an object of printer id to choice');
+			const ids = new Set(listPrinters(db, org).map((p) => p.id));
+			for (const [id, v] of Object.entries(m)) {
+				if (!ids.has(id)) throw new ApiError(400, 'Unknown printer');
+				if (v === null || v === 'default') perPrinter.push([id, null]);
+				else if (v === 'app' || v === 'other') perPrinter.push([id, v]);
+				else throw new ApiError(400, "A printer's choice must be 'app', 'other' or null");
+			}
+			if (perPrinter.some(([, v]) => v)) assertOutboundAllowed(); // hosted site: no Spoolman (403)
+		}
 		setOrgSettings(db, org, patch);
+		for (const [id, v] of perPrinter) setPrinterKeptBy(db, org, id, v);
 		return { settings: getOrgSettings(db, org) };
 	});

@@ -277,7 +277,10 @@ count, {userId})` in the same synchronous transaction as its insert; a refusal i
 - **Print toolbar**: `PrintToolbar.svelte`; one row with a Filter sheet on phones, not
   sticky. Stored per build as `{ role, hide?, group }` in `tmt-ui:<id>`; "Hide printed"
   defaults on once a part is Printed; parts that become Printed during a visit stay visible
-  ("Printed just now", `groupParts(..., { keep })`). Specs use `keepPrintedVisible`.
+  ("Printed just now", `groupParts(..., { keep })`). Specs use `keepPrintedVisible`. Grouping by plate is
+  one-to-many: a part on several plates is in every such group. `PartRow` takes
+  `plateNumber` (the group's plate, for the chip and the plate actions) and `anchor` (only
+  the first row of a part carries `id="part-<slug>"`).
 
 - **Spoolman (#59, unreleased):** `domain/spoolman.ts` holds the pre-link rule
   (`isPreLinkRun`, `runCountsForDeduction`: runs created, or dated, before the slot's
@@ -517,7 +520,9 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
 
 - Read-only adapters (Elegoo SDCP, Moonraker, OctoPrint, Bambu LAN) in
   `src/lib/server/printers/`. The only write: Elegoo SDCP Cmd 386 `{"Enable":1}` via
-  `sdcpEnvelope` (`adapters/sdcp.ts`, `SDCP_ALLOWED_COMMANDS = [386]`).
+  `sdcpEnvelope` (`adapters/sdcp.ts`, `SDCP_ALLOWED_COMMANDS = [386]`). The second allowed write is the
+  Snapmaker U1's camera wake, `camera.start_monitor` (`adapters/moonraker-camera.ts`,
+  `MOONRAKER_WRITE_METHODS`); see "Snapmaker U1 camera" below.
 - **Camera:** `printers.camera_url` (override) + `camera_enabled`. Defaults at runtime
   (`camera-source.ts`): Elegoo `http://<host>:3031/video`; Moonraker
   `/server/webcams/list`; OctoPrint webcam settings; Bambu unsupported. Hub `camera.ts`
@@ -529,6 +534,60 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   Cmd 386: the enabler is sent before the first connect and on non-2xx/stall, throttled to
   once per 30 s per printer. UI: `CameraTile` on the Now printing card, collapsible
   (remembered as `tmt-camera-collapsed:<id>`, no requests while collapsed).
+- **Snapmaker U1 (stock firmware):** a Moonraker printer with a non-secret `profile`
+  (`snapmaker-u1`, `src/lib/printers/moonraker-profile.ts`) kept in `secretEnc` and reported as
+  `identifiers.profile`; no schema change. The connection option `snapmaker-u1-lan` sets it,
+  `optionForPrinter` / `connectionLabel` read it, `parsePrinterInput` rejects unknown values and
+  `mergeSecrets` drops it on other kinds and whenever a share link is present. With no port
+  typed the adapter and the webcam list try 80, then 7125 (the port only flips after a
+  connection that produced no valid message). On connect the U1 sends `printer.objects.list`,
+  then also subscribes to `extruder1..3` and `toolhead` when listed (a refused subscribe is
+  resent with the plain set); generic Klipper sends what it always did. `PrinterStatus.nozzles`
+  (`{c, targetC, active}[]`, only with more than one extruder) feeds the T1 to T4 line on
+  `PrinterCard` / `PrinterLive`; `nozzleC` is the tool named by `toolhead.extruder`. Stock
+  firmware publishes no webcam (empty list = quiet "no camera") and reports no layer numbers.
+- **Centauri Carbon on COSMOS:** a second Moonraker profile (`centauri-carbon-cosmos`, option
+  `centauri-cosmos-lan`): ports 80 then 7125, no wake call and no stills; its camera comes from
+  the webcam list (the printer's own address on port 8080). Every Moonraker connection
+  subscribes at once, then sends `printer.objects.list` (capped at 1000 names of at most 100
+  characters); a listed `temperature_sensor chamber` is added by a second subscribe and read
+  into `chamberC`. Tool objects stay U1-only. `resolveCameraUrl` understands the port-relative
+  form `:PORT/path` (the base host on that port; refused on a link host).
+- **Connection-type switch:** `connectionTypeChanged()` and `updatePrinter` in `store.ts`. A
+  change of kind or of Moonraker profile resets secrets, port, custom camera address,
+  `lastStatus` and `lastSeenAt` and keeps the rest of the row (id, name, job history, plate
+  links, Spoolman choice). `carriedLink()` is the only place a stored share link survives: the
+  target supports links, no `shareLink` is supplied and the host is absent or the link
+  placeholder. `configFromInput` (Test and camera test) follows the same rules. The form's
+  `switchChoices` (`PrinterForm.svelte`, `IntegrationPrinters.svelte`) lists every available
+  option, "Not connected" included; caps do not count the printer itself again.
+- **Snapmaker U1 camera (stock firmware):** with no custom URL and no listed webcam a
+  U1-profile printer resolves to `origin: 'snapmaker-u1'` with `stills` and `headers`
+  (`camera-source.ts`; `X-Api-Key` only here, only to the saved host): the printer writes
+  `/server/files/camera/monitor.jpg` about once a second while a client keeps sending
+  `camera.start_monitor` over the Moonraker WebSocket. `adapters/moonraker-camera.ts` holds
+  the allow-list (`MOONRAKER_WRITE_METHODS`, `moonrakerWriteFrame` with fixed params,
+  `cameraWakeFrame`) and `MonitorWaker`: a socket of its own (so the camera works with
+  monitoring stopped), same guards as the status socket, typed port or 80 then 7125, held
+  off 60 s after an error reply, 3 to 60 s backoff otherwise; `wakeOnce` serves the Test
+  button (socket held 8 s). `CameraSession.pollStills` (`camera.ts`) fetches the still once
+  a second through `openUpstream` (JPEG magic and end marker, 5 MB cap, multipart refused,
+  identical frames not re-sent, 15 s of identical frames is a stall) and a `CameraKeepAlive`
+  timer re-sends the wake every 5 s (`U1_WAKE_EVERY_MS`, hub throttle about 4 s per printer)
+  while the session has viewers; `dispose` closes the waker with the session. `camera-access.ts`
+  `isU1Wake` / `u1KeepAlive` / `testEnabler(cfg, origin)`; nothing is sent through a share
+  link, for a custom URL, or for a listed webcam. `CameraTile` refreshes U1 snapshots every
+  1 s. `mock-moonraker.ts` is the fake stock U1 for unit and e2e tests. `camera.stop_monitor`
+  is not on the list and is never sent. Not yet confirmed on a real printer.
+- **Moonraker file metadata (every Moonraker printer, links included):** `MetaQueue` in
+  `adapters/moonraker.ts` asks `GET /server/files/metadata` once per new file name (one in
+  flight, 5 s apart, 20 per connection, silent on any failure) and reads only
+  `estimated_time` and `layer_count`. Time left is `estimate x (1 - progress)` (without
+  progress: `estimate - print_duration`), else the old elapsed / progress extrapolation; the
+  layer total falls back to `layer_count`; the current layer is never guessed from Z (the
+  card then reads "120 layers"). `temp()` (`types.ts`) drops values outside -50..1000 C and
+  printer layer numbers must be whole and at most `MAX_LAYER_COUNT`. The supervisor's
+  write-throttle key includes the layer total.
 - **Jobs:** the supervisor emits a `job` event on job create/link/finish. Link/expect take
   optional `partSlugs` on per-part plates. Dismissing a job with no logged run releases its
   Printing parts (`printer.job.release`). Auto-link needs plate numbers in file names.
@@ -623,6 +682,16 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   `pendingExpected(db, org, buildId?)`. A disabled printer reads "Monitoring stopped";
   buttons "Stop monitoring" / "Resume monitoring".
 
+- **Spoolman per printer (unreleased):** `organization_settings.settings.spoolmanKeptByPrinter`
+  (printer id → `'app' | 'other'`; no key = follow the workspace's `spoolmanKeptBy`; pruned in
+  `DELETE /api/printers/[id]`; written owner-only through `PUT /api/spoolman`, UI in
+  `TeamIntegrations.svelte`). A run resolves its printer by name (`print_runs.printer`) with
+  `keptByForRun` in `domain/spoolman.ts`; no name, no match or two same-named printers that
+  disagree fall back to the workspace. `syncLocked` uses the run's effective choice in place of
+  `spoolmanAutoDeduct`; a run that stops being eligible keeps its ledger grams and is topped up
+  when eligible again. `BuildSpoolman.keptByPrinter` (by name) feeds `linkedAppRunGrams`, so
+  Spare subtracts only undelivered post-link runs on app-kept printers; `RoleSpoolman.keptByMixed`
+  drives the "per printer" slot line. The one-off pre-link deduction still follows the workspace.
 - **Spoolman filaments (#59, unreleased):** modules `spoolman/{lock,cache,engine,link,suggest,
 mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (in-process,
   per workspace), ledger `[spool, g, role]`, `runCountsForDeduction`, auto-advance to the next

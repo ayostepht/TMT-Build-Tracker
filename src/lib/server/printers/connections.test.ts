@@ -207,9 +207,17 @@ describe('Klipper (Moonraker) through an OctoEverywhere link', () => {
 		const s = await until(() => seen.find((x) => x.state === 'printing'));
 		expect(s.progress).toBe(50);
 		expect(urls).toEqual([`wss://${HOST}/websocket?token=TOK`]);
-		expect(asked).toHaveLength(1);
+		// the token, then the file's metadata (once), both on https://<link>
+		await until(() => asked.length === 2 && web.hits.length === 2);
 		expect(asked[0]).toMatchObject({ hostname: HOST, port: 443, path: '/access/oneshot_token' });
+		expect(asked[1]).toMatchObject({
+			hostname: HOST,
+			port: 443,
+			path: '/server/files/metadata?filename=a.gcode',
+			pinned: '93.184.216.34'
+		});
 		expect(web.hits[0].headers['x-api-key']).toBe('KEY');
+		expect(web.hits[1].headers['x-api-key']).toBe('KEY');
 	});
 
 	it('without a key it dials the socket directly on the link and sends nothing over HTTP', async () => {
@@ -299,6 +307,42 @@ describe('camera through an OctoEverywhere link (Klipper, OctoPrint)', () => {
 			host: HOST,
 			shareLink: true
 		});
+	});
+
+	it('Klipper (COSMOS behind a link): the relay-relative webcam paths are kept, other hosts and the stream port form are not', async () => {
+		const stream = '/octoeverywhere-service/localaddress/?address=%3A8080%2Fstream&r=0';
+		const snap = '/octoeverywhere-service/localaddress/?address=%3A8080%2Fsnapshot&r=0';
+		const { fetchFn } = fetchRecorder({
+			result: {
+				webcams: [
+					{
+						enabled: true,
+						stream_url: stream,
+						snapshot_url: snap
+					}
+				]
+			}
+		});
+		const s = await resolveCameraSource(t({}), { fetchFn });
+		expect(s).toEqual({
+			urls: [`${LINK}${stream}`, `${LINK}${snap}`],
+			origin: 'moonraker',
+			host: HOST,
+			shareLink: true
+		});
+		// an absolute LAN address, or a port on the link host, never survives a link
+		const bad = fetchRecorder({
+			result: {
+				webcams: [
+					{
+						enabled: true,
+						stream_url: 'http://192.168.0.9:8080/stream',
+						snapshot_url: ':8080/snapshot'
+					}
+				]
+			}
+		});
+		expect(await resolveCameraSource(t({}), { fetchFn: bad.fetchFn })).toBeNull();
 	});
 
 	it('OctoPrint: webcam settings through the link, key sent, a custom address ignored', async () => {

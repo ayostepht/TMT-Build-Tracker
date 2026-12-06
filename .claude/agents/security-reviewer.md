@@ -30,7 +30,8 @@ files); never modify the working tree, install packages or contact external host
   goes through a guard like `checkCameraUrl` (scheme, no credentials, host pinned,
   redirects re-checked).
 - **Printer safety:** SDCP writes stay limited to `SDCP_ALLOWED_COMMANDS = [386]` via
-  `sdcpEnvelope`; no adapter gains a control command.
+  `sdcpEnvelope`; the only other write is the Snapmaker U1 camera wake
+  (`camera.start_monitor`, allow-listed in one place); no adapter gains a control command.
 - **Uploads:** size limits (`maxThreeMfBytes()`, 200 MB STEP zips, `BODY_SIZE_LIMIT`),
   streaming to disk, path handling (no traversal in names), zip parsing limits (entry
   sizes, zip bombs), never trusting a client-sent content type.

@@ -5,6 +5,50 @@ maintainer's test copy. Public release notes live in the root `CHANGELOG.md`, no
 Nobody needs to read this to work; current behaviour is in `docs/architecture.md`, current
 state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed, why, commit).
 
+## 2026-12
+
+- **r74** (published `sha-a9683df` = `edge` a9683df = #150 "Printers: change connection type,
+  Centauri Carbon (COSMOS), chamber temperature", digest `sha256:1e8849520864…60423b30683`,
+  2026-12-06; `edge` 1f33de5 adds docs only): change connection type on an existing printer,
+  the "Centauri Carbon (COSMOS)" option (Experimental), `:PORT/path` camera addresses,
+  chamber temperature for Klipper printers. No migration (journal stays at 7), no rehearsal.
+  Live: health ok, no startup errors, integrity ok, sign-in page and `get-session` answer on
+  both addresses. Not checked signed in. Rollback: stop, re-tag `r73` as `test` (backup
+  `tmt-backup-pre-r74.db`).
+- **r73** (published `sha-a78c188` = `edge` a78c188 = #148 "Snapmaker U1: run on a real
+  printer, no longer experimental", digest `sha256:942ea6d78fa6…a92e14878`, 2026-12-06):
+  wording only, deployed ahead of #150 while its CI ran. No migration. Live: health ok,
+  integrity ok, sign-in page and `get-session` answer on both addresses. Rollback: stop,
+  re-tag `r72` as `test` (backup `tmt-backup-pre-r73.db`).
+- **r72** (published `sha-ca79efc` = `edge` ca79efc = #144 "Spoolman: choose per printer who
+  updates the weights", digest `sha256:71ba8d5dcc01…5df30d4ab`, same as `edge`, 2026-12-05;
+  `edge` 812c6ae adds docs only): each printer gets "Spoolman weights for prints on this
+  printer" (same as the chapter, this app, or something else), stored in the chapter's
+  settings. No migration (journal stays at 7), no rehearsal. Live: health ok, no startup
+  errors, integrity ok, sign-in page and `get-session` answer on both addresses. Not checked
+  signed in. Rollback: stop, re-tag `r71` as `test` (backup `tmt-backup-pre-r72.db`).
+- **r71** (published `sha-70db451` = `edge` 70db451 = #140 "Snapmaker U1: the built-in camera
+  on stock firmware", digest `sha256:134d99e24723…61d8dce92`, same as `edge`, 2026-12-04;
+  `edge` 375bc26 adds docs only): brings #139 (Snapmaker U1 LAN option, T1 to T4 nozzles,
+  slicer time and layer total for every Moonraker printer) and #140 (U1 camera stills after the
+  allow-listed `camera.start_monitor` wake). No migration (journal stays at 7), no rehearsal.
+  Live: health ok, no startup errors, integrity ok, sign-in page and `get-session` answer on
+  both addresses. Not checked signed in; the U1 not added yet. Rollback: stop, re-tag `r70` as
+  `test` (backup `tmt-backup-pre-r71.db`).
+- **r70** (published `sha-f9b7cc1` = `edge` f9b7cc1, digest `sha256:befd02779cdb…0761ccc`,
+  same as `edge`, 2026-12-03; f9b7cc1 has #136's code with a docs-only difference): brings
+  #124 (custom part names from a file cleaned and capped), #126 (custom parts in the setup
+  wizard and Studio drafts, unused filaments, change a custom part's color), #129 ("Use these
+  plates" is the default, warning on a started build), #130 (plates from an unsliced project
+  take their time from a print template), #131 and #133 (npm updates: better-auth 1.7.28, kit
+  3.4.1, svelte 5.59.2, adapter-node 6.0.6), #132 (sliced 3MF files over the upload limit read
+  in the browser, no silent upload stalls), #134, #135 (setup wizard steps one at a time,
+  longer answer time for the print-geometry import) and #136 (an upload plate can go on a
+  custom part). No migration (journal stays at 7), no rehearsal. Live: health ok, no startup
+  errors, integrity ok; sign-in page and `get-session` answer on both addresses, a
+  cross-origin sign-in POST is refused (403), a same-origin bad password gets 401. Not checked
+  signed in. Rollback: stop, re-tag `r69` as `test` (backup `tmt-backup-pre-r70.db`).
+
 ## 2026-11
 
 - **r69** (published `sha-0f432ad` = `edge` 0f432ad = #122 "Custom parts: your own name, typed

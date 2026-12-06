@@ -4,8 +4,7 @@ _Last updated: 2026-11-30 (0.9.4 is the published release: tag `v0.9.4` on `main
 image run 45091334147 passed on its second attempt on 2026-11-23, and `latest`, `0.9.4`,
 `0.9` and `sha-c6350d9` share one digest, `sha256:83bd35…`, checked anonymously 2026-11-30;
 item 0 below still describes 0.9.3 and the release routine; `edge` is the
-default branch; test copy on r69 = `edge` 0f432ad, the 0.9.4 app code plus #114, #115, #117,
-#119 and #122, with migrations 0005 and 0006, since 2026-11-23)._
+default branch; test copy on r74 = `edge` a9683df, the 0.9.4 app code plus #114 to #150, with migrations 0005 and 0006, since 2026-12-06)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -22,7 +21,7 @@ done. Keep it under ~150 lines.
    `spoolman_cache`) and the frozen fixture `fixtures/v0.9.3/`. Contents since 0.9.2:
    Spoolman filaments (#71, #77, #81 fixes #79), dependency updates (#74), empty `ORIGIN`
    fix (#76), header detail lines and exact plate locators (#80), resource limits from the
-   public edition (#82, #84). The test copy runs r69 = `edge` 0f432ad (the 0.9.4 app code plus #114, #115, #117, #119 and #122;
+   public edition (#82, #84). The test copy runs r74 = `edge` a9683df (the 0.9.4 app code plus #114 to #150;
    see `docs/dev/CHANGELOG.md`); the maintainer confirmed the #79 Spare figures on real data,
    and #59 is closed. 0.9.2 (2026-11-16): `main` 48c9649, migrations 0001/0002.
    **Release routine (learned 2026-11-13):** release PR into `edge` (version, CHANGELOG,
@@ -259,6 +258,38 @@ plates, no warnings, export guard clean; 457.5 h from the maintainer's sliced fi
 
 Route each to the agent named in brackets.
 
+- **Spoolman per printer** (#144, merged into `edge` 2026-12-05 as ca79efc; no migration; on the test copy since r72) [printers]: the choice is in
+  `organization_settings.settings.spoolmanKeptByPrinter` by printer id (no key = the
+  chapter's `spoolmanKeptBy`), owner-only through `PUT /api/spoolman`. A run finds its printer
+  by name (`keptByForRun`); `syncLocked` and Spare use the run's effective choice. Mock-tested
+  only (`e2e/spoolman-per-printer.spec.ts`). Follow-ups if asked for: a printer id on
+  `print_runs` so a rename or a duplicate name cannot change which runs are covered
+  (migration, [kit-and-startup] then [printers]); Spare's `deductedG` is per slot, so a frozen
+  run on a printer now set to "Something else" can hide a few pending grams of another run; a
+  switch to "This app" is not retroactive; the one-off pre-link deduction follows the chapter.
+- **A part on several plates** [build-state] (2026-12-06, maintainer's report: Harness and
+  Straps sliced onto two plates): the Print tab by plate now lists the part under each plate
+  (`groupParts` is one-to-many for plates; the row chip names its group's plate; only the
+  first row carries `#part-<slug>`; `e2e/print-split-part.spec.ts`). Still open: `now.ts`
+  `plateOf`, `accounting.ts` `partGrams`, `stats-core.ts` and `view.ts` (skipped parts) use the
+  first plate for such a part; `units()` may count the part's grams on both plates when
+  neither has its own figures (read, not tested); a template-learned plate gets the part's
+  time and grams divided evenly by its plate count (`estimateArranged`), not the plate's own
+  sliced figures; plates do not record which pieces they carry, so there is no "n of 9
+  pieces on this plate" and the status stays per part (a run on one plate marks the whole
+  part). The hosted edition has the same bug: port the fix. Approved next (2026-12-06):
+  "Keep my plates" writes the file plate's own time and grams onto the matching uploaded
+  plate, and `plateGrams` stops counting a figure-less part on both plates. **On hold**
+  (maintainer, 2026-12-06): pieces per plate. Design, if it is taken up: an additive JSON
+  column `build_plates.part_pieces` (slug to component indexes), filled from the file's object
+  names (the kit harness names match its nine components; all or nothing per part) and from
+  the arranger's `ArrangedItem.piece`; a plate start or log of a split part becomes a piece
+  print of that plate's pieces, expanded when the run is inserted so old logs replay
+  unchanged; per-plate status and shares in `actions.ts` / `accounting.ts`; printer jobs
+  default to the plate's pieces. Maintainer's answers: two plates of one part on two
+  printers at once is refused in the first version; no backfill (re-upload fills it); a "×N"
+  piece counts with the plate holding most copies; "Not printing this plate" is hidden on a
+  split plate.
 - **Print some pieces of a part** (#93, merged into `edge` 2026-11-20 as 3c6ea33, and #95, 2026-11-21 as 005f5ad; migration
   `0004_piece_prints`, additive; on the test copy since r64, #95 and #96 since r65): a part made of several pieces (Harness and Straps, 9
   pieces) has "Print some pieces…" in its row's status menu in every grouping (2026-11-23, superseding #95's "one button"): pick pieces (all ticked by default), mark them printing
@@ -423,6 +454,43 @@ Route each to the agent named in brackets.
   aligned on `main` (component-level; moving the rule to `.btn.ghost` in `app.css` is an
   optional follow-up [design-studio-ui]); nothing shows a toast without changing data, so toast-over-dialog was checked with a
   synthetic toast (fine on phone and desktop).
+- **Snapmaker U1** [printers] (2026-12-04): stock firmware is supported in the self-hosted
+  edition through the Moonraker adapter (option `snapmaker-u1-lan`, verified on the maintainer's real stock U1 2026-12-05, #148 a78c188: connect, camera, a print linked to its plate; progress is the app's own from time, 25% against the printer's 19%, accepted): status,
+  T1 to T4 nozzle temperatures, port 80 then 7125. Checked by the maintainer on a real stock
+  U1 with read-only requests (Moonraker answers on both ports without a key, four extruders,
+  `toolhead.extruder` names the active one, layer numbers are null, the webcam list is
+  empty); the app itself has not run against it yet, so `verifiedOnHardware` stays false
+  until the maintainer tries the `edge` image. Every Moonraker printer now takes time left
+  and the layer total from the file's slicer metadata. The stock camera is built too (stills after
+  `camera.start_monitor` over a WebSocket of its own, every 5 s while someone watches; the
+  maintainer allowed the call, see Ground rules) and the maintainer saw it work on their real U1 (2026-12-04: the tile showed the picture
+  and "Test camera" worked); a full print on a TMT plate (linking, time left, layer total)
+  is still to be tried, and the public wording still says unconfirmed until then. Not
+  measured: the call's params, the picture path, how long the camera stays awake, whether the
+  socket must stay open. If the tile reads "Camera unavailable" on the real U1, start there. Later ideas: loaded filament colours and
+  tool mapping from `print_task_config`, `machine_state_manager` states, mDNS discovery
+  (`_snapmaker._tcp`), the nozzle list for multi-extruder generic Klipper, a current layer.
+- **Centauri Carbon on COSMOS** [printers] (2026-12-06): the maintainer flashed their CC1 with
+  OpenCentauri's COSMOS firmware (Kalico + Moonraker, replaces the stock stack, so SDCP is
+  gone). Added on the session branch: the option `centauri-cosmos-lan` (Moonraker profile
+  `centauri-carbon-cosmos`, port 80 then 7125, no key, Experimental), a connection-type switch
+  on an existing printer (keeps the row, job history, plate links and Spoolman choice; drops
+  secrets, port, camera address and last status; a link to link switch reuses the saved link;
+  "Not connected" both ways), camera addresses in the form `:PORT/path`, and the chamber
+  temperature for any Moonraker printer that lists `temperature_sensor chamber`. Read from the
+  real printer with query-only requests through OctoEverywhere: Moonraker is on port 80 (the
+  OctoEverywhere companion needs `MOONRAKER_PORT=80`), `print_stats.info` layers and
+  `display_status.progress` (time-based, from M73) are filled by the COSMOS OrcaSlicer
+  profile, the webcam list gives absolute addresses on port 8080 on the LAN and relay paths
+  on the link host through a shared connection (snapshot and stream both answered), job
+  history is on, file metadata carries per-filament grams, colours and thumbnails, and a
+  CANVAS shows as AFC lane objects. Not yet run in the app on the real printer: flip
+  `verifiedOnHardware` for `centauri-cosmos-lan` and `octoeverywhere-klipper` after the
+  maintainer's test. Later ideas: stage text from `display_status.message` (empty in two
+  samples), firmware shutdown (`webhooks.state`) shown as an error instead of idle, CANVAS
+  lane colours, the filament sensor (`filament_switch_sensor extruder_tool_start` with a
+  CANVAS), used filament and job history, thumbnails, excluded objects. Files sliced with
+  Elegoo's stock machine profile stop the printer on COSMOS: slice with its OrcaSlicer profile.
 - **Printers** [printers]: #42 fixed (2026-11-14): the build layout keeps one context across
   in-app build-to-build navigation, and the printer store was cached per context with a
   fixed build, so the next build's Now printing card lost its live panel and camera until
