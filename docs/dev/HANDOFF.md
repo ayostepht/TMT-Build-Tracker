@@ -20,8 +20,8 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
   plates; the Print tab by plate showed it under one plate only and the other plate was
   missing. Fix on branch `claude/peaceful-cray-2i980s` (grouping, `PartRow`, the Print page,
-  unit tests and `e2e/print-split-part.spec.ts`; no migration), pull request into `edge`
-  to follow the verifier. Left: merge when CI is green, deploy with the maintainer's OK, port
+  unit tests and `e2e/print-split-part.spec.ts`; no migration), open as #151 into `edge`;
+  the verifier gate passed. Left: merge when CI is green, deploy with the maintainer's OK, port
   to the hosted edition (same bug there, reported by the maintainer). Questions for the
   maintainer are in STATUS "A part on several plates": whether each plate should show its
   own sliced grams and time instead of an even split, and whether plates should record
