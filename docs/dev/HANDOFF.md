@@ -17,22 +17,22 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
-- **Centauri Carbon on COSMOS (2026-12-06).** The maintainer flashed their CC1 with COSMOS
-  (Klipper + Moonraker on port 80; the old Elegoo entries no longer connect) and asked what
-  the app can gain, hosted edition included. Branch `claude/kind-ptolemy-o7a129` (head
-  39b9f47 plus these docs) holds the first change set, through the verifier and two security
-  reviews (no High or Medium): connection-type switch on an existing printer, the option
-  "Centauri Carbon (COSMOS)", `:PORT/path` camera addresses, chamber temperature. Details and
-  what was read from the real printer are in STATUS "Centauri Carbon on COSMOS". No
-  migration. Left: pull request into `edge`, the maintainer tries it on the `edge` image
-  (switch the old CC1 entry, Test connection, camera tile, a print linked to its plate), then
-  the port to the hosted edition (its Klipper link option exists already and its camera
-  should work through the link; the switch is what it lacks) and a deploy, each on the
-  maintainer's word. Decided by the maintainer: a link to link switch reuses the saved link;
-  "Not connected" is offered in the switch (they expect to need it for the U1). Next round,
-  not started: firmware shutdown as an error, stage text, CANVAS colours, filament sensor,
-  used filament. Open check: the current layer still read 1 after 7.5 minutes of a print;
-  look again later in a print.
+- **Centauri Carbon on COSMOS (2026-12-06). Merged: #150** (a9683df, into `edge`; no
+  migration). The maintainer flashed their CC1 with COSMOS (Klipper + Moonraker on port 80;
+  the old Elegoo entries no longer connect) and asked what the app can gain, hosted edition
+  included. #150 went through the verifier and two security reviews (no High or Medium) and
+  CI: connection-type switch on an existing printer (a link to link switch reuses the saved
+  link; "Not connected" both ways, the maintainer expects to need it for the U1), the option
+  "Centauri Carbon (COSMOS)" (Experimental), `:PORT/path` camera addresses, chamber
+  temperature. What was read from the real printer is in STATUS "Centauri Carbon on COSMOS".
+  Not on the test copy yet and not run against the real printer from the app. Left, each on
+  the maintainer's word: deploy the `edge` image to the test copy; they switch the old CC1
+  entry to COSMOS, run Test connection, check the camera tile and link a print to its plate
+  (then flip `verifiedOnHardware`); port the switch to the hosted edition (its Klipper link
+  option exists already; status and the camera answered through a shared connection in a
+  direct read, the WebSocket was not tried). Next round, not started: firmware shutdown as
+  an error, stage text, CANVAS colours, filament sensor, used filament. Open check: the
+  current layer still read 1 after 7.5 minutes of a print; look again later in a print.
 - **Spoolman per printer (2026-12-05). Merged: #144** (ca79efc, into `edge`; no migration).
   The maintainer asked to choose per printer whether the app writes to Spoolman (their U1's
   slicer updates Spoolman itself, their CC1's does not). Each printer gets "Spoolman weights
