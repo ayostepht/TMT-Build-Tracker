@@ -277,7 +277,19 @@ Route each to the agent named in brackets.
   time and grams divided evenly by its plate count (`estimateArranged`), not the plate's own
   sliced figures; plates do not record which pieces they carry, so there is no "n of 9
   pieces on this plate" and the status stays per part (a run on one plate marks the whole
-  part). The hosted edition has the same bug: port the fix.
+  part). The hosted edition has the same bug: port the fix. Approved next (2026-12-06):
+  "Keep my plates" writes the file plate's own time and grams onto the matching uploaded
+  plate, and `plateGrams` stops counting a figure-less part on both plates. **On hold**
+  (maintainer, 2026-12-06): pieces per plate. Design, if it is taken up: an additive JSON
+  column `build_plates.part_pieces` (slug to component indexes), filled from the file's object
+  names (the kit harness names match its nine components; all or nothing per part) and from
+  the arranger's `ArrangedItem.piece`; a plate start or log of a split part becomes a piece
+  print of that plate's pieces, expanded when the run is inserted so old logs replay
+  unchanged; per-plate status and shares in `actions.ts` / `accounting.ts`; printer jobs
+  default to the plate's pieces. Maintainer's answers: two plates of one part on two
+  printers at once is refused in the first version; no backfill (re-upload fills it); a "×N"
+  piece counts with the plate holding most copies; "Not printing this plate" is hidden on a
+  split plate.
 - **Print some pieces of a part** (#93, merged into `edge` 2026-11-20 as 3c6ea33, and #95, 2026-11-21 as 005f5ad; migration
   `0004_piece_prints`, additive; on the test copy since r64, #95 and #96 since r65): a part made of several pieces (Harness and Straps, 9
   pieces) has "Print some pieces…" in its row's status menu in every grouping (2026-11-23, superseding #95's "one button"): pick pieces (all ticked by default), mark them printing
