@@ -41,9 +41,9 @@
 	// Safety net: a running linked job whose plate has no card here (its plate was removed, or the view
 	// still shows another plate of a split part) shows on the first card holding one of its parts.
 	const cards = $derived(nowPrinting(ctx.view));
-	function orphan(j: { plateNumber: number | null; partSlugs: string[] }): boolean {
+	function orphan(j: { plateNumber: number | null; partSlugs: string[] | null }): boolean {
 		if (cards.some((c) => c.plate === j.plateNumber)) return false;
-		const mine = cards.find((c) => c.parts.some((p) => j.partSlugs.includes(p.slug)));
+		const mine = cards.find((c) => c.parts.some((p) => (j.partSlugs ?? []).includes(p.slug)));
 		return mine?.plate === item.plate;
 	}
 	const liveJobs = $derived(
