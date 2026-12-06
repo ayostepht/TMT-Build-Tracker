@@ -573,10 +573,44 @@ export function printingAction(db: Db, buildId: string, userId: string, body: un
 					// Every piece still to print is the whole-part print.
 					if (comps.length === piecesLeft(view, slug).length) comps = null;
 				}
+				// A plate-level start: a part split over plates prints only this plate's pieces, and not
+				// while another plate of the same part is on a printer (first version).
+				const plateNumber = optNum(body.plateNumber, 'plateNumber') ?? null;
+				if (plateNumber !== null) {
+					if (!view.plates.some((p) => p.number === plateNumber)) bad('Unknown plate');
+					for (const slug of slugs) {
+						if (!platePieces(view, plateNumber, slug)) continue;
+						const st = view.state[slug];
+						if (st.status === 'Printing' && !betweenRuns(view, slug)) {
+							const name = view.parts.find((p) => p.slug === slug)?.name ?? slug;
+							const on = printingPieces(view, slug);
+							const where = on
+								? splitPlates(view, slug).find((p) =>
+										platePieces(view, p, slug)!.some((i) => on.includes(i))
+									)
+								: null;
+							bad(
+								`${name} is already printing${where ? ` (plate ${where.number})` : ''}. Finish or take that print off the printer before starting plate ${plateNumber}.`
+							);
+						}
+					}
+				}
 				return {
 					kind: 'printing.start',
-					payload: { slugs, ...(comps ? { comps } : {}), ...(printer ? { printer } : {}) },
-					patches: startPrinting(view, slugs, now, liveJobStart(tx, buildId, slugs), comps)
+					payload: {
+						slugs,
+						...(plateNumber !== null ? { plateNumber } : {}),
+						...(comps ? { comps } : {}),
+						...(printer ? { printer } : {})
+					},
+					patches: startPrinting(
+						view,
+						slugs,
+						now,
+						liveJobStart(tx, buildId, slugs),
+						comps,
+						plateNumber
+					)
 				};
 			}
 			case 'stop': {
