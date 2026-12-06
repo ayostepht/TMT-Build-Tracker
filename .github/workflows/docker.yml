@@ -4,10 +4,20 @@ name: docker
 # `edge` to `main` with the `promote` workflow (a pull request into `main` that leaves out the
 # files in .github/main-exclude.txt, which it starts this workflow on); releases are `v*` tags.
 # Default mode (repository variable CI_FULL unset): a push to main or edge, or a pull request,
-# runs only `test` (~4 min). `e2e` and `image` run on `v*` tags and on manual runs (Actions > docker >
-# Run workflow). Set the repository variable CI_FULL=true (Settings > Secrets and variables >
-# Actions > Variables) and e2e runs on every push and PR, image on every push to main or edge.
-# Delete the variable to go back.
+# runs only `test` (~4 min). The end-to-end suite and `image` run on `v*` tags and on manual runs
+# (Actions > docker > Run workflow). Set the repository variable CI_FULL=true (Settings > Secrets
+# and variables > Actions > Variables) and e2e runs on every pull request and every push to main
+# (not edge, see below), image on every push to main or edge. Delete the variable to go back.
+# End-to-end suite: the `e2e-shard` job runs it as 4 shards on 4 runners in parallel (each builds
+# and starts its own server on a fresh database, ~12 min each instead of ~40 min in one piece).
+# The job named `e2e` is only a summary of the shards and is the required status check; it
+# succeeds when every shard succeeded (or when no e2e was due), and fails when any shard failed or
+# was cancelled or when change detection failed. Keep that name.
+# No second e2e on edge: `edge` requires pull requests to be up to date with the base before they
+# merge, and merges are squashes, so the commit pushed to `edge` has the same tree that just
+# passed `e2e` on the pull request. A push to `edge` therefore skips `e2e-shard` and `image` runs
+# after `test` alone (in CI_FULL mode). Pushes to main, `v*` tags and manual runs with publish
+# still need `test` and every e2e shard green before `image` runs.
 # Image tags: `latest`, `X.Y.Z` and `X.Y` only for a release tag `vX.Y.Z` (no `-` in it); a
 # pre-release tag (`vX.Y.Z-rc.1`) publishes only its full version; `edge` is the `edge` branch
 # (push to edge, or a manual run from edge); a push to main publishes `sha-<short>` only;
@@ -21,9 +31,9 @@ name: docker
 # Docs-only pull requests: the `changes` job lists the files a pull request changes (the merge
 # commit against its first parent, the base tip). If every file is in the docs set (the same list
 # as the push `paths-ignore` below: keep the two in sync, YAML cannot share it), `test` only
-# runs `prettier --check` on the changed files (no check, tests, audit or build) and `e2e` is
-# skipped. The job names stay `test` and `e2e` and always appear (a skipped job counts as passed),
-# so required status checks keep matching. Anything else, an empty list, pushes, tags and manual
+# runs `prettier --check` on the changed files (no check, tests, audit or build) and the e2e shards are
+# not run. The job names stay `test` and `e2e` and always appear (the `e2e` summary reports green
+# with "not required"), so required status checks keep matching. Anything else, an empty list, pushes, tags and manual
 # runs run everything. Detection only reads file names with git, never runs code from the pull
 # request, and the workflow stays on `pull_request` (no secrets for forks) with read-only permissions.
 on:
@@ -64,6 +74,8 @@ jobs:
     outputs:
       docs_only: ${{ steps.detect.outputs.docs_only }}
       image_inputs: ${{ steps.detect.outputs.image_inputs }}
+      # 'true' when the e2e shards are due for this run, 'false' when not; empty if this job failed.
+      e2e_wanted: ${{ steps.detect.outputs.e2e_wanted }}
     steps:
       # For a pull request this is the merge commit; depth 2 brings its first parent (the base tip).
       - uses: actions/checkout@v7
@@ -73,38 +85,51 @@ jobs:
       - id: detect
         env:
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          CI_FULL: ${{ vars.CI_FULL }}
         run: |
-          if [ "$EVENT" != pull_request ]; then
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            echo "image_inputs=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          docs_only=true
+          docs_only=false
           image_inputs=false
-          count=0
-          # --no-renames lists both sides of a rename; deleted files count too.
-          while IFS= read -r -d '' f; do
-            count=$((count + 1))
-            # Files the image is built from or copies by name (Dockerfile, package files, kit packs,
-            # migrations, the runtime scripts): `image-check` builds the image for a pull request
-            # that changes one of them. Not src/: the `test` job builds that.
-            case "$f" in
-              Dockerfile | .dockerignore | package.json | package-lock.json | .npmrc | kitpacks/* | drizzle/* | scripts/*.mjs | scripts/fetch-kitpacks* | .github/workflows/docker.yml) image_inputs=true ;;
-            esac
-            case "$f" in
-              # Keep in sync with `paths-ignore` under `on.push`. A `.md` below src/, e2e/,
-              # scripts/ and so on is code (tests read some), so Markdown counts only at the
-              # root, under .github/, docs/ and .claude/.
-              docs/* | .claude/* | unraid/* | .github/*.md) ;;
-              */*) docs_only=false ;;
-              *.md | LICENSE) ;;
-              *) docs_only=false ;;
-            esac
-          done < <(git diff --name-only --no-renames -z HEAD^1 HEAD)
-          [ "$count" -gt 0 ] || { docs_only=false; image_inputs=true; }
-          echo "$count changed file(s), docs_only=$docs_only, image_inputs=$image_inputs"
+          if [ "$EVENT" = pull_request ]; then
+            docs_only=true
+            count=0
+            # --no-renames lists both sides of a rename; deleted files count too.
+            while IFS= read -r -d '' f; do
+              count=$((count + 1))
+              # Files the image is built from or copies by name (Dockerfile, package files, kit packs,
+              # migrations, the runtime scripts): `image-check` builds the image for a pull request
+              # that changes one of them. Not src/: the `test` job builds that.
+              case "$f" in
+                Dockerfile | .dockerignore | package.json | package-lock.json | .npmrc | kitpacks/* | drizzle/* | scripts/*.mjs | scripts/fetch-kitpacks* | .github/workflows/docker.yml) image_inputs=true ;;
+              esac
+              case "$f" in
+                # Keep in sync with `paths-ignore` under `on.push`. A `.md` below src/, e2e/,
+                # scripts/ and so on is code (tests read some), so Markdown counts only at the
+                # root, under .github/, docs/ and .claude/.
+                docs/* | .claude/* | unraid/* | .github/*.md) ;;
+                */*) docs_only=false ;;
+                *.md | LICENSE) ;;
+                *) docs_only=false ;;
+              esac
+            done < <(git diff --name-only --no-renames -z HEAD^1 HEAD)
+            [ "$count" -gt 0 ] || { docs_only=false; image_inputs=true; }
+            echo "$count changed file(s), docs_only=$docs_only, image_inputs=$image_inputs"
+          fi
+          # Are the e2e shards due? Never for a docs-only pull request, never for a push to edge
+          # (the pull request already ran them on the same tree), otherwise on tags, manual runs
+          # and CI_FULL=true.
+          e2e_wanted=false
+          if [ "$docs_only" = true ]; then
+            :
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/edge ]; then
+            :
+          elif [[ "$REF" == refs/tags/v* ]] || [ "$EVENT" = workflow_dispatch ] || [ "$CI_FULL" = true ]; then
+            e2e_wanted=true
+          fi
+          echo "e2e_wanted=$e2e_wanted"
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "image_inputs=$image_inputs" >> "$GITHUB_OUTPUT"
+          echo "e2e_wanted=$e2e_wanted" >> "$GITHUB_OUTPUT"
 
   test:
     needs: changes
@@ -156,22 +181,27 @@ jobs:
       - if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: npm test
 
-  # Runs in parallel with `test`. `image` needs both, so a failing browser run blocks
-  # publishing. Only on tags, manual runs and (CI_FULL=true) every push/PR; see the top.
+  # Runs in parallel with `test`, 4 shards on 4 runners (`--shard=N/4`: Playwright splits the
+  # spec files). Whether it is due is decided once in `changes` (e2e_wanted). A failed `changes`
+  # leaves e2e_wanted empty, so the shards still start and the first step fails them, instead of
+  # a skip that would read as passed.
   # Chromium is installed without `--with-deps`: the runner already carries the shared libraries
   # (it ships Chrome), and the apt step only adds font packages, which failed whenever the
   # Ubuntu mirrors were unreachable. The app self-hosts its web fonts and the specs have no
   # screenshot comparisons. The browser download is cached per Playwright version.
-  e2e:
+  e2e-shard:
+    name: e2e-shard (${{ matrix.shard }}/4)
     needs: changes
-    # A failed `changes` leaves docs_only empty, so this still runs (when the original condition
-    # holds) and the first step fails it, instead of a skip that would read as passed.
-    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || vars.CI_FULL == 'true') }}
+    if: ${{ !cancelled() && needs.changes.outputs.e2e_wanted != 'false' }}
     env:
       KITPACK_DOWNLOAD: 'off'
     runs-on: ubuntu-latest
-    # Suite takes ~31 min on ubuntu-latest (1 worker); one retry can add the 3-minute test timeout.
-    timeout-minutes: 50
+    # A quarter of the ~40 min suite plus the build; one retry can add the 1-minute test timeout.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - name: Fail if change detection did not succeed
         if: ${{ needs.changes.result != 'success' }}
@@ -193,15 +223,46 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - run: npx playwright install chromium
-      - run: npm run test:e2e
+      # `npm run test:e2e` is `playwright test`; arguments after `--` go to it.
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
+
+  # The required status check (name `e2e`, branch protection on edge and main). Summarises the
+  # shards: green only when every shard succeeded, or when no e2e was due for this run (docs-only
+  # pull request, a push to main without CI_FULL). Red when `changes` failed, or when e2e was due
+  # and any shard failed, was cancelled or did not run. Not run for a push to edge (nothing
+  # requires it there). When the whole run is cancelled (a newer push), this job is cancelled too.
+  e2e:
+    needs: [changes, e2e-shard]
+    if: ${{ !cancelled() && !(github.event_name == 'push' && github.ref == 'refs/heads/edge') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Summarise the e2e shards
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          WANTED: ${{ needs.changes.outputs.e2e_wanted }}
+          SHARDS: ${{ needs.e2e-shard.result }}
+        run: |
+          echo "changes=$CHANGES e2e_wanted=$WANTED e2e-shard=$SHARDS"
+          if [ "$CHANGES" != success ] || [ -z "$WANTED" ]; then
+            echo "::error::The changes job did not succeed ($CHANGES), so this run cannot tell whether e2e was due."
+            exit 1
+          fi
+          if [ "$WANTED" = true ]; then
+            [ "$SHARDS" = success ] || { echo "::error::e2e was due and the shards ended as: $SHARDS."; exit 1; }
+            echo "All e2e shards passed."
+          else
+            [ "$SHARDS" = skipped ] || { echo "::error::e2e was not due but the shards ended as: $SHARDS."; exit 1; }
+            echo "e2e not required for this run (docs-only pull request, or CI_FULL unset)."
+          fi
 
   # Pull requests only, and only when the image's inputs changed (see the top). Builds both
   # platforms without pushing. Not a required check name: a skipped run counts as passed.
@@ -228,9 +289,21 @@ jobs:
           cache-from: type=gha
 
   image:
-    # Skipped whenever e2e is skipped or fails (needs). Never on pull requests.
-    needs: [test, e2e]
-    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
+    # Never on pull requests. Needs `test` green. Where e2e is due, every shard must be green: an
+    # explicit result check, because a skipped, failed or cancelled shard job must never let it
+    # run (and `!cancelled()` is needed so the job is evaluated at all when the shards are
+    # skipped). The one exception is a push to edge, whose tree the pull request already tested
+    # with e2e; there the shards are skipped by design and `image` only builds in CI_FULL mode
+    # (CI_FULL unset keeps edge pushes at `test` only, as before). Tags, main and manual runs
+    # keep the gate: shards must have succeeded (so with CI_FULL unset a push to main skips it).
+    needs: [changes, test, e2e-shard]
+    if: >-
+      ${{ !cancelled()
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+      && needs.changes.result == 'success'
+      && needs.test.result == 'success'
+      && ((github.event_name == 'push' && github.ref == 'refs/heads/edge' && vars.CI_FULL == 'true' && needs.e2e-shard.result == 'skipped')
+      || needs.e2e-shard.result == 'success') }}
     runs-on: ubuntu-latest
     # A normal build takes under 5 minutes. The arm64 half runs under QEMU and has hung until the
     # job was cancelled (hours); failing in 20 minutes lets "Re-run failed jobs" retry quickly.
