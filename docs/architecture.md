@@ -294,6 +294,19 @@ count, {userId})` in the same synchronous transaction as its insert; a refusal i
   (link, `linkedAt`, `keptBy`, `sharedWith`, cached stock, ledger grams); `PrintRun.createdAt`
   comes from `print_runs.created_at`. Activity kinds `filament.spoolman.link|unlink|spool|
 create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add|remove`.
+- **Pieces per plate** (migration 0007): `build_plates.part_pieces` → `Plate.partPieces`
+  (slug → component indexes; absent = whole part). `domain/plate-pieces.ts`: `platePieces`,
+  `splitPlates`, `currentPieceAssignment`, `validatePartPieces` / `validateViewPieces` (every
+  piece on exactly one of the plates holding the part), `prunePartPieces`,
+  `platePartProgress` (a plate's own status and "n of y"), `expandPlateRun` (a plate run on a
+  split plate becomes explicit piece-run rows at insert, so replay needs no special case).
+  `startPrinting` takes `plateNumber`. `server/builds/part-pieces.ts` `setPartPieces` goes
+  through `mutateBuild` (activity kind `plate.pieces`; not a draft kind) behind
+  `POST /api/builds/[id]/plates/pieces`. Accounting shares follow the piece count
+  (`platePieceShare`, `partDoneOn`, `leftShare(view, slugs, plateNumber?)`); `stats-core.ts`
+  `attempts()` merges the follower rows of an expanded plate print. UI:
+  `PlatePiecesSheet.svelte`; `piecesOffered(ctx, slug, plateNumber?)` and
+  `PartPiecesAction`'s `plateNumber` scope the piece picker to the plate.
 
 ## Plates and 3MF (`plates-3mf`)
 
@@ -520,6 +533,14 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   (`domain/printer-match.ts`) links by name.
 - `learnPartProfiles` (`domain/part-profile.ts`) gives a plate's grams only to roles its
   parts have (stray slicer slots are skipped unless no slot matches).
+- **Pieces of a part per plate:** `domain/upload-pieces.ts` (`splitCandidates`,
+  `matchPieceIndex`, `prefillPieces`, `checkUploadPieces`) feeds the picker in
+  `PlateUpload.svelte` (test ids `upload-pieces`, `upload-piece`, `pieces-blocked`) and the
+  same check in `applyUpload` when the body carries `partPieces`. Arranged plates record
+  pieces through `domain/arranged-pieces.ts` (`pieceToComponent` pairs footprint pieces with
+  checklist components by name, one to one; a piece whose copies span plates goes to the
+  plate holding most), called from `writePlan(…, pieces?)` by `arrangeForPrinter`, the
+  template-mode arrange and `autoRearrange`. Layout switches write `{}`.
 
 ## Printers and camera (`printers`)
 
@@ -730,6 +751,11 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   uses `printingFractions`; a piece job's time lands on the part, not the plate.
   `StartOnPrinter` takes `comps`; `ExpectedConfirm` and `ConfirmPrintLog` say "N of M
   pieces".
+- **Jobs on a split plate:** `jobs.ts` `plateLeftPieces` (a single-part job with no explicit
+  `comps` takes the plate's unticked pieces; explicit `comps` win), `linkPatches` takes the
+  plate number (a plate with a split part plus other parts keeps `comps` null and marks the
+  split part's pieces), `splitPlateBusy` (409 on link and expectation while another plate of
+  the part is Printing or has a live job; automatic linking skips).
 
 ## Design studio (`design-studio-ui`)
 
@@ -978,6 +1004,7 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   `$defaultFn` (SQLite can't `ADD COLUMN` with an expression default); 0003 back-fills it
   from the earliest matching `run.add` activity (`runId`/`runIds`), else UTC midnight of the
   run's date.
+- Migration 0007 `plate_part_pieces`: `build_plates.part_pieces` (JSON, default `{}`).
 
 ## App shell (`app-shell`)
 

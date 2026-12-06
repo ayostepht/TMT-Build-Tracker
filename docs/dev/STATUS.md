@@ -267,32 +267,37 @@ Route each to the agent named in brackets.
   (migration, [kit-and-startup] then [printers]); Spare's `deductedG` is per slot, so a frozen
   run on a printer now set to "Something else" can hide a few pending grams of another run; a
   switch to "This app" is not retroactive; the one-off pre-link deduction follows the chapter.
-- **A part on several plates** [build-state] (2026-12-06, maintainer's report: Harness and
-  Straps sliced onto two plates): the Print tab by plate now lists the part under each plate
-  (`groupParts` is one-to-many for plates; the row chip names its group's plate; only the
-  first row carries `#part-<slug>`; `e2e/print-split-part.spec.ts`). Each uploaded plate shows its
-  own figures: "Keep my plates" writes the file plate's time, grams (source `'file'`) and
-  colour grams onto the `upload:` plate with the same number, parts, runs and `perPartRuns`
-  (typed grams and manual times win; skipped with "Re-arrange my plates now"); a plate whose
-  number or parts changed since its upload does not match and keeps the learned share. A
-  part on k plates that take their grams from the part sums counts `total / k` on each, and
-  a plate-less part run counts in the lowest plate's unit only. Still open: `now.ts`
-  `plateOf`, `stats-core.ts` and `view.ts` (skipped parts) use the first plate for such a
-  part; a plate with typed or file grams next to a figure-less plate of the same part still
-  lets the figure-less one count the part in full; plates do not record which pieces they
-  carry, so there is no "n of 9 pieces on this plate" and the status stays per part (a run
-  on one plate marks the whole part). The hosted edition needs both changes ported.
-  **On hold**
-  (maintainer, 2026-12-06): pieces per plate. Design, if it is taken up: an additive JSON
-  column `build_plates.part_pieces` (slug to component indexes), filled from the file's object
-  names (the kit harness names match its nine components; all or nothing per part) and from
-  the arranger's `ArrangedItem.piece`; a plate start or log of a split part becomes a piece
-  print of that plate's pieces, expanded when the run is inserted so old logs replay
-  unchanged; per-plate status and shares in `actions.ts` / `accounting.ts`; printer jobs
-  default to the plate's pieces. Maintainer's answers: two plates of one part on two
-  printers at once is refused in the first version; no backfill (re-upload fills it); a "×N"
-  piece counts with the plate holding most copies; "Not printing this plate" is hidden on a
-  split plate.
+- **A part on several plates** [build-state / plates-3mf / printers] (2026-12-06, maintainer's
+  report: Harness and Straps sliced onto two plates; "mark one of the plates complete … and
+  the other's status not updated", "n of y pieces with y = the pieces on that plate"). Earlier
+  the same day: #151 lists the part under each plate (`groupParts` one-to-many; only the first
+  row carries `#part-<slug>`) and #155 gives each uploaded plate its own file time and grams.
+  **Pieces per plate** (migration `0007_plate_part_pieces`, additive; the 0.10.0 fixture was
+  regenerated with it because 0.10.0 was not tagged yet): `build_plates.part_pieces` maps a
+  part slug to the component indexes on that plate; an absent slug means the whole part.
+  A plate start or log of such a plate is a piece print of that plate's pieces, expanded to
+  explicit `comps` when the run is inserted (old logs replay unchanged; a plate log of a split
+  part plus other parts is stored as several rows, counted once in stats). Rows under a plate
+  show the plate's own status, "n of y pieces" and its share of the grams; "Print some
+  pieces…" under a plate offers that plate's pieces; "Not printing this plate" is hidden on a
+  split plate. Three ways to fill it: the upload review's picker under "Use these plates"
+  (prefilled from object names, a "×N" piece goes to the plate holding most copies, apply is
+  blocked and the server answers 400 until every piece is on exactly one plate; enforced only
+  when the request carries `partPieces`), the arranger (pairs footprint pieces with checklist
+  components by name, only one to one; writes nothing otherwise), and the "Pieces on this
+  plate…" sheet on the Print tab (`POST /api/builds/[id]/plates/pieces`, refused while the
+  part is Printing, on drafts and for multi-run or per-part-run plates). Printer jobs on such
+  a plate default to its unticked pieces; a second plate of the same part on another printer
+  is refused (409) in this version. Maintainer's decisions: no backfill and no rewriting of
+  old logs (undo and log again); every piece on exactly one plate. E2E:
+  `upload-pieces.spec.ts`, `print-split-plate-pieces.spec.ts`. **Still open:** `stats.ts`
+  (plate lookup for progress) and the "Not printing" undo toast use a split part's first
+  plate; a job on a plate with a split part plus other parts shows no piece list
+  (`printer_jobs.comps` holds one part's pieces); multi-run and twin plates do not record
+  pieces; the arranger's name pairing was run against the seed footprints only, not a real
+  kit pack; the Help page does not describe the picker yet [app-shell]; `twin-repair.ts` does
+  not prune `partPieces` (its plates never carry any); the hosted edition needs #151, #155
+  and this ported.
 - **Print some pieces of a part** (#93, merged into `edge` 2026-11-20 as 3c6ea33, and #95, 2026-11-21 as 005f5ad; migration
   `0004_piece_prints`, additive; on the test copy since r64, #95 and #96 since r65): a part made of several pieces (Harness and Straps, 9
   pieces) has "Print some pieces…" in its row's status menu in every grouping (2026-11-23, superseding #95's "one button"): pick pieces (all ticked by default), mark them printing
