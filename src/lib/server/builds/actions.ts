@@ -696,8 +696,11 @@ export function printingAction(db: Db, buildId: string, userId: string, body: un
 							j.partSlugs?.length === 1 &&
 							j.partSlugs[0] === slug &&
 							(j.status === 'printing' || j.status === 'paused' || !j.runId)
-					))
+					)) {
 					tx.update(printerJobs).set({ comps }).where(eq(printerJobs.id, j.id)).run();
+					// open Overview pages refresh their job list
+					freed.push({ org: view.build.organizationId, printerId: j.printerId });
+				}
 				return {
 					kind: 'printing.pieces',
 					payload: { slugs, count: n, of: c.of },

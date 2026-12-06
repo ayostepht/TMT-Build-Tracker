@@ -42,7 +42,7 @@ export function kitRunsBySlug(
 ): Map<string, number> {
 	const out = new Map<string, number>();
 	for (const p of plates) {
-		if (p.perPartRuns || p.parts.length !== 1) continue;
+		if (p.perPartRuns || !Array.isArray(p.parts) || p.parts.length !== 1) continue;
 		out.set(p.parts[0], Math.max(out.get(p.parts[0]) ?? 1, whole(p.runs)));
 	}
 	return out;

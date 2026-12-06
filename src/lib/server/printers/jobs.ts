@@ -6,7 +6,12 @@
  * resumes the active job by file name (elapsed time starting over means a new run).
  */
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
-import { fileMentionsBuild, matchPlate, plateRunGrams } from '#lib/domain/printer-match.ts';
+import {
+	fileMentionsBuild,
+	matchPlate,
+	pieceRunGrams,
+	plateRunGrams
+} from '#lib/domain/printer-match.ts';
 import {
 	betweenRuns,
 	jobNeverStarted,
@@ -353,7 +358,66 @@ function heldByOtherJobs(tx: Db, buildId: string, jobId: string): Set<string> {
 /** An automatic (file name) link never takes a plate of a split part while another plate of it is on a printer. */
 function autoBusy(db: Db, c: Candidate, jobId: string): boolean {
 	const plate = c.view.plates.find((p) => p.number === c.plate);
-	return !!plate && !!splitPlateBusy(db, c.view, c.plate, plate.parts, jobId);
+	return (
+		!!plate &&
+		(!!splitPlateBusy(db, c.view, c.plate, plate.parts, jobId) ||
+			!!copiesBusy(db, c.view, c.plate, jobId))
+	);
+}
+
+/**
+ * One print of a plate of copies (the tires) at a time: the part keeps ONE list of pieces on the printer
+ * (`printing_comps`), so a second job on a second printer could not be told apart from the first and
+ * both logs would count the same pieces. A message when another job of the build (running, or finished and
+ * not logged yet) is already linked to the plate's copies part; null when fine. `jobId` is the job being
+ * linked (changing its own count is fine).
+ */
+export function copiesBusy(
+	db: Db,
+	view: BuildView,
+	plateNumber: number,
+	jobId: string
+): string | null {
+	const plate = view.plates.find((p) => p.number === plateNumber);
+	const slug = plate?.parts.length === 1 ? plate.parts[0] : null;
+	const part = slug ? view.parts.find((p) => p.slug === slug) : null;
+	if (!slug || !part?.copies) return null;
+	const other = db
+		.select({ job: printerJobs, name: printers.name })
+		.from(printerJobs)
+		.innerJoin(printers, eq(printers.id, printerJobs.printerId))
+		.where(and(eq(printerJobs.buildId, view.build.id), ne(printerJobs.id, jobId)))
+		.all()
+		.find(
+			(r) =>
+				(r.job.partSlugs ?? []).includes(slug) &&
+				(r.job.status === 'printing' || r.job.status === 'paused' || !r.job.runId)
+		);
+	if (!other) return null;
+	return `${part.name} are already on ${other.name} (plate ${other.job.plateNumber}). Only one print of them can be tracked at a time: log or dismiss that print first.`;
+}
+
+/**
+ * Grams a job should be logged with: the pieces' share by count when the job covers some pieces (its own
+ * list), or all that are left of a plate of copies, else the plate's own figure (`plateRunGrams`).
+ */
+function jobRunGrams(
+	view: BuildView,
+	job: Pick<JobRow, 'plateNumber' | 'partSlugs' | 'comps'>
+): number | null {
+	if (job.plateNumber == null) return null;
+	const plate = view.plates.find((p) => p.number === job.plateNumber);
+	const slug =
+		job.partSlugs?.length === 1
+			? job.partSlugs[0]
+			: plate?.parts.length === 1
+				? plate.parts[0]
+				: null;
+	const part = slug ? view.parts.find((p) => p.slug === slug) : null;
+	let pieces = fittingComps(view, job.partSlugs, job.comps);
+	if (!pieces && slug && part?.copies && plate?.parts.length === 1) pieces = piecesLeft(view, slug);
+	if (pieces?.length && slug) return pieceRunGrams(view, job.plateNumber, slug, pieces);
+	return plateRunGrams(view, job.plateNumber, job.partSlugs ?? undefined);
 }
 
 /** Attach a job to a plate: parts go to Printing with the job's start time. */
@@ -569,7 +633,7 @@ function finishJob(
 			return;
 		}
 	}
-	const grams = plateRunGrams(view, job.plateNumber, job.partSlugs ?? undefined);
+	const grams = jobRunGrams(view, job);
 	const settings = getOrgSettings(db, printer.organizationId);
 	const auto = settings.autoLogPrints && result === 'done';
 	const payload = {
@@ -864,13 +928,14 @@ export function linkJob(
 		: stale
 			? undefined
 			: checkPieces(view, plateNumber, chosen, comps);
-	const busy = splitPlateBusy(
-		db,
-		view,
-		plateNumber,
-		chosen ?? view.plates.find((p) => p.number === plateNumber)!.parts,
-		jobId
-	);
+	const busy =
+		splitPlateBusy(
+			db,
+			view,
+			plateNumber,
+			chosen ?? view.plates.find((p) => p.number === plateNumber)!.parts,
+			jobId
+		) ?? copiesBusy(db, view, plateNumber, jobId);
 	if (busy) throw new ApiError(409, busy);
 	const status = (printer.lastStatus ?? {
 		state: 'printing',
@@ -1043,12 +1108,7 @@ export function confirmJobRuns(
 		view,
 		jb,
 		result,
-		finished
-			? plateRunGrams(view, job.plateNumber, job.partSlugs ?? undefined)
-			: progressGrams(
-					plateRunGrams(view, job.plateNumber, job.partSlugs ?? undefined),
-					job.progress
-				),
+		finished ? jobRunGrams(view, jb) : progressGrams(jobRunGrams(view, jb), job.progress),
 		elapsed,
 		printer.name,
 		new Date(),

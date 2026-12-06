@@ -3,9 +3,8 @@
 	import { jobAction } from '#lib/client/api.ts';
 	import {
 		copiesOnlyPart,
-		pieceShare,
+		pieceRunGrams,
 		plateRunGrams,
-		printingPieces,
 		progressGrams
 	} from '#lib/domain/index.ts';
 	import { parseGrams, partialPrefill, partialTicksOk } from '#lib/domain/logrun.ts';
@@ -93,10 +92,14 @@
 	const countOk = $derived(!!copies && countNum >= 1 && countNum <= copies.left.length);
 	// Grams follow the number unless typed: the plate's weight by piece count.
 	const gramsForCount = $derived.by(() => {
-		if (!copies || !countOk || countNum === jobCount) return init.grams;
-		const slug = copies.slug;
-		const share = pieceShare(ctx.view, slug, printingPieces(ctx.view, slug));
-		const part = total != null ? (total / share) * (countNum / copies.of) : null;
+		if (!copies || !countOk) return init.grams;
+		// the same figure the server stores: the plate's grams times the pieces' share by count
+		const part = pieceRunGrams(
+			ctx.view,
+			job.plateNumber!,
+			copies.slug,
+			copies.left.slice(0, countNum)
+		);
 		return roundGrams(
 			job.status === 'done' || part == null ? part : progressGrams(part, job.progress)
 		);

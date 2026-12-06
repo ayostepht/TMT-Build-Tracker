@@ -395,8 +395,9 @@
 			plateNumber={plate.number}
 			confirmText={(n, of, noun) =>
 				n === of ? `Log all ${n} ${noun}…` : `Log ${n} of ${of} ${noun}…`}
-			onpick={(_n, comps, all) => {
-				countedComps = all ? null : comps;
+			onpick={(_n, comps) => {
+				// explicit even for all that are left: the log's grams and ticks then follow the same pieces
+				countedComps = comps;
 				open = true;
 			}}
 		/>

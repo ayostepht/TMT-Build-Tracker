@@ -101,7 +101,7 @@ const card = (page: Page) => page.getByTestId('now-card').filter({ hasText: `Pla
 
 async function shot(page: Page, name: string) {
 	if (!SHOTS) return;
-	await page.waitForTimeout(300);
+	await page.evaluate(() => document.fonts.ready);
 	await page.screenshot({ path: `${SHOTS}/${name}-${SHOT_W}-${SHOT_SCHEME}.png`, fullPage: true });
 }
 
@@ -182,6 +182,42 @@ test('Linking a job to the tires plate asks how many and links exactly that many
 	await keepPrintedVisible(page, buildId);
 	await page.goto(`/builds/${buildId}/print`);
 	await expect(row(page, TIRES).getByTestId('part-pieces')).toHaveText(`2/${N} pieces`);
+});
+
+test('Cancelling the number question leaves the job unlinked and no piece printing', async ({
+	page
+}) => {
+	test.setTimeout(150_000);
+	const { buildId } = await setup(page, 'tccancel');
+	mock.printing('benchy.gcode', 10);
+
+	const box = await openLinkQuestion(page, buildId);
+	const dlg = sheet(page, 'link');
+	await count(page, 'link').fill('4');
+	// the sheet's own Cancel (the × in the corner has the same name, the button is the last one)
+	await dlg.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+	await expect(dlg).toBeHidden();
+	await expect(box).toBeVisible();
+	await expect(box.getByTestId('link-plate')).toHaveValue('');
+	await expect(card(page)).toHaveCount(0);
+
+	// still unlinked after a reload, and the server has no piece printing
+	await page.reload();
+	await expect(page.getByTestId('unlinked-job')).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByTestId('now-card')).toHaveCount(0);
+	const j = (await jobs(page, buildId)).jobs[0];
+	expect(j.plateNumber).toBeNull();
+	expect(j.comps ?? null).toBeNull();
+	const v = await view(page, buildId);
+	expect(v.state[TIRES].status).toBe('To print');
+	expect(v.state[TIRES].printingComps ?? null).toBeNull();
+	expect(ticks(v)).toBe(0);
+
+	await keepPrintedVisible(page, buildId);
+	await page.goto(`/builds/${buildId}/print`);
+	await expect(row(page, TIRES).getByTestId('part-pieces')).toHaveText(`0/${N} pieces`);
+	await expect(row(page, TIRES)).toHaveAttribute('data-s', 'To print');
+	idle();
 });
 
 test('"Change…" on the Now printing card changes the number of a linked job', async ({ page }) => {
@@ -284,6 +320,7 @@ test('Without a printer: Change… on the card, and finishing an all-tires print
 	// on a phone the grouping control is behind the Filter button and the page already groups by plate
 	const group = page.getByLabel('Group by').first();
 	if (await group.isVisible()) await group.selectOption('plate');
+	await expect(row(page, TIRES)).toBeVisible();
 	const tires = row(page, TIRES);
 	await chooseStatus(tires.getByTestId('part-status'), 'Printing');
 	await tires.getByTestId('piece-pick-count').fill('3');
@@ -343,3 +380,46 @@ test('Without a printer: Change… on the card, and finishing an all-tires print
 			.sort()
 	).toEqual([4, 5]);
 });
+
+for (const width of [390, 360]) {
+	test(`Phone ${width}px: the Now printing pieces line stays on one line and does not overflow`, async ({
+		page
+	}) => {
+		test.setTimeout(90_000);
+		const { buildId } = await ownerWithBuild(page, `tcphone${width}`);
+		await page.setViewportSize({ width, height: 844 });
+		await keepPrintedVisible(page, buildId);
+		await page.goto(`/builds/${buildId}/print`);
+		const group = page.getByLabel('Group by').first();
+		if (await group.isVisible()) await group.selectOption('plate');
+		const tires = row(page, TIRES);
+		await expect(tires).toBeVisible();
+		await chooseStatus(tires.getByTestId('part-status'), 'Printing');
+		await tires.getByTestId('piece-pick-count').fill('12');
+		await tires.getByTestId('piece-pick-confirm').click();
+		await expect(tires).toHaveAttribute('data-s', 'Printing');
+
+		await page.goto(`/builds/${buildId}`);
+		const line = card(page).getByTestId('now-pieces');
+		await expect(line).toContainText(`12 of ${N} pieces`);
+		const change = card(page).getByTestId('now-copies-change');
+		await expect(change).toBeVisible();
+		const m = await page.evaluate(() => {
+			const el = document.querySelector('[data-testid="now-pieces"]')!;
+			const strong = el.querySelector('strong')!.getBoundingClientRect();
+			const btn = el.querySelector('button')!.getBoundingClientRect();
+			const lineBox = el.getBoundingClientRect();
+			return {
+				sameRow: Math.abs(btn.top + btn.height / 2 - (strong.top + strong.height / 2)) < btn.height,
+				btnRight: btn.right,
+				lineRight: lineBox.right,
+				vw: document.documentElement.clientWidth,
+				scroll: document.documentElement.scrollWidth
+			};
+		});
+		// "12 of 16 pieces · Change…": the dot and the button follow the count on its row, inside the screen.
+		expect(m.sameRow, 'the Change button sits on the count row').toBe(true);
+		expect(m.btnRight).toBeLessThanOrEqual(m.vw);
+		expect(m.scroll, 'no sideways scroll').toBeLessThanOrEqual(m.vw);
+	});
+}

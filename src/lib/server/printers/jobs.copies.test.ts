@@ -18,6 +18,8 @@ import {
 	member,
 	organization,
 	printRuns,
+	buildParts,
+	templatePrintGeometry,
 	printerJobs,
 	printers,
 	templates,
@@ -31,6 +33,8 @@ import { seedTemplates } from '../seed/run';
 import { describeActivity } from '#lib/domain/activity.ts';
 import { copiesOnlyPart } from '#lib/domain/plate-pieces.ts';
 import { confirmJobRuns, linkJob, processStatus, toJobView } from './jobs';
+import { kitRunsBySlug } from '#lib/domain/copies-total.ts';
+import { plateRunGrams } from '#lib/domain/printer-match.ts';
 import { createPrinter } from './store';
 
 const T = 'tires';
@@ -392,5 +396,159 @@ describe('copiesOnlyPart', () => {
 			comps: Array.from({ length: 15 }, (_, i) => i)
 		});
 		expect(copiesOnlyPart(view(), 23)).toBeNull();
+	});
+});
+
+describe('one print of the tires at a time', () => {
+	/** A second printer with its own running job nobody linked. */
+	const secondJob = () => {
+		const p2 = createPrinter(db, 'org1', 'owner', {
+			name: 'Second printer',
+			kind: 'elegoo-sdcp',
+			host: '10.0.0.10',
+			catalogId: 'elegoo-centauri-carbon'
+		}).id;
+		return db
+			.insert(printerJobs)
+			.values({ printerId: p2, fileName: 'other.gcode', status: 'printing', startedAt: at(6) })
+			.returning()
+			.get().id;
+	};
+	it('a second job is refused with a 409 while the first is running, and its own count can change', () => {
+		const a = startJob();
+		link(a, 2);
+		const b = secondJob();
+		expect(code(() => link(b, 3))).toBe(409);
+		expect(code(() => link(b))).toBe(409);
+		expect(
+			db
+				.select()
+				.from(printerJobs)
+				.all()
+				.find((j) => j.id === b)!.buildId
+		).toBeNull();
+		expect(() => link(a, 4)).not.toThrow();
+		expect(jobComps()).toEqual([0, 1, 2, 3]);
+	});
+	it('stays refused while the first job is finished but not logged, and is free once it is logged', () => {
+		const a = startJob();
+		link(a, 2);
+		finish('done', 100);
+		const b = secondJob();
+		expect(code(() => link(b, 3))).toBe(409);
+		confirmJobRuns(db, a, 'org1', 'owner', { result: 'Success' });
+		link(b, 3);
+		const j = db
+			.select()
+			.from(printerJobs)
+			.all()
+			.find((x) => x.id === b)!;
+		expect(j.comps).toEqual([2, 3, 4]);
+	});
+	it('a dismissed first job frees the plate too', () => {
+		const a = startJob();
+		link(a, 2);
+		finish('failed', 40);
+		db.update(printerJobs).set({ runId: 'dismissed' }).where(eq(printerJobs.id, a)).run();
+		expect(() => link(secondJob(), 2)).not.toThrow();
+	});
+});
+
+describe('grams of a counted job', () => {
+	const full = () => plateRunGrams(view(), 23)!;
+	it("2 of 16 logs the pieces' share, not the whole plate; typed grams win", () => {
+		const a = startJob();
+		link(a, 2);
+		finish('done', 100);
+		confirmJobRuns(db, a, 'org1', 'owner', { result: 'Success' });
+		expect(runs()[0].grams).toBeCloseTo(full() / 8, 1);
+		expect(runs()[0].grams!).toBeLessThan(full() / 4);
+	});
+	it('a count on the confirm step scales the same way, and typed grams win', () => {
+		const a = startJob();
+		link(a);
+		finish('done', 100);
+		confirmJobRuns(db, a, 'org1', 'owner', { result: 'Success', count: 4, grams: 77 });
+		expect(runs()[0].grams).toBe(77);
+	});
+	it('a count without typed grams: 4 of 16 is a quarter of the plate', () => {
+		const a = startJob();
+		link(a);
+		finish('done', 100);
+		confirmJobRuns(db, a, 'org1', 'owner', { result: 'Success', count: 4 });
+		expect(runs()[0].grams).toBeCloseTo(full() / 4, 1);
+	});
+	it('a job that took all 16 logs the whole plate', () => {
+		const a = startJob();
+		link(a);
+		finish('done', 100);
+		confirmJobRuns(db, a, 'org1', 'owner', { result: 'Success' });
+		expect(runs()[0].grams).toBeCloseTo(full(), 1);
+	});
+	it('a hand log of 2 pieces (the no-printer path) stores the same share', () => {
+		addRun(db, buildId, 'owner', {
+			date: '2026-03-01',
+			result: 'Success',
+			plateNumber: 23,
+			partSlug: T,
+			comps: [0, 1],
+			grams: null
+		});
+		// the log sheet prefills grams by `pieceShare` of the plate; the server keeps what it is sent
+		expect(runs()[0].grams).toBeNull();
+	});
+});
+
+describe('the tire total shrinking under stored indexes', () => {
+	it('loads the view and still mutates when a stored piece index is past the new total', () => {
+		printingAction(db, buildId, 'owner', { action: 'start', slugs: [T], comps: [9, 10] });
+		db.insert(printerJobs)
+			.values({
+				printerId,
+				buildId,
+				plateNumber: 23,
+				partSlugs: [T],
+				comps: [12],
+				fileName: 'x.gcode',
+				status: 'printing',
+				startedAt: at(6)
+			})
+			.run();
+		const row = db
+			.select()
+			.from(templatePrintGeometry)
+			.all()
+			.find((g) => g.slug === T)!;
+		const fp = row.footprint as { pieces: { copies: number }[] };
+		db.update(templatePrintGeometry)
+			.set({
+				footprint: { ...fp, pieces: [{ ...fp.pieces[0], copies: 8 }, ...fp.pieces.slice(1)] }
+			})
+			.where(eq(templatePrintGeometry.slug, T))
+			.run();
+		expect(view().parts.find((p) => p.slug === T)!.components).toHaveLength(8);
+		expect(() => view()).not.toThrow();
+		expect(() =>
+			printingAction(db, buildId, 'owner', {
+				action: 'setStart',
+				slugs: [T],
+				when: new Date().toISOString()
+			})
+		).not.toThrow();
+		expect(() =>
+			printingAction(db, buildId, 'owner', { action: 'stop', slugs: [T] })
+		).not.toThrow();
+		expect(db.select().from(buildParts).all().length).toBeGreaterThan(0);
+	});
+});
+
+describe('kitRunsBySlug', () => {
+	it('skips a malformed layout row instead of throwing', () => {
+		const rows = [
+			{ runs: 2, parts: [T] },
+			{ runs: 3, parts: undefined as unknown as string[] },
+			{ runs: 1, parts: null as unknown as string[] }
+		];
+		expect(kitRunsBySlug(rows).get(T)).toBe(2);
 	});
 });

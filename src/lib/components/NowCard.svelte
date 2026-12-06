@@ -181,7 +181,6 @@
 		<p class="nc-pieces" data-testid="now-pieces">
 			<strong>{copiesOn} of {copies.of} pieces</strong>
 			{#if ctx.canEdit}
-				·
 				<button
 					class="btn sm ghost"
 					type="button"
