@@ -17,32 +17,20 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
-- **Release 0.10.0: promote pull request open, waiting for the maintainer (2026-12-06).**
-  `edge` 06a0317 is the release: #158 (version 0.10.0, the `## [0.10.0] - 2026-12-06`
-  changelog section, the frozen fixture `fixtures/v0.10.0/`), then the two fixes the
-  maintainer held the release for: **#160** (f085144; no migration: the Now printing card of
-  a part on two plates shows the printer on the plate its job is linked to) and **#162**
-  (06a0317: a part split over several plates is tracked plate by plate; migration 0007
-  `build_plates.part_pieces`, additive; it regenerated `fixtures/v0.10.0/`, now migrations
-  0000 to 0007, 8 journal entries, which was allowed because 0.10.0 was not tagged). Also in:
-  #137 (better-auth 1.7.29), #154, #155, #156 (cross-spawn, minimatch; lockfile only). The
-  changelog's Upgrading line names 0005, 0006 and 0007 and Unreleased is empty (checked on
-  06a0317). The promote workflow ran from `edge` (run 47634433563; it ends as failed at
-  "create pull request", as expected while Actions may not open pull requests) and pushed
-  `promote/06a0317`; **#163** into `main` was opened by hand. Left, in order: `test` and
-  `e2e` green on #163 → the maintainer merges it with a merge commit and creates tag
-  `v0.10.0` from the release form (Target `main`; notes = the CHANGELOG section) → check
-  that `latest`, `0.10.0`, `0.10` and `sha-<short>` share one digest → rewrite STATUS item 0
-  for 0.10.0. Until the tag, nothing more merges into `edge` that should not be in 0.10.0
-  (a later `edge` commit is not in #163; `fixtures/v0.10.0/` is frozen from the tag on).
-  The fixture has no generator script: migrate an empty database, dump `sqlite_master`
-  (tables, then indexes, by name) and the journal inserts, as the header of
-  `fixtures/v0.9.4/schema.sql` says. Open after the two fixes: a live linked job whose plate
-  holds no Printing part has no card; no e2e spec covers a running job on the second plate
-  of a split part; the Help page does not describe the new pieces-per-plate picker. Not
-  deployed: the test copy still runs r74 (`edge` a9683df) and needs #151, #155, #160 and #162
-  (ask the maintainer; migration 0007 means backup and rehearsal first); the hosted edition
-  needs #155, #160 and #162 ported (#151 is there as its #57).
+- **Release 0.10.0 is out (2026-12-06).** `main` 085b841 (merge commit of #163), tag
+  `v0.10.0`, images `latest`, `0.10.0` and `0.10` on one digest; details in STATUS item 0.
+  It holds the two fixes the maintainer held the release for: #160 (the Now printing card of
+  a part on two plates) and #162 (a part split over several plates is tracked plate by
+  plate; migration 0007). `fixtures/v0.10.0/` is frozen now; the next release adds a new
+  folder. The fixture has no generator script: migrate an empty database, dump
+  `sqlite_master` (tables, then indexes, by name) and the journal inserts, as the header of
+  `fixtures/v0.9.4/schema.sql` says; a small script for it would save time. Open after the
+  two fixes: a live linked job whose plate holds no Printing part has no card; no e2e spec
+  covers a running job on the second plate of a split part; the Help page does not describe
+  the pieces-per-plate picker. Not deployed: the test copy still runs r74 (`edge` a9683df)
+  and needs #151, #155, #160 and #162 (ask the maintainer; migration 0007 means backup and
+  rehearsal first); the hosted edition needs #155, #160 and #162 ported (#151 is there as
+  its #57).
 - **Sessions may message each other without a prompt (maintainer, 2026-12-06).**
   `.claude/settings.json` allows `mcp__claude-code-remote__send_message` (and `npm run lint`)
   for sessions started after it reached `edge`. This session coordinates the release; the

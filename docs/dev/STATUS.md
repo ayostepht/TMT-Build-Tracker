@@ -1,10 +1,10 @@
 # Project status
 
-_Last updated: 2026-11-30 (0.9.4 is the published release: tag `v0.9.4` on `main` c6350d9,
-image run 45091334147 passed on its second attempt on 2026-11-23, and `latest`, `0.9.4`,
-`0.9` and `sha-c6350d9` share one digest, `sha256:83bd35…`, checked anonymously 2026-11-30;
-item 0 below still describes 0.9.3 and the release routine; `edge` is the
-default branch; test copy on r74 = `edge` a9683df, the 0.9.4 app code plus #114 to #150, with migrations 0005 and 0006, since 2026-12-06)._
+_Last updated: 2026-12-06 (0.10.0 is the published release: tag `v0.10.0` on `main` 085b841,
+image run 47676543213 passed on its first attempt, and `latest`, `0.10.0` and `0.10` share one
+digest, `sha256:2295f5…`, amd64 and arm64, checked anonymously 2026-12-06; item 0 below describes
+0.10.0 and the release routine; `edge` is the default branch; the test copy is still on r74 =
+`edge` a9683df, the 0.9.4 app code plus #114 to #150, with migrations 0005 and 0006)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -13,17 +13,23 @@ done. Keep it under ~150 lines.
 
 ## Pick up here
 
-0. **0.9.3 released (2026-11-19).** `main` a64fa26 (merge commit of #86, promote of `edge`
-   5290765 = #85 "Release 0.9.3"); tag `v0.9.3` on a64fa26, created by the maintainer from the
-   release form with Target `main`. Image run 44640633512: `latest`, `0.9.3`, `0.9` and
-   `sha-a64fa26` share one digest (`sha256:84f708…`, checked anonymously 2026-11-20). 0.9.3
-   adds migration 0003 (additive: Spoolman links, `print_runs.created_at`,
-   `spoolman_cache`) and the frozen fixture `fixtures/v0.9.3/`. Contents since 0.9.2:
-   Spoolman filaments (#71, #77, #81 fixes #79), dependency updates (#74), empty `ORIGIN`
-   fix (#76), header detail lines and exact plate locators (#80), resource limits from the
-   public edition (#82, #84). The test copy runs r74 = `edge` a9683df (the 0.9.4 app code plus #114 to #150;
-   see `docs/dev/CHANGELOG.md`); the maintainer confirmed the #79 Spare figures on real data,
-   and #59 is closed. 0.9.2 (2026-11-16): `main` 48c9649, migrations 0001/0002.
+0. **0.10.0 released (2026-12-06).** `main` 085b841 (merge commit of #163, promote of `edge`
+   06a0317); tag `v0.10.0` on 085b841, created by the maintainer from the release form with
+   Target `main`. Image run 47676543213: `latest`, `0.10.0` and `0.10` share one digest
+   (`sha256:2295f5…`, checked anonymously 2026-12-06). `sha-085b841` has another digest
+   (`sha256:ff692b…`): the push to `main` built the same commit in its own run, finished two
+   minutes after the tag's run and moved that tag; same source, harmless, and it happens
+   whenever the tag is created while the `main` run is still going. 0.10.0 adds migrations
+   0005, 0006 and 0007 (all additive: `build_parts.skipped` and `build_custom_pieces`,
+   `workspace_custom_pieces`, `build_plates.part_pieces`) and the frozen fixture
+   `fixtures/v0.10.0/` (8 journal entries; frozen from the tag on). Contents since 0.9.4:
+   custom parts (#126 and neighbours), "Not printing", Snapmaker U1 (#143, #148), Centauri
+   Carbon on COSMOS and connection-type change (#150, #154), Spoolman per printer (#144),
+   upload fixes (#129 to #136), a part on several plates (#151, #155, #160, #162),
+   dependency updates (#137, #156). The test copy still runs r74 = `edge` a9683df and needs
+   #151, #155, #160 and #162 (migration 0007: backup and rehearsal first; the maintainer's
+   OK). Earlier: 0.9.4 (2026-11-22, `main` c6350d9, migration 0004), 0.9.3 (2026-11-19,
+   `main` a64fa26, migration 0003), 0.9.2 (2026-11-16, `main` 48c9649, migrations 0001/0002).
    **Release routine (learned 2026-11-13):** release PR into `edge` (version, CHANGELOG,
    `fixtures/v<next>/`) → Actions "Promote edge to main" from `edge` → it pushes
    `promote/<sha>` but cannot open the PR while "Allow GitHub Actions to create and approve
