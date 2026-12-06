@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Plate } from '#lib/domain/types.ts';
-	import { betweenRuns, printingPieces } from '#lib/domain/index.ts';
+	import { betweenRuns, platePartProgress, platePieces, printingPieces } from '#lib/domain/index.ts';
 	import { defaultRunParts } from '#lib/domain/run-choice.ts';
 	import { printerStoreFor } from '#lib/client/printer-store.svelte.ts';
 	import { getBuildCtx, filLabel } from './build-context.svelte.ts';
@@ -65,7 +65,9 @@
 	let logPicked = $state<string[] | null>(null);
 	let logSome = $state(false);
 
-	const status = (s: string) => ctx.view.state[s]?.status;
+	// A part split over plates reads this plate's own status (its pieces on this plate), not the part's.
+	const status = (s: string) =>
+		platePartProgress(ctx.view, plate.number, s)?.status ?? ctx.view.state[s]?.status;
 	const scope = $derived(only ? [only] : plate.parts);
 	// "On the printer" = Printing with a run actually under way; a part between the runs of a
 	// multi-run plate is still marked Printing but is not on the printer.
@@ -176,6 +178,7 @@
 			ctx.canEdit &&
 			sk.length &&
 			!sk.some((s) => status(s) === 'Printing') &&
+			!sk.some((s) => platePieces(ctx.view, plate, s)) &&
 			!sk.every((s) => status(s) === 'Printed')
 		)
 			out.push({
@@ -214,7 +217,7 @@
 		} else if (hasPrinter) {
 			someSlugs = picked;
 			where = true;
-		} else void ctx.startParts(picked, partsLabel(picked.length));
+		} else void ctx.startParts(picked, partsLabel(picked.length), undefined, plate.number);
 	}
 	const pickItems = $derived<PickItem[]>(
 		idle.map((s) => {
@@ -232,7 +235,7 @@
 		if (s === 'Printing') {
 			if (!startSlugs.length) return;
 			if (hasPrinter) where = true;
-			else void ctx.startParts(startSlugs, startLabel);
+			else void ctx.startParts(startSlugs, startLabel, undefined, plate.number);
 		} else if (s === 'Printed') open = true;
 		else if (s === 'To print') void takeOff();
 	}
