@@ -183,7 +183,10 @@ Sections match the subagents in `.claude/agents/`:
   `nowPrinting` sets `NowCard.subset` when only some parts of such a plate are on the
   printer: grams from `printGrams`, `plate.estSeconds` scaled by the share (a typed
   `runEstSeconds` still wins), the plate's typed slicer total hidden. `LogRunSheet` uses the
-  same share for its prefill. Printer path: `StartOnPrinter` takes `partial` and `note`
+  same share for its prefill. A Printing part on several plates gets its card on the plate a
+  live linked job names (`BuildView.liveJobPlates`, `{plate, slugs}` per running job, filled by
+  `loadLiveJobs`, undefined for drafts), else on the first plate; `NowCard` also shows a running
+  linked job whose plate has no card on the first card holding its parts. Printer path: `StartOnPrinter` takes `partial` and `note`
   (`WherePrinting` shows "2 of 3 parts of plate 12: …"); the expectation's `partSlugs`
   (checked by `checkPartSlugs`) is no longer perPartRuns-only, `plateRunGrams`
   (`domain/printer-match.ts`) uses `printGrams` for a subset, `ExpectedConfirm` says "N of M
