@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { PART_STATUSES, type PartDef, type PrintRun } from '#lib/domain/types.ts';
-	import { fmt, partGrams, plateOf, platePartProgress } from '#lib/domain/index.ts';
+	import {
+		fmt,
+		partGrams,
+		plateOf,
+		platePartProgress,
+		platePieceShare
+	} from '#lib/domain/index.ts';
 	import { parseGrams, partRuns } from '#lib/domain/logrun.ts';
 	import { loggedPieces, printingPieces, runTargets } from '#lib/domain/actions.ts';
 	import { updatePart } from '#lib/client/api.ts';
@@ -114,6 +120,9 @@
 
 	// Weight: typed > your slice > MakeGood BOM (domain/accounting.ts partGrams); unknown offers "Add weight".
 	const gi = $derived(partGrams(ctx.view, part.slug));
+	// Under a plate that carries only some pieces: that plate's share of the part's grams (by piece
+	// count, as the plate's own figure is); the whole figure elsewhere.
+	const share = $derived(prog && plate ? platePieceShare(ctx.view, plate, part.slug) : 1);
 	const typedG = $derived(st?.manualGrams ?? null);
 	let weightOpen = $state(false);
 	let wDraft = $state('');
@@ -225,11 +234,10 @@
 					<span
 						class="num"
 						data-testid="part-weight"
-						title="All {part.qty && part.qty > 1 ? `${part.qty} copies` : 'copies'}{gi.source ===
-						'bom'
-							? ', estimate from the MakeGood kit'
-							: ''}"
-						>{gi.source === 'bom' ? '~' : ''}{fmt(gi.total)} g{gi.source === 'user'
+						title="{share < 1 ? 'The pieces on this plate, all' : 'All'} {part.qty && part.qty > 1
+							? `${part.qty} copies`
+							: 'copies'}{gi.source === 'bom' ? ', estimate from the MakeGood kit' : ''}"
+						>{gi.source === 'bom' ? '~' : ''}{fmt(gi.total * share)} g{gi.source === 'user'
 							? ' · your entry'
 							: gi.source === 'slice'
 								? ' · from your slice'
@@ -283,6 +291,7 @@
 			{#if part.components.length}
 				<PartPiecesAction
 					slug={part.slug}
+					{plateNumber}
 					bind:picking={piecesPicking}
 					onwhole={() => pickStatus('Printing')}
 				/>
@@ -314,7 +323,7 @@
 								}
 							]
 						: []),
-					...(part.components.length && piecesOffered(ctx, part.slug)
+					...(part.components.length && piecesOffered(ctx, part.slug, plateNumber)
 						? [
 								{
 									label: 'Print some pieces…',

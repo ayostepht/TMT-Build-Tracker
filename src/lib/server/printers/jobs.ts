@@ -7,10 +7,18 @@
  */
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { fileMentionsBuild, matchPlate, plateRunGrams } from '#lib/domain/printer-match.ts';
-import { jobNeverStarted, pieceListError, piecesLeft, stopPrinting } from '#lib/domain/actions.ts';
+import {
+	betweenRuns,
+	jobNeverStarted,
+	pieceListError,
+	piecesLeft,
+	printingPieces,
+	stopPrinting
+} from '#lib/domain/actions.ts';
 import { releaseUnstarted } from '#lib/domain/recompute.ts';
 import { progressGrams } from '#lib/domain/logrun.ts';
 import { defaultRunParts } from '#lib/domain/run-choice.ts';
+import { platePieces, splitPlates } from '#lib/domain/plate-pieces.ts';
 import { sanePrintSeconds, today } from '#lib/domain/format.ts';
 import type { BuildView, PartPatch } from '#lib/domain/types.ts';
 import type { PrinterExpectedView, PrinterJobView, PrinterStatus } from '#lib/printers/status.ts';
@@ -112,6 +120,84 @@ export function fittingComps(
 }
 
 /**
+ * The pieces of `slug` that plate `plateNumber` still has to print when the part is split over plates
+ * (`platePieces`): the plate's own pieces that are not ticked. Null when the part is not split there or
+ * the plate has nothing left (then the job is handled as before). `printer_jobs.comps` holds one part's
+ * pieces, so this is what a single-part job on such a plate carries; on a plate that also holds other
+ * parts the job has no list, and `linkPatches` / the run log (`expandPlateRun`) apply the plate's
+ * pieces to the split part and the whole part to the others.
+ */
+export function plateLeftPieces(
+	view: BuildView,
+	plateNumber: number,
+	slug: string
+): number[] | null {
+	const mine = platePieces(view, plateNumber, slug);
+	if (!mine) return null;
+	const left = mine.filter((i) => !view.state[slug]?.comps?.[String(i)]);
+	return left.length ? left : null;
+}
+
+/**
+ * First version: two plates of one split part never print at the same time. A message when linking or
+ * expecting `plateNumber` for one of `slugs` would put a second plate of a split part on a printer: another
+ * plate's pieces are Printing, or another live job (not `jobId`) is linked to another plate of the part.
+ * Null when fine. Same wording as the plate start in `printingAction`.
+ */
+export function splitPlateBusy(
+	db: Db,
+	view: BuildView,
+	plateNumber: number,
+	slugs: readonly string[],
+	jobId?: string
+): string | null {
+	const live = db
+		.select()
+		.from(printerJobs)
+		.where(
+			and(
+				eq(printerJobs.buildId, view.build.id),
+				inArray(printerJobs.status, ['printing', 'paused'])
+			)
+		)
+		.all()
+		.filter((j) => j.id !== jobId && j.plateNumber != null && j.plateNumber !== plateNumber);
+	for (const slug of slugs) {
+		const mine = platePieces(view, plateNumber, slug);
+		if (!mine) continue;
+		const name = view.parts.find((p) => p.slug === slug)?.name ?? slug;
+		let where: number | null = null;
+		const st = view.state[slug];
+		const on =
+			st?.status === 'Printing' && !betweenRuns(view, slug) ? printingPieces(view, slug) : null;
+		if (on && !on.some((i) => mine.includes(i))) {
+			// A piece list that is not this plate's: another plate is on a printer. (A job being moved
+			// from that plate to this one is released by its own relink, so it is not blocked here.)
+			const owner = splitPlates(view, slug).find((p) =>
+				platePieces(view, p, slug)!.some((i) => on.includes(i))
+			);
+			const own = jobId
+				? db.select().from(printerJobs).where(eq(printerJobs.id, jobId)).get()
+				: undefined;
+			const ownMove =
+				own?.buildId === view.build.id &&
+				own.plateNumber === owner?.number &&
+				(own.partSlugs ?? []).includes(slug);
+			if (!ownMove) where = owner?.number ?? -1;
+		}
+		if (where === null) {
+			const j = live.find(
+				(x) => (x.partSlugs ?? []).includes(slug) && platePieces(view, x.plateNumber!, slug)
+			);
+			if (j) where = j.plateNumber;
+		}
+		if (where !== null)
+			return `${name} is already printing${where > 0 ? ` (plate ${where})` : ''}. Finish or take that print off the printer before starting plate ${plateNumber}.`;
+	}
+	return null;
+}
+
+/**
  * Validate a client-sent part list for a plate: a non-empty list of active parts on that plate.
  * Returns undefined when none was sent.
  */
@@ -192,15 +278,18 @@ function linkPatches(
 	startedAt: Date,
 	estSeconds: number | null,
 	heldByOther: ReadonlySet<string> = new Set(),
-	comps: readonly number[] | null = null
+	comps: readonly number[] | null = null,
+	plateNumber: number | null = null
 ): PartPatch[] {
 	const iso = startedAt.toISOString();
 	const out: PartPatch[] = [];
 	// The piece list follows the job: only a single part carries one.
-	const want = slugs.length === 1 && comps?.length ? [...comps] : null;
+	const only = slugs.length === 1 && comps?.length ? [...comps] : null;
 	for (const slug of slugs) {
 		const st = view.state[slug];
 		if (!st) continue;
+		// A part split over plates carries this plate's unticked pieces (also next to other parts).
+		const want = only ?? (plateNumber != null ? plateLeftPieces(view, plateNumber, slug) : null);
 		const p: PartPatch = { slug };
 		const have = st.printingComps?.length ? st.printingComps : null;
 		if (st.status !== 'Printing') {
@@ -237,6 +326,12 @@ function heldByOtherJobs(tx: Db, buildId: string, jobId: string): Set<string> {
 	return new Set(rows.flatMap((r) => r.partSlugs ?? []));
 }
 
+/** An automatic (file name) link never takes a plate of a split part while another plate of it is on a printer. */
+function autoBusy(db: Db, c: Candidate, jobId: string): boolean {
+	const plate = c.view.plates.find((p) => p.number === c.plate);
+	return !!plate && !!splitPlateBusy(db, c.view, c.plate, plate.parts, jobId);
+}
+
 /** Attach a job to a plate: parts go to Printing with the job's start time. */
 function attach(
 	db: Db,
@@ -258,15 +353,24 @@ function attach(
 	// Pieces: the chosen ones, or the list a single Printing part already carries (a piece print
 	// marked first, then linked by hand without saying so).
 	const only = slugs.length === 1 ? c.view.state[slugs[0]] : undefined;
+	// A single part split over plates: the job is that plate's still unticked pieces.
+	const plateDefault = slugs.length === 1 ? plateLeftPieces(c.view, c.plate, slugs[0]) : null;
 	const comps = fittingComps(
 		c.view,
 		slugs,
 		c.comps?.length
 			? c.comps
-			: only?.status === 'Printing' && only.printingComps?.length
-				? only.printingComps
-				: null
+			: plateDefault
+				? plateDefault
+				: only?.status === 'Printing' && only.printingComps?.length
+					? only.printingComps
+					: null
 	);
+	// The printer's run time is the plate's own time unless the job is a hand-picked part of the plate.
+	const wholePlate =
+		!comps ||
+		(!!plateDefault &&
+			JSON.stringify([...comps].sort((a, b) => a - b)) === JSON.stringify(plateDefault));
 	const dropped =
 		job.buildId === c.view.build.id && job.plateNumber === c.plate
 			? (job.partSlugs ?? []).filter((s) => !slugs.includes(s))
@@ -288,11 +392,19 @@ function attach(
 			.run();
 		const live = job.status === 'printing' || job.status === 'paused';
 		const patches = live
-			? linkPatches(view, slugs, started, est, heldByOtherJobs(tx, c.view.build.id, job.id), comps)
+			? linkPatches(
+					view,
+					slugs,
+					started,
+					est,
+					heldByOtherJobs(tx, c.view.build.id, job.id),
+					comps,
+					c.plate
+				)
 			: [];
 		// the run time the printer reported is the plate's time too (never over a typed one)
-		// (a piece print's time is that of some pieces, never the plate's)
-		if (live && est && !comps && patches.some((p) => p.runEstSeconds === est))
+		// (a piece print's time is that of some pieces, never the plate's; a split plate's is its own)
+		if (live && est && wholePlate && patches.some((p) => p.runEstSeconds === est))
 			syncPlateTime(tx, c.view.build.id, view, slugs, est, 'printer');
 		return {
 			kind: auto ? 'printer.job.start' : 'printer.job.link',
@@ -334,6 +446,14 @@ export function expectOnPrinterJob(
 	const printer = db.select().from(printers).where(eq(printers.id, printerId)).get();
 	if (!printer) throw new ApiError(404, 'Not found');
 	const j = activeJob(db, printerId);
+	const ev = loadBuildView(db, e.buildId, getMemberActor(db, printer.organizationId) ?? '');
+	if (ev) {
+		const plate = ev.plates.find((p) => p.number === e.plate);
+		const busy = plate
+			? splitPlateBusy(db, ev, e.plate, e.partSlugs?.length ? e.partSlugs : plate.parts, j?.id)
+			: null;
+		if (busy) throw new ApiError(409, busy);
+	}
 	setExpected(db, printer.organizationId, printerId, {
 		buildId: e.buildId,
 		plate: e.plate,
@@ -382,7 +502,7 @@ function createJob(db: Db, printer: PrinterRow, s: PrinterStatus, now: Date): Jo
 		.returning()
 		.get();
 	const c = findPlateForFile(db, printer, job.fileName);
-	if (c) attach(db, printer, job, c, s, true);
+	if (c && !autoBusy(db, c, job.id)) attach(db, printer, job, c, s, true);
 	else bindExpected(db, printer, job);
 	return db.select().from(printerJobs).where(eq(printerJobs.id, job.id)).get()!;
 }
@@ -540,7 +660,7 @@ export function processStatus(
 				Math.floor(s.progress / 10) !== Math.floor((active.progress ?? 0) / 10)
 			) {
 				const c = findPlateForFile(db, printer, active.fileName);
-				if (c) {
+				if (c && !autoBusy(db, c, active.id)) {
 					attach(db, printer, active, c, s, true);
 					changed = true;
 				}
@@ -706,6 +826,14 @@ export function linkJob(
 		JSON.stringify(comps) === JSON.stringify(exp?.comps) &&
 		!fittingComps(view, chosen, comps);
 	const pieces = stale ? undefined : checkPieces(view, plateNumber, chosen, comps);
+	const busy = splitPlateBusy(
+		db,
+		view,
+		plateNumber,
+		chosen ?? view.plates.find((p) => p.number === plateNumber)!.parts,
+		jobId
+	);
+	if (busy) throw new ApiError(409, busy);
 	const status = (printer.lastStatus ?? {
 		state: 'printing',
 		progress: job.progress

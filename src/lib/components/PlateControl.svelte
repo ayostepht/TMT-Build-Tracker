@@ -188,7 +188,7 @@
 			? splittableParts(ctx.view, plate)
 			: []
 	);
-	const offerPieces = $derived(!!pieceSlug && piecesOffered(ctx, pieceSlug));
+	const offerPieces = $derived(!!pieceSlug && piecesOffered(ctx, pieceSlug, plate.number));
 	const extras = $derived.by(() => {
 		const out: { label: string; testid: string; ariaLabel: string; run: () => void }[] = [];
 		// "Not printing" (the plate, or on a one-part-per-run plate this part) comes first so the
@@ -299,6 +299,7 @@
 		{#if pieceSlug}
 			<PartPiecesAction
 				slug={pieceSlug}
+				plateNumber={plate.number}
 				bind:picking={piecesPicking}
 				onwhole={() => pick('Printing')}
 			/>
