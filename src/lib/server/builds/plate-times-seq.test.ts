@@ -136,7 +136,7 @@ describe('an unsliced project applied as plates, then the sliced file as print t
 		expect(timeStats(view(id)).totalSec).toBe(0);
 	});
 
-	it('every plate takes its learned time ("from your slice"); the total is the file\'s', async () => {
+	it("every plate shows its own file time and grams (from your slice); the total is the file's", async () => {
 		const id = createBuild(
 			db,
 			{ organizationId: 'org1', templateId, designId: null, name: 'B' },
@@ -151,7 +151,7 @@ describe('an unsliced project applied as plates, then the sliced file as print t
 			expect(pl.estSource).toBe('slicer');
 			expect(pl.gramsSource).toBe('file');
 		}
-		// exact: one object per plate, so the learned shares add back to the plate's seconds (no rounding drift)
+		// exact: one object per plate, so the shares add back to the plate's seconds (no rounding drift)
 		expect(timeStats(v).totalSec).toBe(1_158_384);
 		expect(timeStats(v).learned).toBe(false);
 	});
