@@ -121,11 +121,13 @@ describe('what an upload does with "(PRINT X2)" in a plate name', () => {
 		expect(plate(id, 1)).toMatchObject({
 			name: 'TPU 95A - TIRES (PRINT X2)',
 			parts: ['tires'],
-			runs: 2,
+			// the tires are N copies: one run holding all of them, totals kept (2 x 100000 s, 2 x 450 g)
+			runs: 1,
 			perPartRuns: false,
-			estSeconds: 100000,
-			slicerGrams: 450
+			estSeconds: 200000,
+			slicerGrams: 900
 		});
+		expect(view(id).parts.find((p) => p.slug === 'tires')!.copies).toBe(16);
 	});
 
 	it('"Keep my plates" leaves the kit plate and its runs alone', async () => {
@@ -138,34 +140,43 @@ describe('what an upload does with "(PRINT X2)" in a plate name', () => {
 			filamentMap: { '1': 'tire' }
 		});
 		expect(plate(id, 23)).toMatchObject({ runs: before.runs, parts: ['tires'] });
-		expect(plate(id, 23).runs).toBe(2);
 	});
 });
 
+const H = 'handle-left';
+/** The kit has no two-run plate left that is not the tires (those are copies, see below): make plate 1 one. */
+function twoRuns(): string {
+	const id = mk();
+	db.update(buildPlates)
+		.set({ runs: 2, estSeconds: 100000 })
+		.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 1)))
+		.run();
+	return id;
+}
+
 describe('changing the number of prints', () => {
-	it('re-splits a kit plate: same total time and grams, the run note gives way to the count', () => {
-		const id = mk();
-		expect(plate(id, 23)).toMatchObject({ runs: 2, runNote: 'Print twice' });
-		const before = totals(view(id), 23);
+	it('re-splits a plate: same total time and grams', () => {
+		const id = twoRuns();
+		expect(plate(id, 1)).toMatchObject({ runs: 2, estSeconds: 100000 });
+		const before = totals(view(id), 1);
 		const events = onBuildEvents(id);
-		setRuns(id, 23, 4);
-		const p = plate(id, 23);
+		setRuns(id, 1, 4);
+		const p = plate(id, 1);
 		expect(p.runs).toBe(4);
-		expect(p.runNote).toBeNull();
-		expect(p.estSeconds).toBe(Math.round((167796 * 2) / 4));
-		const after = totals(view(id), 23);
+		expect(p.estSeconds).toBe(50000);
+		const after = totals(view(id), 1);
 		expect(after.seconds).toBeCloseTo(before.seconds, -1);
 		expect(after.grams).toBeCloseTo(before.grams, 0);
 		expect(after.unitGrams).toBeCloseTo(before.unitGrams, 0);
 		expect(after.build).toBeCloseTo(before.build, -1);
 		expect(events.at(-1)?.kind).toBe('plate.runs');
 		// back to the kit's own count: the note returns
-		setRuns(id, 23, 2);
-		expect(plate(id, 23)).toMatchObject({ runs: 2, runNote: 'Print twice', estSeconds: 167796 });
+		setRuns(id, 1, 2);
+		expect(plate(id, 1)).toMatchObject({ runs: 2, estSeconds: 100000 });
 	});
 
 	it('re-splits an uploaded sliced plate: file time, file grams and grams by color', async () => {
-		const id = mk();
+		const id = twoRuns();
 		const bytes = makeProjectThreeMf({
 			sliced: true,
 			filamentTypes: ['TPU'],
@@ -189,34 +200,34 @@ describe('changing the number of prints', () => {
 			view(id)
 		);
 		applyUpload(db, id, 'owner', up.uploadId, {
-			mapping: up.suggestions.mapping,
-			filamentMap: { '1': 'tire' }
+			mapping: { [Object.keys(up.suggestions.mapping)[0]]: H },
+			filamentMap: { '1': 'primary' }
 		});
 		const before = totals(view(id), 1);
 		expect(before).toMatchObject({ seconds: 200000, grams: 900 });
 		setRuns(id, 1, 4);
 		const p = plate(id, 1);
 		expect(p).toMatchObject({ runs: 4, estSeconds: 50000, slicerGrams: 225 });
-		expect(p.filamentGrams).toEqual({ tire: 225 });
+		expect(p.filamentGrams).toEqual({ primary: 225 });
 		expect(totals(view(id), 1)).toMatchObject({ seconds: 200000, grams: 900, unitGrams: 900 });
 		setRuns(id, 1, 1);
 		expect(plate(id, 1)).toMatchObject({ runs: 1, estSeconds: 200000, slicerGrams: 900 });
 	});
 
 	it('re-splits typed grams and a manual time', () => {
-		const id = mk();
-		updatePlate(db, id, 'owner', 23, { slicerGrams: 400, manualEstSeconds: 90000 });
-		const before = totals(view(id), 23);
+		const id = twoRuns();
+		updatePlate(db, id, 'owner', 1, { slicerGrams: 400, manualEstSeconds: 90000 });
+		const before = totals(view(id), 1);
 		expect(before).toMatchObject({ seconds: 180000, grams: 800 });
-		setRuns(id, 23, 8);
-		const p = plate(id, 23);
+		setRuns(id, 1, 8);
+		const p = plate(id, 1);
 		expect(p).toMatchObject({ runs: 8, slicerGrams: 100, estSeconds: 22500, estSource: 'manual' });
 		expect(p.gramsSource).toBe('user');
-		expect(totals(view(id), 23)).toMatchObject({ seconds: 180000, grams: 800, unitGrams: 800 });
+		expect(totals(view(id), 1)).toMatchObject({ seconds: 180000, grams: 800, unitGrams: 800 });
 	});
 
 	it('moves a one-run plate to several prints', () => {
-		const id = mk();
+		const id = twoRuns();
 		const n = view(id).plates.find((p) => p.runs === 1 && !p.perPartRuns && p.estSeconds)!.number;
 		const before = totals(view(id), n);
 		setRuns(id, n, 4);
@@ -227,99 +238,99 @@ describe('changing the number of prints', () => {
 	});
 
 	it('writes one activity row with a sentence, and nothing when the number is the same', () => {
-		const id = mk();
+		const id = twoRuns();
 		const rows = () => db.select().from(activity).where(eq(activity.buildId, id)).all();
 		const n0 = rows().length;
-		setRuns(id, 23, 2);
+		setRuns(id, 1, 2);
 		expect(rows()).toHaveLength(n0);
-		setRuns(id, 23, 4);
+		setRuns(id, 1, 4);
 		const a = rows().at(-1)!;
 		expect(a).toMatchObject({ kind: 'plate.runs' });
-		expect(a.payload).toMatchObject({ number: 23, from: 2, to: 4 });
+		expect(a.payload).toMatchObject({ number: 1, from: 2, to: 4 });
 		expect(
 			describeActivity(
 				{ id: 'x', userId: 'owner', userName: 'Owen', kind: a.kind, payload: a.payload, at: '' },
 				view(id)
 			)
-		).toBe('Owen changed plate 23 to 4 prints (was 2)');
+		).toBe('Owen changed plate 1 to 4 prints (was 2)');
 	});
 
 	it('validates the number and the role', () => {
-		const id = mk();
+		const id = twoRuns();
 		for (const bad of [0, 21, 2.5, '3', null, -1])
-			expect(() => setRuns(id, 23, bad as number)).toThrow(/whole number from 1 to 20/);
-		expect(() => updatePlate(db, id, 'owner', 23, { runs: 3, slicerGrams: 5 })).toThrow(/own/);
-		expect(() => setRuns(id, 23, 3, 'viewer')).toThrow(/cannot edit/);
+			expect(() => setRuns(id, 1, bad as number)).toThrow(/whole number from 1 to 20/);
+		expect(() => updatePlate(db, id, 'owner', 1, { runs: 3, slicerGrams: 5 })).toThrow(/own/);
+		expect(() => setRuns(id, 1, 3, 'viewer')).toThrow(/cannot edit/);
 		expect(() => setRuns(id, 99, 3)).toThrow(/Unknown plate/);
-		expect(plate(id, 23).runs).toBe(2);
+		expect(plate(id, 1).runs).toBe(2);
 	});
 
 	it('works on a draft', () => {
-		const id = mk();
+		const id = twoRuns();
 		db.update(builds).set({ kind: 'draft' }).where(eq(builds.id, id)).run();
-		setRuns(id, 23, 4);
-		expect(plate(id, 23).runs).toBe(4);
+		setRuns(id, 1, 4);
+		expect(plate(id, 1).runs).toBe(4);
 	});
 });
 
 describe('prints already logged', () => {
 	it('count toward the new number: the floor is the successes logged', () => {
-		const id = mk();
-		log(id, 23);
-		log(id, 23);
-		expect(plate(id, 23).runs).toBe(2);
-		expect(view(id).state.tires.status).toBe('Printed');
-		expect(() => setRuns(id, 23, 1)).toThrow(/at least 2/);
-		setRuns(id, 23, 2);
+		const id = twoRuns();
+		log(id, 1);
+		log(id, 1);
+		expect(plate(id, 1).runs).toBe(2);
+		expect(view(id).state[H].status).toBe('Printed');
+		expect(() => setRuns(id, 1, 1)).toThrow(/at least 2/);
+		setRuns(id, 1, 2);
 	});
 
 	it('1 of 2 logged, down to 1: the part is Printed', () => {
-		const id = mk();
-		log(id, 23);
-		expect(view(id).state.tires.status).toBe('Printing');
-		setRuns(id, 23, 1);
-		expect(view(id).state.tires).toMatchObject({ status: 'Printed', printedOn: '2026-03-01' });
+		const id = twoRuns();
+		log(id, 1);
+		expect(view(id).state[H].status).toBe('Printing');
+		setRuns(id, 1, 1);
+		expect(view(id).state[H]).toMatchObject({ status: 'Printed', printedOn: '2026-03-01' });
 	});
 
 	it('1 of 2 logged, up to 4: still between prints', () => {
-		const id = mk();
-		log(id, 23);
-		setRuns(id, 23, 4);
-		expect(view(id).state.tires.status).toBe('Printing');
+		const id = twoRuns();
+		log(id, 1);
+		setRuns(id, 1, 4);
+		expect(view(id).state[H].status).toBe('Printing');
 		const a = db.select().from(activity).where(eq(activity.buildId, id)).all().at(-1)!;
 		expect(a.payload).toMatchObject({ from: 2, to: 4, recomputed: [] });
 	});
 
 	it('a Printed plate whose logs reached the old number goes back between prints when raised', () => {
-		const id = mk();
-		log(id, 23);
-		log(id, 23);
-		expect(view(id).state.tires.status).toBe('Printed');
-		setRuns(id, 23, 4);
-		expect(view(id).state.tires).toMatchObject({ status: 'Printing', printedOn: null });
+		const id = twoRuns();
+		log(id, 1);
+		log(id, 1);
+		expect(view(id).state[H].status).toBe('Printed');
+		setRuns(id, 1, 4);
+		expect(view(id).state[H]).toMatchObject({ status: 'Printing', printedOn: null });
 		// and lowering again completes it from the logs
-		setRuns(id, 23, 2);
-		expect(view(id).state.tires.status).toBe('Printed');
+		setRuns(id, 1, 2);
+		expect(view(id).state[H].status).toBe('Printed');
 	});
 
 	it('never demotes a part marked Printed by hand', () => {
-		const id = mk();
-		setPartStatus(db, id, 'owner', 'tires', { status: 'Printed' });
-		setRuns(id, 23, 4);
-		expect(view(id).state.tires.status).toBe('Printed');
-		log(id, 23); // one of 4 logged; the part stays Printed
-		setRuns(id, 23, 3);
-		expect(view(id).state.tires.status).toBe('Printed');
+		const id = twoRuns();
+		setPartStatus(db, id, 'owner', H, { status: 'Printed' });
+		setRuns(id, 1, 4);
+		expect(view(id).state[H].status).toBe('Printed');
+		log(id, 1); // one of 4 logged; the part stays Printed
+		setRuns(id, 1, 3);
+		expect(view(id).state[H].status).toBe('Printed');
 	});
 
 	it('deleting a log lowers the floor again', () => {
-		const id = mk();
-		const { runId } = log(id, 23);
-		log(id, 23);
-		expect(() => setRuns(id, 23, 1)).toThrow(/at least 2/);
+		const id = twoRuns();
+		const { runId } = log(id, 1);
+		log(id, 1);
+		expect(() => setRuns(id, 1, 1)).toThrow(/at least 2/);
 		deleteRun(db, id, 'owner', runId);
-		setRuns(id, 23, 1);
-		expect(plate(id, 23).runs).toBe(1);
+		setRuns(id, 1, 1);
+		expect(plate(id, 1).runs).toBe(1);
 	});
 });
 
@@ -331,35 +342,35 @@ describe('plates whose number of prints is fixed', () => {
 	});
 
 	it('refuses an arranged plate', () => {
-		const id = mk();
+		const id = twoRuns();
 		db.update(buildPlates)
 			.set({ source: 'arranged' })
-			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 23)))
+			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 1)))
 			.run();
-		expect(() => setRuns(id, 23, 3)).toThrow(/arrange/);
+		expect(() => setRuns(id, 1, 3)).toThrow(/arrange/);
 	});
 
 	it('refuses a plate that holds only some pieces of a part', () => {
-		const id = mk();
+		const id = twoRuns();
 		db.update(buildPlates)
-			.set({ partPieces: { tires: [0, 1, 2] } })
-			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 23)))
+			.set({ partPieces: { [H]: [0, 1, 2] } })
+			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 1)))
 			.run();
-		expect(() => setRuns(id, 23, 3)).toThrow(/some pieces/);
+		expect(() => setRuns(id, 1, 3)).toThrow(/some pieces/);
 	});
 
 	it('refuses while a part is printing, but allows it between two prints', () => {
-		const id = mk();
-		log(id, 23);
-		setRuns(id, 23, 3); // between prints: fine
-		printingAction(db, id, 'owner', { action: 'start', slugs: ['tires'] });
-		expect(view(id).state.tires.status).toBe('Printing');
-		expect(() => setRuns(id, 23, 4)).toThrow(/printing now/);
-		expect(plate(id, 23).runs).toBe(3);
+		const id = twoRuns();
+		log(id, 1);
+		setRuns(id, 1, 3); // between prints: fine
+		printingAction(db, id, 'owner', { action: 'start', slugs: [H] });
+		expect(view(id).state[H].status).toBe('Printing');
+		expect(() => setRuns(id, 1, 4)).toThrow(/printing now/);
+		expect(plate(id, 1).runs).toBe(3);
 	});
 
 	it('refuses while a live printer job is linked to the plate', () => {
-		const id = mk();
+		const id = twoRuns();
 		db.insert(printers)
 			.values({
 				id: 'pr1',
@@ -375,20 +386,79 @@ describe('plates whose number of prints is fixed', () => {
 				id: 'j1',
 				printerId: 'pr1',
 				buildId: id,
-				plateNumber: 23,
+				plateNumber: 1,
 				partSlugs: [],
 				status: 'printing',
 				fileName: 'x.gcode',
 				startedAt: new Date()
 			} as never)
 			.run();
-		expect(() => setRuns(id, 23, 4)).toThrow(/printer is printing/);
+		expect(() => setRuns(id, 1, 4)).toThrow(/printer is printing/);
 	});
 
 	it('refuses a plate with logs for only some of its parts', () => {
-		const id = mk();
+		const id = twoRuns();
 		const p = view(id).plates.find((x) => x.parts.length >= 2 && x.runs === 1)!;
 		log(id, p.number, { partSlugs: [p.parts[0]] });
 		expect(() => setRuns(id, p.number, 2)).toThrow(/only some of its parts/);
+	});
+});
+
+describe('identical copies (the tires): any number per print', () => {
+	const T = 'tires';
+	const pieces = (id: string, comps: number[], over: Record<string, unknown> = {}) =>
+		addRun(db, id, 'owner', {
+			date: '2026-03-01',
+			result: 'Success',
+			plateNumber: 23,
+			partSlug: T,
+			comps,
+			...over
+		});
+
+	it('gives the tires 16 generated pieces and reads their two-run plate as one run with the same totals', () => {
+		const id = mk();
+		const raw = db
+			.select()
+			.from(buildPlates)
+			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 23)))
+			.get()!;
+		expect(raw.runs).toBe(2);
+		const v = view(id);
+		const part = v.parts.find((p) => p.slug === T)!;
+		expect(part.copies).toBe(16);
+		expect(part.components).toHaveLength(16);
+		expect(part.components[0].name).toBe('Copy 1 of 16');
+		expect(plate(id, 23)).toMatchObject({ runs: 1, runNote: null, estSeconds: 167796 * 2 });
+		expect(timeStats(v).totalSec).toBeGreaterThanOrEqual(167796 * 2);
+		// other parts keep no pieces
+		expect(v.parts.find((p) => p.slug === 'handle-left')!.copies).toBeUndefined();
+	});
+
+	it('two, then six, then the rest: Printed at 16, a share of the plate total each time', () => {
+		const id = mk();
+		printingAction(db, id, 'owner', { action: 'start', slugs: [T], comps: [0, 1] });
+		expect(view(id).state[T]).toMatchObject({ status: 'Printing', printingComps: [0, 1] });
+		pieces(id, [0, 1]);
+		let st = view(id).state[T];
+		expect(st.status).toBe('To print');
+		expect(Object.values(st.comps).filter(Boolean)).toHaveLength(2);
+		pieces(id, [2, 3, 4, 5, 6, 7]);
+		expect(view(id).state[T].status).toBe('To print');
+		pieces(id, [8, 9, 10, 11, 12, 13, 14, 15]);
+		st = view(id).state[T];
+		expect(st.status).toBe('Printed');
+		expect(Object.values(st.comps).filter(Boolean)).toHaveLength(16);
+	});
+
+	it('a whole-plate log needs no run count: one success completes the part', () => {
+		const id = mk();
+		log(id, 23);
+		expect(view(id).state[T].status).toBe('Printed');
+	});
+
+	it('the number of prints of that plate is fixed, the pieces decide', () => {
+		const id = mk();
+		expect(() => setRuns(id, 23, 4)).toThrow(/pieces on this plate decide/);
 	});
 });

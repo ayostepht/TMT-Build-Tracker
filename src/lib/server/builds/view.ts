@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
-import { tickLoggedPieces } from '#lib/domain/actions.ts';
+import { MAX_PIECES, tickLoggedPieces } from '#lib/domain/actions.ts';
 import { filterSteps } from '#lib/domain/assembly.ts';
 import { CUSTOM_SECTION, isCustomSource } from '#lib/domain/custom.ts';
 import { linkedRunGrams } from '#lib/domain/accounting.ts';
@@ -55,6 +55,7 @@ import {
 	templateModels,
 	templatePartPlacements,
 	templateParts,
+	templatePrintGeometry,
 	templatePlateLayouts,
 	templatePlates,
 	templates,
@@ -395,6 +396,18 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 	const variantInactive = inactiveSlugs(variantGroups, variantChoices);
 	const variantOf = variantOfPart(variantGroups);
 
+	// A part that is N identical copies of one piece and has no pieces of its own (the tires: 16 of one
+	// footprint) gets N generated pieces, so "Print some pieces…" can take any number of them per print.
+	const copiesOf = new Map<string, number>();
+	for (const r of db
+		.select({ slug: templatePrintGeometry.slug, footprint: templatePrintGeometry.footprint })
+		.from(templatePrintGeometry)
+		.where(eq(templatePrintGeometry.templateId, tpl.id))
+		.all()) {
+		const pcs = (r.footprint as unknown as { pieces?: { copies?: number }[] } | null)?.pieces;
+		const n = pcs?.length === 1 ? Math.round(pcs[0].copies ?? 1) : 1;
+		if (n >= 2 && n <= MAX_PIECES) copiesOf.set(r.slug, n);
+	}
 	const allParts: PartDef[] = db
 		.select()
 		.from(templateParts)
@@ -416,7 +429,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 			brim: p.brim,
 			sourceFile: p.sourceFile,
 			notes: p.notes,
-			components: p.components,
+			...copyPieces(p, copiesOf.get(p.slug)),
 			allowedMaterials: p.allowedMaterials,
 			symmetryGroup: p.symmetryGroup,
 			variantGroup: variantOf.get(p.slug)?.group ?? null,
@@ -534,12 +547,31 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 			: runNotes.get(number);
 		return n && n.runs === runs ? (n.note ?? null) : null;
 	};
+	// A plate of nothing but copies of one piece (the tires on a two-run plate) is read as ONE run holding
+	// all of them: the maker prints any number of the pieces per print, so the pieces decide when it is
+	// done, not a run count. Its totals stay (per-run figures times the stored runs).
 	const rawPlates = db
 		.select()
 		.from(buildPlates)
 		.where(eq(buildPlates.buildId, buildId))
 		.orderBy(asc(buildPlates.number))
-		.all();
+		.all()
+		.map((p) => {
+			const only = p.parts.length === 1 && allParts.find((x) => x.slug === p.parts[0])?.copies;
+			if (!only || p.perPartRuns || p.runs < 2 || p.source === 'arranged') return p;
+			const k = p.runs;
+			const times = (rec: Record<string, number> | null) =>
+				Object.fromEntries(Object.entries(rec ?? {}).map(([r, g]) => [r, g * k]));
+			return {
+				...p,
+				runs: 1,
+				estSeconds: p.estSeconds ? p.estSeconds * k : p.estSeconds,
+				manualEstSeconds: p.manualEstSeconds ? p.manualEstSeconds * k : p.manualEstSeconds,
+				slicerGrams: p.slicerGrams ? p.slicerGrams * k : p.slicerGrams,
+				slicerByPart: times(p.slicerByPart),
+				filamentGrams: times(p.filamentGrams)
+			};
+		});
 	// Time precedence: a manual entry (build_plates.manual_est_seconds) > slicer (uploaded sliced 3MF) > MakeGood's profile time > our estimate.
 	// Arranged plates carry no time of their own; estimate it from MakeGood's X/P/A times.
 	// The build's print template (per-part data learned from a sliced file) comes before MakeGood's numbers.
@@ -999,5 +1031,20 @@ function loadHandoff(db: Db, buildId: string, canSeeContact: boolean): HandoffRe
 		safetyChecked: h.safetyChecked,
 		updatedBy: h.updatedBy,
 		updatedAt: h.updatedAt ? h.updatedAt.toISOString() : null
+	};
+}
+
+/** The pieces of a part that is N identical copies ("Copy 1 of 16"): its own list, or N generated ones. */
+function copyPieces(
+	p: { components: PartDef['components']; qty: number | null },
+	copies: number | undefined
+): { components: PartDef['components']; copies?: number } {
+	if (p.components.length || p.qty != null || !copies) return { components: p.components };
+	return {
+		components: Array.from({ length: copies }, (_, i) => ({
+			name: `Copy ${i + 1} of ${copies}`,
+			settings: ''
+		})),
+		copies
 	};
 }

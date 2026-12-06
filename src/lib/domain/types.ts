@@ -140,6 +140,8 @@ export interface PartDef {
 	sourceFile: string;
 	notes: string[];
 	components: PartComponent[];
+	/** Set when `components` are generated copies of one piece ("Copy 3 of 16", the tires): any number of them can be printed at once. */
+	copies?: number;
 	allowedMaterials: string[];
 	symmetryGroup: string | null;
 	variantGroup: string | null; // VariantGroup.key when this part belongs to a variant option

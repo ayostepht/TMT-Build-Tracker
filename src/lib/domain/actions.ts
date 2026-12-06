@@ -578,6 +578,8 @@ export function plateRunsBlocker(
 	plate: Plate,
 	live?: ReadonlySet<string>
 ): string | null {
+	if (plate.parts.some((s) => view.parts.find((p) => p.slug === s)?.copies))
+		return 'The pieces on this plate decide when it is done: print as many as you like per print.';
 	if (plate.perPartRuns)
 		return 'Each part of this plate is printed in runs of its own, so its number of prints is fixed.';
 	if (plate.source === 'arranged')

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { count, eq } from 'drizzle-orm';
+import { and, count, eq } from 'drizzle-orm';
 import { ApiError, buildAccess } from '../access';
 import { openDb, runMigrations, type Db } from '../db';
 import {
@@ -261,6 +261,11 @@ describe('mutations', () => {
 
 	it('marks plate parts Printed after the required successful runs', () => {
 		const id = mk();
+		// the kit's only two-run plate is the tires (read as one run of copies): make plate 1 a two-run plate
+		db.update(buildPlates)
+			.set({ runs: 2 })
+			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, 1)))
+			.run();
 		const v0 = loadBuildView(db, id, 'owner')!;
 		const plate = v0.plates.find((p) => p.runs === 2 && !p.perPartRuns && p.parts.length)!;
 		const log = () =>
