@@ -150,8 +150,7 @@ export function expandPlateRun(view: BuildView, run: PrintRunInput): PrintRunInp
 	const others = targets.filter((s) => !split.includes(s));
 	const rest = { grams: null, hours: null, estSeconds: null, note: '' };
 	const rows: PrintRunInput[] = [];
-	if (others.length)
-		rows.push({ ...run, partSlug: null, partSlugs: others });
+	if (others.length) rows.push({ ...run, partSlug: null, partSlugs: others });
 	for (const s of split)
 		rows.push({
 			...run,
@@ -184,7 +183,8 @@ export function validatePartPieces(
 	const add = (slug: string, plate: number | null, message: string) =>
 		issues.push({ slug, plate, message });
 	const named = new Set<string>();
-	for (const per of Object.values(proposal ?? {})) for (const s of Object.keys(per ?? {})) named.add(s);
+	for (const per of Object.values(proposal ?? {}))
+		for (const s of Object.keys(per ?? {})) named.add(s);
 	const label = (pl: PlateLike) => `plate ${pl.number}`;
 	for (const slug of named) {
 		const part = ctx.parts.find((p) => p.slug === slug);

@@ -325,7 +325,8 @@ export function startPrinting(
 				patch.runEstSeconds = live.runEstSeconds;
 			}
 			// A plate start of a part split over plates is a piece print of THIS plate's unticked pieces.
-			const mine = plateNumber != null && !comps?.length ? platePieces(view, plateNumber, slug) : null;
+			const mine =
+				plateNumber != null && !comps?.length ? platePieces(view, plateNumber, slug) : null;
 			const left = mine?.filter((i) => !st.comps?.[String(i)]);
 			if (comps?.length && slugs.length === 1)
 				patch.printingComps = [...comps].sort((a, b) => a - b);

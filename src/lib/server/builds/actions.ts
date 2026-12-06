@@ -3,7 +3,11 @@ import { readCached } from '../spoolman/cache';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
 	applyRun,
+	betweenRuns,
+	expandPlateRun,
 	MAX_PIECES,
+	platePieces,
+	splitPlates,
 	pieceListError,
 	piecesLeft,
 	printingPieces,
@@ -844,23 +848,32 @@ function runOutcome(
 			};
 		}
 
-		const runId = insert(input, plannedSeconds);
+		// A plate print that carries a split part is logged as piece runs of that plate's pieces (plus
+		// one plate run for its other parts), with explicit piece lists (see `expandPlateRun`).
+		const rows = expandPlateRun(view, input);
+		const ids = rows.map((r, i) => insert(r, i === 0 ? plannedSeconds : null));
+		const runId = ids[0];
 		return {
 			runId,
-			runIds: [runId],
+			runIds: ids,
 			outcome: {
 				kind: 'run.add',
 				payload: {
 					runId,
+					...(ids.length > 1 ? { runIds: ids } : {}),
 					plateNumber,
-					partSlug,
-					partSlugs,
-					...(comps ? { comps } : {}),
+					partSlug: rows.length === 1 ? rows[0].partSlug : partSlug,
+					partSlugs: rows.length === 1 ? rows[0].partSlugs : partSlugs,
+					...(rows.length === 1 && rows[0].comps?.length
+						? { comps: rows[0].comps }
+						: comps
+							? { comps }
+							: {}),
 					grams: input.grams,
 					result: input.result,
 					...auto
 				},
-				patches: applyRun(view, input, now, { livePrinting: live })
+				patches: rows.flatMap((r) => applyRun(view, r, now, { livePrinting: live }))
 			}
 		};
 	}
@@ -1117,7 +1130,9 @@ export function undoRun(
 		}
 		removed = rows.map((x) => x.id);
 		tx.delete(printRuns).where(inArray(printRuns.id, removed)).run();
-		const split = rows.length > 1;
+		// Two rows of different results are a Partial's halves; equal results are one plate print
+		// logged as a plate run plus piece runs of a split part.
+		const split = rows.length > 1 && rows.some((x) => x.result !== rows[0].result);
 		return {
 			kind: 'run.undo',
 			payload: split
@@ -1130,14 +1145,23 @@ export function undoRun(
 						result: 'Partial',
 						split: true
 					}
-				: {
-						runId: r.id,
-						plateNumber: r.plateNumber,
-						partSlug: r.partSlug,
-						partSlugs: r.partSlugs,
-						...(r.comps?.length ? { comps: r.comps } : {}),
-						result: r.result
-					},
+				: rows.length > 1
+					? {
+							runId: r.id,
+							runIds: removed,
+							plateNumber: r.plateNumber,
+							partSlug: null,
+							partSlugs: allowed,
+							result: r.result
+						}
+					: {
+							runId: r.id,
+							plateNumber: r.plateNumber,
+							partSlug: r.partSlug,
+							partSlugs: r.partSlugs,
+							...(r.comps?.length ? { comps: r.comps } : {}),
+							result: r.result
+						},
 			patches
 		};
 	});
