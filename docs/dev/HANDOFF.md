@@ -24,20 +24,28 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   #155. The fixture has no generator script: migrate an empty database, dump `sqlite_master`
   (tables, then indexes, by name) and the journal inserts, as the header of
   `fixtures/v0.9.4/schema.sql` says. **Hold (maintainer, 2026-12-06):** nothing goes to `main`
-  until two bug fixes from two other sessions are merged into `edge`: the Now printing card
-  of a part on two plates always sits on the first plate, so a job linked to the second plate
-  shows nowhere (branch `claude/modest-cerf-84xeue`; no migration planned), and a related
-  multi-plate part tracking fix. Their changelog lines go in the 0.10.0 section, not under
-  Unreleased; a fix that adds a migration means regenerating `fixtures/v0.10.0/` before the
-  tag. Also waiting: Dependabot #156 (cross-spawn, minimatch; lockfile only), merge when
-  green. Then, in order: Actions "Promote edge to main" from `edge` → open the pull request
-  from `promote/<sha>` into `main` by hand → the maintainer merges it with a merge commit and
-  creates tag `v0.10.0` from the release form (Target `main`; notes = the CHANGELOG section)
-  → check that `latest`, `0.10.0`, `0.10` and `sha-<short>` share one digest → rewrite
-  STATUS item 0 for 0.10.0.
+  until two bug fixes from two other sessions are merged into `edge`. **Merged: #160**
+  (f085144; no migration): the Now printing card of a part on two plates shows the printer
+  on the plate its job is linked to. Still open after it: a live linked job whose plate
+  holds no Printing part has no card, and no e2e spec covers a running job on the second
+  plate of a split part. **Not merged yet:** plates recording which pieces of a part they
+  carry, on branch `claude/eloquent-maxwell-la7mwm` (session "Multi-plate part tracking"; no
+  pull request on 2026-12-06 08:45 UTC): it adds migration 0007 (`build_plates.part_pieces`,
+  additive) and regenerates `fixtures/v0.10.0/` on that branch (allowed: 0.10.0 is not
+  tagged; nobody else regenerates it), and it overlaps #160 in `domain/types.ts`,
+  `server/builds/view.ts`, `domain/now.ts` and `NowCard.svelte`, so it merges `edge` and
+  resolves that itself. Before the promote, check: its changelog lines are in the 0.10.0
+  section, the section's Upgrading line names 0005, 0006 and 0007, and the fixture's
+  `meta.json` has 8 journal entries. Also merged on the way: #156 (cross-spawn, minimatch;
+  lockfile only), #159 and #161 (`.claude/settings.json`). Then, in order: Actions "Promote
+  edge to main" from `edge` → open the pull request from `promote/<sha>` into `main` by hand
+  → the maintainer merges it with a merge commit and creates tag `v0.10.0` from the release
+  form (Target `main`; notes = the CHANGELOG section) → check that `latest`, `0.10.0`,
+  `0.10` and `sha-<short>` share one digest → rewrite STATUS item 0 for 0.10.0.
 - **Sessions may message each other without a prompt (maintainer, 2026-12-06).**
-  `.claude/settings.json` allows `mcp__claude-code-remote__send_message` for sessions started
-  after it reached `edge`.
+  `.claude/settings.json` allows `mcp__claude-code-remote__send_message` (and `npm run lint`)
+  for sessions started after it reached `edge`. This session coordinates the release; the
+  fix sessions bring it questions.
 - **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
   plates. **Merged: #151** (c44c520, into `edge`; no migration): the Print tab by plate lists
   the part under every plate that holds it. Left for #151: deploy to the test copy (the
