@@ -52,21 +52,16 @@ test('the chooser renders every option from the options endpoint with its two la
 	for (const id of CARDS) await expect(page.getByTestId(`option-${id}`)).toBeVisible();
 	await expect(chooser.locator('button[data-testid^="option-"]')).toHaveCount(CARDS.length);
 
-	// One quiet "Experimental" tag, exactly on the four LAN options that are not verified.
+	// One quiet "Experimental" tag, exactly on the two LAN options that are not verified.
 	const experimental = opts.connectionOptions
 		.filter((o) => o.group === 'lan' && !o.verifiedOnHardware)
 		.map((o) => o.key);
-	expect(experimental.sort()).toEqual([
-		'bambu-lan',
-		'centauri-cosmos-lan',
-		'klipper-lan',
-		'octoprint-lan'
-	]);
-	await expect(chooser.getByTestId('experimental-tag')).toHaveCount(4);
-	// The Snapmaker U1 has been run on a real printer: no tag.
-	await expect(
-		page.getByTestId('option-snapmaker-u1-lan').getByTestId('experimental-tag')
-	).toHaveCount(0);
+	expect(experimental.sort()).toEqual(['bambu-lan', 'octoprint-lan']);
+	await expect(chooser.getByTestId('experimental-tag')).toHaveCount(2);
+	// The Snapmaker U1, Klipper and the Centauri Carbon (COSMOS) have been run on real printers: no tag.
+	for (const id of ['snapmaker-u1-lan', 'klipper-lan', 'centauri-cosmos-lan']) {
+		await expect(page.getByTestId(`option-${id}`).getByTestId('experimental-tag')).toHaveCount(0);
+	}
 	for (const id of CARDS) {
 		const row = page.getByTestId(`option-${id}`);
 		await expect(row.getByTestId('experimental-tag')).toHaveCount(
@@ -114,6 +109,12 @@ test('the chooser renders every option from the options endpoint with its two la
 	// The whole chooser fits one desktop screen.
 	const box = (await chooser.boundingBox())!;
 	expect(box.y + box.height).toBeLessThanOrEqual(900);
+	if (process.env.TMT_SHOT_DIR) {
+		await page.screenshot({
+			path: `${process.env.TMT_SHOT_DIR}/chooser-1440-light.png`,
+			fullPage: true
+		});
+	}
 	await page.setViewportSize({ width: 390, height: 844 });
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	await page.getByRole('button', { name: 'Cancel' }).first().click();
@@ -217,12 +218,8 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	});
 	await hasNot('pf-experimental'); // Elegoo has been run on a real printer
 	await type.selectOption({ label: 'Klipper' });
-	await has('pf-shareLink', 'pf-apiKey', 'pf-experimental');
-	await expect(page.getByTestId('pf-experimental')).toContainText('Experimental');
-	await expect(page.getByTestId('pf-experimental').getByRole('link')).toHaveAttribute(
-		'href',
-		/\/issues\/new\?template=printer-report\.yml$/
-	);
+	await has('pf-shareLink', 'pf-apiKey');
+	await hasNot('pf-experimental'); // Klipper through a link has been run on a real printer
 	await expect(page.getByTestId('pf-apiKey')).not.toHaveAttribute('required', '');
 	await steps(/#klipper-moonraker-through-an-octoeverywhere-shared-link$/);
 	await page.screenshot({
@@ -231,6 +228,11 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	});
 	await type.selectOption({ label: 'OctoPrint' });
 	await has('pf-experimental');
+	await expect(page.getByTestId('pf-experimental')).toContainText('Experimental');
+	await expect(page.getByTestId('pf-experimental').getByRole('link')).toHaveAttribute(
+		'href',
+		/\/issues\/new\?template=printer-report\.yml$/
+	);
 	await expect(page.getByTestId('pf-apiKey')).toHaveAttribute('required', '');
 	await steps(/#octoprint-through-an-octoeverywhere-shared-link$/);
 	await hasNot('pf-host');
@@ -390,7 +392,10 @@ test('an Elegoo printer is switched to Centauri Carbon (COSMOS) and keeps its ro
 	await expect(page.getByTestId('pf-switch-note')).toContainText(
 		'keeps its name, print history, plate links and Spoolman choice'
 	);
+	await expect(page.getByTestId('pf-switch-experimental')).toHaveCount(0); // COSMOS has been run on a real printer
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'OctoPrint' });
 	await expect(page.getByTestId('pf-switch-experimental')).toBeVisible();
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'Centauri Carbon (COSMOS)' });
 	await expect(page.getByTestId('pf-steps')).toContainText('COSMOS');
 	await expect(page.getByTestId('pf-port')).toHaveValue(''); // the SDCP port is not carried over
 	await expect(page.getByTestId('pf-port')).toHaveAttribute('placeholder', '7125');

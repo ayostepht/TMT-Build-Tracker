@@ -147,7 +147,7 @@ export const CONNECTION_OPTIONS: readonly ConnectionOption[] = [
 		fields: [name, link(), apiKey(false), model],
 		camera: true,
 		hosted: true,
-		verifiedOnHardware: false
+		verifiedOnHardware: true
 	},
 	{
 		key: 'octoeverywhere-octoprint',
@@ -170,7 +170,7 @@ export const CONNECTION_OPTIONS: readonly ConnectionOption[] = [
 		fields: [name, address, port('Port (default 7125)'), apiKey(false), model],
 		camera: true,
 		hosted: false,
-		verifiedOnHardware: false
+		verifiedOnHardware: true
 	},
 	{
 		key: 'snapmaker-u1-lan',
@@ -199,7 +199,7 @@ export const CONNECTION_OPTIONS: readonly ConnectionOption[] = [
 		defaultCatalogId: PROFILE_CATALOG_ID[CENTAURI_COSMOS],
 		camera: true,
 		hosted: false,
-		verifiedOnHardware: false
+		verifiedOnHardware: true
 	},
 	{
 		key: 'octoprint-lan',
