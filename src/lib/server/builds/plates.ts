@@ -558,6 +558,8 @@ export interface ApplyResult {
 	warnings: string[];
 	/** Plates of custom parts: written at their file number ("plates") or updated in place ("template"). */
 	customPlates: number;
+	/** "template" mode: uploaded plates that took their own file plate's time and grams (same number, parts, runs). */
+	ownFigurePlates: number;
 }
 
 export function applyUpload(
@@ -580,7 +582,8 @@ export function applyUpload(
 		arranged: false,
 		twinPlates: [],
 		warnings: [],
-		customPlates: 0
+		customPlates: 0,
+		ownFigurePlates: 0
 	};
 	// File work for custom plates (thumbnail copies and deletions) and the removal of the upload's folder
 	// (where those thumbnails are copied from) runs once the transaction has committed, never inside it:
@@ -765,6 +768,47 @@ export function applyUpload(
 						.run();
 					customUpdated++;
 				}
+				// An uploaded plate (an earlier "Use these plates", often of an unsliced file) that is the same plate
+				// as a file plate (same number, same parts, same runs) takes that file plate's own time and grams, so
+				// two plates of one part do not share the learned total evenly. Typed grams and manual times stay.
+				let ownFigurePlates = 0;
+				if (b.arrange !== true) {
+					const mine = tx.select().from(buildPlates).where(eq(buildPlates.buildId, buildId)).all();
+					const setKey = (parts: string[]) => [...parts].sort().join(',');
+					for (const r of rows) {
+						if (isCustomRow(r)) continue;
+						const { pl, plan, slugs, fg, total } = r;
+						const old = mine.find(
+							(x) =>
+								x.number === pl.index &&
+								!!x.source?.startsWith('upload:') &&
+								setKey(x.parts) === setKey(slugs) &&
+								x.runs === plan.runs &&
+								!!x.perPartRuns === plan.perPartRuns
+						);
+						if (!old) continue;
+						const typed = manualsOf(old).typedGrams;
+						const grams = !typed && !!total;
+						if (!(pl.estSeconds && pl.estSeconds > 0) && !grams) continue;
+						tx.update(buildPlates)
+							.set({
+								...(pl.estSeconds && pl.estSeconds > 0 ? { estSeconds: pl.estSeconds } : {}),
+								...(grams
+									? {
+											slicerGrams: total,
+											slicerByPart: plan.perPartRuns
+												? Object.fromEntries(slugs.map((s) => [s, total as number]))
+												: {},
+											slicerGramsSource: 'file' as const,
+											filamentGrams: plan.perPartRuns ? {} : fg
+										}
+									: {})
+							})
+							.where(and(eq(buildPlates.buildId, buildId), eq(buildPlates.number, old.number)))
+							.run();
+						ownFigurePlates++;
+					}
+				}
 				if (b.arrange === true) {
 					// re-read the view so the arrangement sees the new data
 					const fresh = loadBuildView(tx, buildId, userId)!;
@@ -791,7 +835,8 @@ export function applyUpload(
 					arranged,
 					twinPlates: [],
 					warnings: [],
-					customPlates: customUpdated
+					customPlates: customUpdated,
+					ownFigurePlates
 				};
 				callbackDone = true;
 				return {
@@ -960,7 +1005,8 @@ export function applyUpload(
 				arranged: false,
 				twinPlates,
 				warnings,
-				customPlates: customRows.length
+				customPlates: customRows.length,
+				ownFigurePlates: 0
 			};
 			callbackDone = true;
 			return {

@@ -148,12 +148,12 @@ describe('an unsliced project applied as plates, then the sliced file as print t
 		for (const [i, [, seconds]] of SLICE.entries()) {
 			const pl = v.plates.find((p) => p.number === i + 1)!;
 			expect(pl.estSeconds, `plate ${pl.number}`).toBe(seconds);
-			expect(pl.estSource).toBe('learned');
-			expect(pl.gramsSource).toBe('slice');
+			expect(pl.estSource).toBe('slicer');
+			expect(pl.gramsSource).toBe('file');
 		}
 		// exact: one object per plate, so the learned shares add back to the plate's seconds (no rounding drift)
 		expect(timeStats(v).totalSec).toBe(1_158_384);
-		expect(timeStats(v).learned).toBe(true);
+		expect(timeStats(v).learned).toBe(false);
 	});
 
 	it('a plate that has its own slicer seconds keeps them', async () => {
@@ -188,7 +188,7 @@ describe('an unsliced project applied as plates, then the sliced file as print t
 		);
 		await unslicedThenTemplate(id, true);
 		const rim = view(id).plates.find((p) => p.number === 1)!;
-		expect(rim).toMatchObject({ perPartRuns: true, runs: 2, estSource: 'learned' });
+		expect(rim).toMatchObject({ perPartRuns: true, runs: 2, estSource: 'slicer' });
 		expect(rim.estSeconds).toBe(35000);
 		// 2 rim halves x 2 runs, each print 35000 s, plus the 24 other plates
 		expect(timeStats(view(id)).totalSec).toBe(35000 * 4 + 1_158_384);
@@ -225,10 +225,10 @@ describe('the same sequence with the sliced file sent through the browser slim p
 		const ra = plateRows(a);
 		const rb = plateRows(b);
 		expect(rb).toEqual(ra);
-		expect(rb.every((r) => r.src === 'learned')).toBe(true);
+		expect(rb.every((r) => r.src === 'slicer')).toBe(true);
 		const vb = view(b);
 		expect(timeStats(vb).totalSec).toBe(1_158_384);
-		expect(timeStats(vb).learned).toBe(true);
+		expect(timeStats(vb).learned).toBe(false);
 	});
 
 	it('a twin plate keeps its learned time of one print on the slim path too', async () => {
@@ -238,7 +238,7 @@ describe('the same sequence with the sliced file sent through the browser slim p
 		expect(rim).toMatchObject({
 			perPartRuns: true,
 			runs: 2,
-			estSource: 'learned',
+			estSource: 'slicer',
 			estSeconds: 35000
 		});
 		expect(timeStats(view(id)).totalSec).toBe(35000 * 4 + 1_158_384);
