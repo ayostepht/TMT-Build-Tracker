@@ -485,6 +485,15 @@ export const buildPlates = sqliteTable(
 			.$type<string[]>()
 			.notNull()
 			.default(sql`'[]'`),
+		/**
+		 * Part slug -> the component indexes of that part printed on this plate (same indexes as
+		 * `print_runs.comps` / `printing_comps`). A slug that is absent means "the whole part"
+		 * (the behaviour before this column). Empty object = nothing recorded.
+		 */
+		partPieces: text('part_pieces', { mode: 'json' })
+			.$type<Record<string, number[]>>()
+			.notNull()
+			.default(sql`'{}'`),
 		slicerGrams: real('slicer_grams'),
 		/** Where slicerGrams / slicerByPart came from: 'user' (typed), 'file' (sliced 3MF), 'printer'. Null = older row; the reader infers it. */
 		slicerGramsSource: text('slicer_grams_source').$type<'user' | 'file' | 'printer'>(),

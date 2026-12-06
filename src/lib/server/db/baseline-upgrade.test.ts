@@ -92,7 +92,8 @@ const POST_BASELINE_COLUMNS = new Set([
 	'build_parts.printing_comps',
 	'print_runs.comps',
 	'printer_jobs.comps',
-	'build_parts.skipped'
+	'build_parts.skipped',
+	'build_plates.part_pieces'
 ]);
 /** Tables added after the baseline (empty in the legacy database). */
 const POST_BASELINE_TABLES = new Set([

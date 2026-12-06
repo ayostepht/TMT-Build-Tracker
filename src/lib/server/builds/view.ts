@@ -635,6 +635,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 			runNote: noteFor(p.source, p.number),
 			perPartRuns: p.perPartRuns,
 			parts: p.parts,
+			partPieces: p.partPieces ?? {},
 			slicerGrams: p.slicerGrams,
 			slicerByPart: p.slicerByPart,
 			gramsSource: gramsSourceOf(p, arrangedEst.get(p.number)?.gramsByRole, !!learnedPlate(p)),

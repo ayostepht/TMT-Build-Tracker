@@ -106,6 +106,16 @@ export const setVariant = (id: string, group: string, option: string) =>
 export const skipPartsApi = (id: string, slugs: string[], skip: boolean) =>
 	call('POST', `${b(id)}/parts/skip`, { slugs, skip });
 
+/**
+ * Set which pieces of a part are on which plate (`assignment`: plate number to piece indexes, over
+ * every plate holding the part), or `null` to clear it (the whole part on every plate again).
+ */
+export const setPartPiecesApi = (
+	id: string,
+	slug: string,
+	assignment: Record<number, number[]> | null
+) => call('POST', `${b(id)}/plates/pieces`, { slug, assignment });
+
 export const setPartStatus = (id: string, slug: string, status: PartStatus, printedOn?: string) =>
 	call('POST', `${b(id)}/parts/${encodeURIComponent(slug)}/status`, {
 		status,
@@ -416,6 +426,11 @@ export const applyPlateUpload = (
 		arrange?: boolean;
 		/** Object keys whose twins are not added: the object stays on the one part it is mapped to. */
 		single?: Record<string, boolean>;
+		/**
+		 * "plates" mode: plate number -> part slug -> piece indexes (into the part's components) for a part that
+		 * sits on two or more of the new plates. Every piece on exactly one plate (400 with the reason otherwise).
+		 */
+		partPieces?: Record<number, Record<string, number[]>>;
 	}
 ) =>
 	call<{
