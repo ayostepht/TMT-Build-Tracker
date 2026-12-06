@@ -272,6 +272,33 @@ Route each to the agent named in brackets.
   (migration, [kit-and-startup] then [printers]); Spare's `deductedG` is per slot, so a frozen
   run on a printer now set to "Something else" can hide a few pending grams of another run; a
   switch to "This app" is not retroactive; the one-off pre-link deduction follows the chapter.
+- **Tires in any batch; number of prints per plate** [build-state] (2026-12-06, maintainer: "when I set
+  the tires to printing I have the ability to specify for any given run how many of the pieces are
+  being printed (there needs to be 16 total tire pieces)"; branch `claude/admiring-carson-hzs4r3`, no
+  migration). A part with no components, `qty` null and exactly one footprint piece with
+  `copies >= 2` (only Tires in the seed) gets generated pieces "Copy n of N" at view time
+  (`copyPieces` in `builds/view.ts`, `PartDef.copies`; the count is read from
+  `template_print_geometry` with SQLite JSON functions, capped by `MAX_PIECES`), so the piece
+  machinery of #93/#95/#162 applies. `PartPickSheet` has a `count` mode ("How many tires in this
+  print?"); the client sends explicit indexes, the server validates them in `mutateBuild`. A plate
+  holding only such a part is read as one run with its stored totals (per-run figure × stored
+  runs; the row is untouched, `Plate.legacyRuns` keeps the stored count); new whole-plate logs there
+  store explicit `comps`, and an old comps-less whole-plate log on a plate stored with N > 1 runs is
+  read as copies/N pieces (`readLegacyRuns` in `domain/plate-pieces.ts`, also in `recomputeParts`;
+  no backfill). **Number of prints:** `PATCH /api/builds/[id]/plates/[number] {runs}` (1..`MAX_RUNS`,
+  `setPlateRuns`, activity `plate.runs`, allowed on drafts) re-splits the stored per-run figures so
+  totals stay, replays statuses (`plateRunsPatches`, a hand-set Printed is never demoted), minimum =
+  whole-plate successes logged, 400 when a rescaled figure would pass `MAX_PART_GRAMS` /
+  `MAX_PRINT_SECONDS`; 409 (`plateRunsBlocker`) on twin, arranged, perPartRuns, copies-only and
+  split plates, with a part on the printer or a live job, and with partial or piece logs. The Print
+  tab heading shows "Print N times · x of N done" (the maintainer's "0/1 printed" on a "(PRINT X2)"
+  plate counted parts; the run hint was never lost). E2E: `tire-counts.spec.ts`. Security review: no
+  High or Medium. **Open:** one piece print per part at a time; if a kit pack stops describing the
+  tires as one footprint piece with copies the tires fall back to no pieces; an arranged or
+  perPartRuns copies plate keeps its stored count; toggling the count drifts per-print figures by
+  rounding (about 0.01 g or 1 s per change); the Files tab "Change" button and the twin/arranged
+  refusals have no e2e; every plate mounts its own closed `plate-runs-sheet` dialog (mount on open
+  would be cleaner); Help page text [app-shell]; the hosted edition needs the port.
 - **A part on several plates** [build-state / plates-3mf / printers] (2026-12-06, maintainer's
   report: Harness and Straps sliced onto two plates; "mark one of the plates complete … and
   the other's status not updated", "n of y pieces with y = the pieces on that plate"). Earlier

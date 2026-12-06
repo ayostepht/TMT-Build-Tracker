@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
-import { tickLoggedPieces } from '#lib/domain/actions.ts';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { MAX_PIECES, tickLoggedPieces } from '#lib/domain/actions.ts';
+import { readLegacyRuns, readLegacyState } from '#lib/domain/plate-pieces.ts';
 import { filterSteps } from '#lib/domain/assembly.ts';
 import { CUSTOM_SECTION, isCustomSource } from '#lib/domain/custom.ts';
 import { linkedRunGrams } from '#lib/domain/accounting.ts';
@@ -55,6 +56,7 @@ import {
 	templateModels,
 	templatePartPlacements,
 	templateParts,
+	templatePrintGeometry,
 	templatePlateLayouts,
 	templatePlates,
 	templates,
@@ -395,6 +397,24 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 	const variantInactive = inactiveSlugs(variantGroups, variantChoices);
 	const variantOf = variantOfPart(variantGroups);
 
+	// A part that is N identical copies of one piece and has no pieces of its own (the tires: 16 of one
+	// footprint) gets N generated pieces, so "Print some pieces…" can take any number of them per print.
+	const copiesOf = new Map<string, number>();
+	// Only the piece count and the first piece's copies are read (SQLite JSON functions), not the whole footprint.
+	for (const r of db
+		.select({
+			slug: templatePrintGeometry.slug,
+			pieces: sql<number | null>`json_array_length(${templatePrintGeometry.footprint}, '$.pieces')`,
+			copies: sql<
+				number | null
+			>`json_extract(${templatePrintGeometry.footprint}, '$.pieces[0].copies')`
+		})
+		.from(templatePrintGeometry)
+		.where(eq(templatePrintGeometry.templateId, tpl.id))
+		.all()) {
+		const n = r.pieces === 1 ? Math.round(Number(r.copies ?? 1)) : 1;
+		if (n >= 2 && n <= MAX_PIECES) copiesOf.set(r.slug, n);
+	}
 	const allParts: PartDef[] = db
 		.select()
 		.from(templateParts)
@@ -416,7 +436,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 			brim: p.brim,
 			sourceFile: p.sourceFile,
 			notes: p.notes,
-			components: p.components,
+			...copyPieces(p, copiesOf.get(p.slug)),
 			allowedMaterials: p.allowedMaterials,
 			symmetryGroup: p.symmetryGroup,
 			variantGroup: variantOf.get(p.slug)?.group ?? null,
@@ -501,34 +521,65 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		};
 	}
 
+	// A run note ("Print twice") describes the kit's own count of prints: once the maker changes a
+	// plate's number of prints it no longer fits and is left out, so the plain "Print N times" shows.
 	const runNotes = new Map(
 		db
-			.select({ number: templatePlates.number, runNote: templatePlates.runNote })
+			.select({
+				number: templatePlates.number,
+				runNote: templatePlates.runNote,
+				runs: templatePlates.runs
+			})
 			.from(templatePlates)
 			.where(eq(templatePlates.templateId, tpl.id))
 			.all()
-			.map((p) => [p.number, p.runNote])
+			.map((p) => [p.number, { note: p.runNote, runs: p.runs }])
 	);
 	// Plates copied from a built-in layout take their run note from that layout.
-	const layoutNotes = new Map<string, Map<number, string | null>>();
+	const layoutNotes = new Map<string, Map<number, { note: string | null; runs: number }>>();
 	for (const l of db
 		.select()
 		.from(templatePlateLayouts)
 		.where(eq(templatePlateLayouts.templateId, tpl.id))
 		.all())
-		layoutNotes.set(l.key, new Map(l.plates.map((p) => [p.number, p.runNote ?? null])));
-	const noteFor = (source: string | null, number: number): string | null => {
+		layoutNotes.set(
+			l.key,
+			new Map(l.plates.map((p) => [p.number, { note: p.runNote ?? null, runs: p.runs }]))
+		);
+	const noteFor = (source: string | null, number: number, runs: number): string | null => {
 		if (isCustomSource(source)) return null;
-		if (source?.startsWith('layout:')) return layoutNotes.get(source.slice(7))?.get(number) ?? null;
 		if (source?.startsWith('upload:') || source === 'arranged') return null;
-		return runNotes.get(number) ?? null;
+		const n = source?.startsWith('layout:')
+			? layoutNotes.get(source.slice(7))?.get(number)
+			: runNotes.get(number);
+		return n && n.runs === runs ? (n.note ?? null) : null;
 	};
+	// A plate of nothing but copies of one piece (the tires on a two-run plate) is read as ONE run holding
+	// all of them: the maker prints any number of the pieces per print, so the pieces decide when it is
+	// done, not a run count. Its totals stay (per-run figures times the stored runs).
 	const rawPlates = db
 		.select()
 		.from(buildPlates)
 		.where(eq(buildPlates.buildId, buildId))
 		.orderBy(asc(buildPlates.number))
-		.all();
+		.all()
+		.map((p) => {
+			const only = p.parts.length === 1 && allParts.find((x) => x.slug === p.parts[0])?.copies;
+			if (!only || p.perPartRuns || p.runs < 2 || p.source === 'arranged') return p;
+			const k = p.runs;
+			const times = (rec: Record<string, number> | null) =>
+				Object.fromEntries(Object.entries(rec ?? {}).map(([r, g]) => [r, g * k]));
+			return {
+				...p,
+				runs: 1,
+				legacyRuns: k,
+				estSeconds: p.estSeconds ? p.estSeconds * k : p.estSeconds,
+				manualEstSeconds: p.manualEstSeconds ? p.manualEstSeconds * k : p.manualEstSeconds,
+				slicerGrams: p.slicerGrams ? p.slicerGrams * k : p.slicerGrams,
+				slicerByPart: times(p.slicerByPart),
+				filamentGrams: times(p.filamentGrams)
+			};
+		});
 	// Time precedence: a manual entry (build_plates.manual_est_seconds) > slicer (uploaded sliced 3MF) > MakeGood's profile time > our estimate.
 	// Arranged plates carry no time of their own; estimate it from MakeGood's X/P/A times.
 	// The build's print template (per-part data learned from a sliced file) comes before MakeGood's numbers.
@@ -632,7 +683,8 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 					: base;
 			})(),
 			runs: p.runs,
-			runNote: noteFor(p.source, p.number),
+			...('legacyRuns' in p ? { legacyRuns: p.legacyRuns as number } : {}),
+			runNote: noteFor(p.source, p.number, p.runs),
 			perPartRuns: p.perPartRuns,
 			parts: p.parts,
 			partPieces: p.partPieces ?? {},
@@ -649,7 +701,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		.map((p) => ({ ...p, parts: p.parts.filter((s) => !inactive.has(s)) }))
 		.filter((p) => p.parts.length > 0);
 
-	const runs: PrintRun[] = db
+	const rawRuns: PrintRun[] = db
 		.select({ r: printRuns, userName: user.name })
 		.from(printRuns)
 		.leftJoin(user, eq(user.id, printRuns.userId))
@@ -673,6 +725,8 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 			note: r.note,
 			createdAt: r.createdAt ? r.createdAt.getTime() : null
 		}));
+	// Old whole-plate logs of a copies plate stored as several runs are read as piece runs (nothing is rewritten).
+	const runs = readLegacyRuns({ plates, parts }, rawRuns);
 
 	const acts: ActivityItem[] = db
 		.select({ a: activity, userName: user.name })
@@ -808,7 +862,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		canEdit: access.canEdit,
 		filaments,
 		parts,
-		state: tickLoggedPieces({ runs, parts }, state),
+		state: readLegacyState({ plates, runs }, tickLoggedPieces({ runs, parts }, state)),
 		variantGroups,
 		variantChoices,
 		allParts,
@@ -988,5 +1042,20 @@ function loadHandoff(db: Db, buildId: string, canSeeContact: boolean): HandoffRe
 		safetyChecked: h.safetyChecked,
 		updatedBy: h.updatedBy,
 		updatedAt: h.updatedAt ? h.updatedAt.toISOString() : null
+	};
+}
+
+/** The pieces of a part that is N identical copies ("Copy 1 of 16"): its own list, or N generated ones. */
+function copyPieces(
+	p: { components: PartDef['components']; qty: number | null },
+	copies: number | undefined
+): { components: PartDef['components']; copies?: number } {
+	if (p.components.length || p.qty != null || !copies) return { components: p.components };
+	return {
+		components: Array.from({ length: copies }, (_, i) => ({
+			name: `Copy ${i + 1} of ${copies}`,
+			settings: ''
+		})),
+		copies
 	};
 }
