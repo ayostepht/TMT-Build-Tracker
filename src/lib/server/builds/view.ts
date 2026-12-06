@@ -87,7 +87,10 @@ function defaultLayoutKey(db: Db, templateId: string): string | null {
 }
 
 /** Printer jobs linked to the build that are running right now (printing or paused). */
-export function loadLiveJobs(db: Db, buildId: string): LiveJobs {
+export function loadLiveJobs(
+	db: Db,
+	buildId: string
+): LiveJobs & { jobs: { plate: number | null; slugs: string[] }[] } {
 	const rows = db
 		.select({ plateNumber: printerJobs.plateNumber, partSlugs: printerJobs.partSlugs })
 		.from(printerJobs)
@@ -97,6 +100,7 @@ export function loadLiveJobs(db: Db, buildId: string): LiveJobs {
 		.all();
 	return {
 		count: rows.length,
+		jobs: rows.map((r) => ({ plate: r.plateNumber, slugs: r.partSlugs ?? [] })),
 		slugs: rows.flatMap((r) => r.partSlugs ?? []),
 		plates: rows.map((r) => r.plateNumber).filter((n): n is number => n != null)
 	};
@@ -840,6 +844,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		photos: loadPhotos(db, buildId),
 		handoff: loadHandoff(db, buildId, access.canEdit),
 		started: undefined as never,
+		liveJobPlates: liveJobs?.jobs,
 		skipped,
 		customPieces
 	};
