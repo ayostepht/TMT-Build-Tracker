@@ -447,6 +447,27 @@ Route each to the agent named in brackets.
   socket must stay open. If the tile reads "Camera unavailable" on the real U1, start there. Later ideas: loaded filament colours and
   tool mapping from `print_task_config`, `machine_state_manager` states, mDNS discovery
   (`_snapmaker._tcp`), the nozzle list for multi-extruder generic Klipper, a current layer.
+- **Centauri Carbon on COSMOS** [printers] (2026-12-06): the maintainer flashed their CC1 with
+  OpenCentauri's COSMOS firmware (Kalico + Moonraker, replaces the stock stack, so SDCP is
+  gone). Added on the session branch: the option `centauri-cosmos-lan` (Moonraker profile
+  `centauri-carbon-cosmos`, port 80 then 7125, no key, Experimental), a connection-type switch
+  on an existing printer (keeps the row, job history, plate links and Spoolman choice; drops
+  secrets, port, camera address and last status; a link to link switch reuses the saved link;
+  "Not connected" both ways), camera addresses in the form `:PORT/path`, and the chamber
+  temperature for any Moonraker printer that lists `temperature_sensor chamber`. Read from the
+  real printer with query-only requests through OctoEverywhere: Moonraker is on port 80 (the
+  OctoEverywhere companion needs `MOONRAKER_PORT=80`), `print_stats.info` layers and
+  `display_status.progress` (time-based, from M73) are filled by the COSMOS OrcaSlicer
+  profile, the webcam list gives absolute addresses on port 8080 on the LAN and relay paths
+  on the link host through a shared connection (snapshot and stream both answered), job
+  history is on, file metadata carries per-filament grams, colours and thumbnails, and a
+  CANVAS shows as AFC lane objects. Not yet run in the app on the real printer: flip
+  `verifiedOnHardware` for `centauri-cosmos-lan` and `octoeverywhere-klipper` after the
+  maintainer's test. Later ideas: stage text from `display_status.message` (empty in two
+  samples), firmware shutdown (`webhooks.state`) shown as an error instead of idle, CANVAS
+  lane colours, the filament sensor (`filament_switch_sensor extruder_tool_start` with a
+  CANVAS), used filament and job history, thumbnails, excluded objects. Files sliced with
+  Elegoo's stock machine profile stop the printer on COSMOS: slice with its OrcaSlicer profile.
 - **Printers** [printers]: #42 fixed (2026-11-14): the build layout keeps one context across
   in-app build-to-build navigation, and the printer store was cached per context with a
   fixed build, so the next build's Now printing card lost its live panel and camera until
