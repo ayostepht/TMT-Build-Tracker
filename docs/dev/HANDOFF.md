@@ -22,16 +22,15 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   the part under every plate that holds it. Left for #151: deploy to the test copy (the
   maintainer said yes, 2026-12-06; from the Unraid session) and the port to the hosted
   edition (the maintainer said yes; a suggested task with the brief was queued for them, the
-  diff of #151 is the whole port). **In flight:** branch `claude/plate-own-figures-179652746919080`
-  (the first branch could not be restarted without a force-push): each uploaded plate shows
+  diff of #151 is the whole port). **Merged: #155** (6464246, into `edge`; no migration): each uploaded plate shows
   its own sliced time and grams. "Keep my plates" used to learn only a total per part, which
   the view divided evenly over the part's plates (the maintainer saw 94 g and 6.8 h on both);
   it now also writes the file plate's own figures onto the matching uploaded plate
   (`server/builds/plates.ts`), and a part on several figure-less plates counts its grams once
-  (`domain/accounting.ts`). Unit tests and `e2e/plates-template-own-figures.spec.ts`; no
-  migration. Open as #155 into `edge`; the verifier gate and a security review (no findings)
-  passed. Left: merge on green CI, then the maintainer
-  re-uploads their sliced file once (either option) and checks plates 15 and 24. On hold
+  (`domain/accounting.ts`). Verifier gate, security review (no findings) and CI passed;
+  `e2e/plate-time.spec.ts` now expects the slicer's time on such a plate. Left: deploy with
+  #151 (not on the test copy yet), then the maintainer uploads their sliced file once more
+  (either option) and checks plates 15 and 24; port #155 to the hosted edition too. On hold
   (maintainer, 2026-12-06): plates recording which pieces of a part they carry (design and
   the maintainer's answers in STATUS "A part on several plates").
 - **Centauri Carbon on COSMOS (2026-12-06). Merged: #150** (a9683df, into `edge`; no
