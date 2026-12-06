@@ -17,6 +17,20 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
+- **Release 0.10.0 in flight (2026-12-06).** The maintainer asked for a release once the
+  night's pull requests were merged: #137 (better-auth 1.7.29), #154, #155 and #156
+  (cross-spawn, minimatch; lockfile only) went into `edge` first. The release pull request
+  into `edge` (branch `claude/affectionate-pascal-7xhmrk`) holds version 0.10.0, the
+  `## [0.10.0] - 2026-12-06` changelog section and the frozen fixture `fixtures/v0.10.0/`
+  (migrations 0000 to 0006; rows in `build_custom_pieces` and `workspace_custom_pieces` and a
+  skipped part). The fixture has no generator script: migrate an empty database, dump
+  `sqlite_master` (tables, then indexes, by name) and the journal inserts, as the header of
+  `fixtures/v0.9.4/schema.sql` says. Left, in order: merge the release pull request when CI
+  is green → Actions "Promote edge to main" from `edge` → open the pull request from
+  `promote/<sha>` into `main` by hand → the maintainer merges it with a merge commit and
+  creates tag `v0.10.0` from the release form (Target `main`; notes = the CHANGELOG section)
+  → check that `latest`, `0.10.0`, `0.10` and `sha-<short>` share one digest → rewrite
+  STATUS item 0 for 0.10.0.
 - **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
   plates. **Merged: #151** (c44c520, into `edge`; no migration): the Print tab by plate lists
   the part under every plate that holds it. Left for #151: deploy to the test copy (the
