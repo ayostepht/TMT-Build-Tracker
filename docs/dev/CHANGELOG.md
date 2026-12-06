@@ -7,6 +7,19 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r74** (published `sha-a9683df` = `edge` a9683df = #150 "Printers: change connection type,
+  Centauri Carbon (COSMOS), chamber temperature", digest `sha256:1e8849520864…60423b30683`,
+  2026-12-06; `edge` 1f33de5 adds docs only): change connection type on an existing printer,
+  the "Centauri Carbon (COSMOS)" option (Experimental), `:PORT/path` camera addresses,
+  chamber temperature for Klipper printers. No migration (journal stays at 7), no rehearsal.
+  Live: health ok, no startup errors, integrity ok, sign-in page and `get-session` answer on
+  both addresses. Not checked signed in. Rollback: stop, re-tag `r73` as `test` (backup
+  `tmt-backup-pre-r74.db`).
+- **r73** (published `sha-a78c188` = `edge` a78c188 = #148 "Snapmaker U1: run on a real
+  printer, no longer experimental", digest `sha256:942ea6d78fa6…a92e14878`, 2026-12-06):
+  wording only, deployed ahead of #150 while its CI ran. No migration. Live: health ok,
+  integrity ok, sign-in page and `get-session` answer on both addresses. Rollback: stop,
+  re-tag `r72` as `test` (backup `tmt-backup-pre-r73.db`).
 - **r72** (published `sha-ca79efc` = `edge` ca79efc = #144 "Spoolman: choose per printer who
   updates the weights", digest `sha256:71ba8d5dcc01…5df30d4ab`, same as `edge`, 2026-12-05;
   `edge` 812c6ae adds docs only): each printer gets "Spoolman weights for prints on this
