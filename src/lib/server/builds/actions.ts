@@ -603,7 +603,10 @@ export function printingAction(db: Db, buildId: string, userId: string, body: un
 					kind: 'printing.start',
 					payload: {
 						slugs,
-						...(plateNumber !== null ? { plateNumber } : {}),
+						// Only for a part split over plates: the sentence names the plate.
+						...(plateNumber !== null && slugs.some((s) => platePieces(view, plateNumber, s))
+							? { plateNumber }
+							: {}),
 						...(comps ? { comps } : {}),
 						...(printer ? { printer } : {})
 					},
