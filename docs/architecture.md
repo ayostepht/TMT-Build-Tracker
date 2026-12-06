@@ -1157,7 +1157,7 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   (target platform: `npm ci --omit=dev`, the only emulated install), `kitpack`, `runtime`
   (copies `build/` from `build`, `node_modules` from `deps`). Reason: the Vite build
   intermittently hung under QEMU in the arm64 half of the `image` job. `image` has
-  `timeout-minutes: 20`, `e2e` 50. Pull requests that change image inputs (`changes`
+  `timeout-minutes: 20`, each e2e shard 25. Pull requests that change image inputs (`changes`
   output `image_inputs`: Dockerfile, `.dockerignore`, `package*.json`, `.npmrc`,
   `kitpacks/*`, `scripts/fetch-kitpacks*`, the workflow) run `image-check`: both
   platforms, `push: false`, reads the GHA cache and never writes it, no secrets.
@@ -1171,10 +1171,19 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
 - Version: `src/lib/version.ts` (`APP_VERSION`, the `version` field of `package.json`, inlined
   at build time) is the one source, shown on `/about` and returned by `/api/health` as
   `{ ok: true, version }` (503 stays `{ ok: false }`).
-- CI (`.github/workflows/docker.yml`, jobs `test`, `e2e`, `image`; top-level permissions
-  are read-only, only `image` has `packages: write`): `test` always runs; `e2e` runs on
-  `v*` tags, manual runs and, with the repository variable `CI_FULL=true`, on every push
-  and pull request; `image` needs both and runs on pushes and manual runs with `publish`,
+- CI (`.github/workflows/docker.yml`, jobs `changes`, `test`, `e2e-shard` (matrix 1 to 4),
+  `e2e` (summary, the required check), `image-check`, `image`; top-level permissions are
+  read-only, `changes` adds `pull-requests: read` and `checks: read`, only `image` has
+  `packages: write`): `test` always runs; the shards run when `changes` outputs
+  `e2e_wanted`: on `v*` tags, manual runs and, with the repository variable `CI_FULL=true`,
+  on pull requests and pushes to `main`. On a push to `edge` `changes` first tries to prove
+  that the tree already passed (`edge_push_proven`: the commit is the merge commit of one
+  pull request into `edge`, its tree equals the pull request head's tree, the head is not
+  behind the commit's first parent, and the newest `e2e-shard (N/4)` run of each shard on
+  the head is a success with none still running); proven gives `edge_proven=true`, the
+  shards are skipped and `image` runs after `test`; anything else, an API error included,
+  runs the shards. Elsewhere
+  `image` needs `test` and every shard green and runs on pushes and manual runs with `publish`,
   never on pull requests. Tags published: a release tag `vX.Y.Z` gives `latest`, `X.Y.Z`,
   `X.Y`; a pre-release tag (with `-`) only its full version; the `edge` branch gives `edge`
   (pushes run on `main` and `edge`; `main` gives only `sha-<short>`); every

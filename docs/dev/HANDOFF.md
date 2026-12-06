@@ -17,15 +17,39 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
-- **Tires in any batch; number of prints per plate (2026-12-06, urgent for the maintainer's
-  tire prints).** Branch `claude/admiring-carson-hzs4r3`, pull request into `edge` open or merged,
-  see GitHub; no migration. "Printing" on the Tires row asks how many tires are in this print (2 of
-  16, the rest stays To print, Printed at 16); multi-run plates show "Print N times · x of N done"
-  and the count can be changed. Details and open points in STATUS "Tires in any batch". The
-  maintainer was told to print first and log the tires once this is on the test copy. Left: the
-  deploy of the `edge` image to the test copy (theirs to OK), their check on the real build, the
-  port to the hosted edition on their word. Branch `fix/piece-tick-lost-update` (another session:
-  lost piece ticks from quick taps) waits for this to merge, then merges `edge`.
+- **CI is faster (2026-12-06, maintainer: "it takes forever from PR > image"). Merged: #169**
+  (3b85fe2, into `edge`). e2e runs as four shards (`e2e-shard (N/4)`, about 11 minutes instead
+  of 42; the job named `e2e` is the summary and the required check). A push to `edge` skips
+  e2e and builds the image after `test` only when the `changes` job proves it: the commit is
+  the merge of a pull request into `edge`, same tree as that pull request's head, the head held
+  the previous `edge` tip, all four shard runs green there. Anything else runs the shards
+  first. Verifier gate and two security reviews (no High or Medium). Check on the first
+  `edge` pushes that the proof holds (run log of `changes`: "passed all four e2e shards on the
+  same tree") and note the measured time from pull request to image in STATUS. A docs commit
+  to `edge` still puts open pull requests behind (strict protection): hold docs until code
+  pull requests in flight have merged. Follow-up, not started: build the arm64 image on a
+  native runner. For the maintainer to decide (GitHub settings, asked 2026-12-06, no answer
+  yet): `edge` protection does not apply to admins and does not require pull requests, so
+  nothing forces a review of workflow changes.
+- **Tires in any batch; number of prints per plate (2026-12-06).** Merged: #167 (8f205aa, into
+  `edge`; no migration), on the test copy since r77. "Printing" on the Tires row asks how many
+  tires are in this print. **Merged: #168** (ea58915; no migration; not on the test copy yet):
+  piece ticks are sent one at a time (`comp: { index, on }`, merged by `mergePieceTick` in
+  `domain/piece-ticks.ts`; `comps` stays for older clients), so two quick taps no longer lose
+  one. **In progress in the #167 session**, branch `claude/tire-count-job-link-179659724410236`
+  (a `printers` agent; no pull request yet; merge it after it is green, it does not overlap
+  with CI work): (1) the maintainer on r77: linking or logging the tires plate from the
+  Overview takes the whole plate, they want to give a count there too; (2) the maintainer's
+  build shows "0/8 pieces" and "0/1 printed" on "TPU 95A - TIRES (PRINT X2)" where 16 pieces
+  are needed: the piece count comes from the geometry's copies (8 on their plate) and the two
+  prints are folded into one, and the number of prints cannot be changed on such a plate. Two
+  pieces were Printing on the test copy when this was reported: the fix must keep logged
+  state. Not needed for the print of 2026-12-06 (maintainer). Left after that: Help page
+  text, the port of #167 and #168 to the hosted edition on the maintainer's word.
+- **Found while porting to the hosted edition (its session, 2026-12-06), not fixed here:**
+  nothing stops two active jobs for one printer in `printer_jobs`, and a late status from the
+  old connection may still arrive after a connection-type switch. Not reproduced here; brief
+  `printers` when there is room.
 - **Release 0.10.0 is out (2026-12-06).** `main` 085b841 (merge commit of #163), tag
   `v0.10.0`, images `latest`, `0.10.0` and `0.10` on one digest; details in STATUS item 0.
   It holds the two fixes the maintainer held the release for: #160 (the Now printing card of
@@ -161,7 +185,7 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - **0.9.3 released** 2026-11-19: tag `v0.9.3` on `main` a64fa26; `latest`, `0.9.3`, `0.9` and
   `sha-a64fa26` share one digest (checked 2026-11-20). Recorded in STATUS item 0. Contents:
   Spoolman filaments (#71, #77, #81 fixes #79), #74, #76, #80, resource limits (#82, #84).
-- **Test copy:** r76 = `edge` 06a0317 (the 0.10.0 app code; migration 0007, rehearsed on a copy of the real database) deployed 2026-12-06 (r75 = 6464246 with #151, #137, #154 and #155 earlier the same day; r74 = a9683df with #150 the same day; r73 = a78c188 with #148 earlier the same day; r72 = ca79efc with #144 on 2026-12-05; r71 = 70db451 with #139 and #140 on 2026-12-04; r70 = f9b7cc1 with #124 to #136 on 2026-12-03; r69 = 0f432ad with #122 on 2026-11-23; r68 = 48c1f8f earlier the same day, with migrations 0005 and 0006 rehearsed on a copy of the real database; r67 = fbd401d and r66 = 76a65c0 on 2026-11-22; r64 = 7efeb4d with migration 0004, rehearsed on a copy of the real database, 2026-11-20); see
+- **Test copy:** r77 = `edge` 8f205aa (#167 tires in any batch and number of prints per plate; no migration) deployed 2026-12-06 (r76 = 06a0317, the 0.10.0 app code with migration 0007 rehearsed on a copy of the real database, earlier the same day; r75 = 6464246 with #151, #137, #154 and #155 earlier the same day; r74 = a9683df with #150 the same day; r73 = a78c188 with #148 earlier the same day; r72 = ca79efc with #144 on 2026-12-05; r71 = 70db451 with #139 and #140 on 2026-12-04; r70 = f9b7cc1 with #124 to #136 on 2026-12-03; r69 = 0f432ad with #122 on 2026-11-23; r68 = 48c1f8f earlier the same day, with migrations 0005 and 0006 rehearsed on a copy of the real database; r67 = fbd401d and r66 = 76a65c0 on 2026-11-22; r64 = 7efeb4d with migration 0004, rehearsed on a copy of the real database, 2026-11-20); see
   `docs/dev/CHANGELOG.md`. The maintainer confirmed the #79 Spare figures on real data.
 - **Spoolman (#59)** is complete and closed.
 - **Merged into `edge` 2026-11-20, on the test copy since r64:**
@@ -298,8 +322,8 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   reading of sliced 3MF files over the upload limit with a stall watchdog on uploads (its
   #50): here the limit is 1024 MB, so only the size pre-check and the no-stall handling
   would matter. Offer it to the maintainer.
-- **Next step:** the maintainer tries r76 on the test copy (`edge` 06a0317, deployed
-  2026-12-06): upload their sliced file once more and check plates 15 and 24 (#155), assign
+- **Next step:** the main-page quantity fix for #167 (see "Tires in any batch" above), then
+  deploy it. Still to try from r76 on the test copy (`edge` 06a0317, deployed 2026-12-06): upload their sliced file once more and check plates 15 and 24 (#155), assign
   pieces per plate for Harness and Straps with "Pieces on this plate…" (#162); also switch the old CC1 entry to "Centauri Carbon (COSMOS)", Test connection, the
   camera tile and a linked print (see "Centauri Carbon on COSMOS" above); per-printer Spoolman
   with their real Spoolman (see "Spoolman per printer" above). Also still open from r70 (`edge` f9b7cc1): mapping an upload plate to a custom part (#136), the upload review default and
