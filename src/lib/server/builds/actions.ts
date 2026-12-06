@@ -4,6 +4,11 @@ import { and, eq, inArray } from 'drizzle-orm';
 import {
 	applyRun,
 	betweenRuns,
+	MAX_RUNS,
+	minPlateRuns,
+	plateRunsBlocker,
+	plateRunsPatches,
+	plateWholeWins,
 	expandPlateRun,
 	MAX_PIECES,
 	platePieces,
@@ -59,7 +64,7 @@ import { isPersonalOrg } from '../teams';
 import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
 import { isObj, type Obj } from '#lib/domain/guards.ts';
-import { sanePrintSeconds } from '#lib/domain/format.ts';
+import { MAX_PRINT_SECONDS, sanePrintSeconds } from '#lib/domain/format.ts';
 import { BUILD_HOSPITAL_MAX, BUILD_NAME_MAX, BUILD_RECIPIENT_MAX, PART_SLUG_MAX } from './limits';
 
 interface Outcome {
@@ -150,6 +155,7 @@ const DRAFT_KINDS = new Set([
 	'build.promote',
 	'filament.update',
 	'plate.slicer',
+	'plate.runs',
 	// "Not printing" and custom parts shape what a draft would print (its estimate); no logging.
 	'part.skip',
 	'part.restore',
@@ -750,6 +756,27 @@ function runOutcome(
 				body = { ...body, comps: on };
 			}
 		}
+		// A whole-plate Success or Failed log on a plate of copies of one part (the tires) always names its
+		// pieces, "all that are left" included, so that a log without them can only be an old one
+		// (`readLegacyRuns`: one of the plate's old several prints).
+		if (
+			(body.comps === undefined || body.comps === null) &&
+			plateNumber !== null &&
+			!partSlug &&
+			!partSlugs &&
+			(body.result === 'Success' || body.result === 'Failed') &&
+			(body.split === undefined || body.split === null)
+		) {
+			const only = view.plates.find((p) => p.number === plateNumber)?.parts;
+			const slug = only?.length === 1 ? only[0] : null;
+			if (slug && view.parts.find((p) => p.slug === slug)?.copies) {
+				const left = piecesLeft(view, slug);
+				if (view.state[slug]?.status !== 'Printed' && left.length) {
+					partSlug = slug;
+					body = { ...body, comps: left };
+				}
+			}
+		}
 		if (body.comps !== undefined && body.comps !== null) {
 			const piece = (): number[] => {
 				if (!partSlug) bad('Pieces need a part');
@@ -929,6 +956,10 @@ export function updatePlate(
 	body: unknown
 ): void {
 	if (!isObj(body)) bad('Invalid body');
+	if (body.runs !== undefined) {
+		if (Object.keys(body).length > 1) bad('Send the number of prints on its own');
+		return setPlateRuns(db, buildId, userId, number, body.runs);
+	}
 	mutateBuild(db, buildId, userId, (tx, view) => {
 		const plate = view.plates.find((p) => p.number === number);
 		if (!plate) throw new ApiError(404, 'Unknown plate');
@@ -970,6 +1001,101 @@ export function updatePlate(
 		const shown: Record<string, unknown> = { ...set };
 		delete shown.slicerGramsSource;
 		return { kind: 'plate.slicer', payload: { number, ...shown } };
+	});
+}
+
+/** Round to `d` decimals (per-print figures stay readable; the totals move by less than a rounding step). */
+const roundTo = (v: number, d: number): number => Math.round(v * 10 ** d) / 10 ** d;
+
+/**
+ * Set how many prints a plate takes ("Number of prints for this plate"). The plate's total time and
+ * grams stay: every per-print figure stored on the row (file or profile time, a manual time, typed or
+ * file grams, grams by color) becomes total / new count; figures derived from totals (learned times,
+ * part weights) follow on their own. Logged whole-plate successes count toward the new number (the
+ * minimum is `minPlateRuns`); part statuses are replayed (`plateRunsPatches`). The kit's run note
+ * stops showing once the count differs from the template's (see `loadBuildView`).
+ * Refused (409) per `plateRunsBlocker`, and while a live printer job is on the plate.
+ */
+function setPlateRuns(
+	db: Db,
+	buildId: string,
+	userId: string,
+	number: number,
+	value: unknown
+): void {
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_RUNS)
+		bad(`runs must be a whole number from 1 to ${MAX_RUNS}`);
+	const runs = value;
+	mutateBuild(db, buildId, userId, (tx, view) => {
+		const plate = view.plates.find((p) => p.number === number);
+		if (!plate) throw new ApiError(404, 'Unknown plate');
+		const live = livePrintingSlugs(tx, buildId);
+		const linked = tx
+			.select({ id: printerJobs.id })
+			.from(printerJobs)
+			.where(
+				and(
+					eq(printerJobs.buildId, buildId),
+					eq(printerJobs.plateNumber, number),
+					inArray(printerJobs.status, ['printing', 'paused'])
+				)
+			)
+			.get();
+		const why = linked
+			? 'A printer is printing this plate now. Change the number of prints after it.'
+			: plateRunsBlocker(view, plate, live);
+		if (why) throw new ApiError(409, why);
+		if (runs === plate.runs) return { kind: 'plate.runs', skip: true };
+		const min = minPlateRuns(view, plate);
+		if (runs < min) {
+			const n = plateWholeWins(view, plate);
+			bad(
+				`This plate has ${n} print${n === 1 ? '' : 's'} logged, so it needs at least ${min}. Delete a log first to go lower.`
+			);
+		}
+		const row = tx
+			.select()
+			.from(buildPlates)
+			.where(and(eq(buildPlates.buildId, buildId), eq(buildPlates.number, number)))
+			.get();
+		if (!row) throw new ApiError(404, 'Unknown plate');
+		const k = row.runs / runs;
+		const scale = (rec: Record<string, number> | null) =>
+			Object.fromEntries(Object.entries(rec ?? {}).map(([r, g]) => [r, roundTo(g * k, 2)]));
+		// A per-print figure may never pass the limits a typed one has: refuse (clamping would change the total).
+		const grams = [
+			row.slicerGrams ?? 0,
+			...Object.values(row.slicerByPart),
+			...Object.values(row.filamentGrams)
+		];
+		const secs = [row.estSeconds ?? 0, row.manualEstSeconds ?? 0];
+		if (grams.some((g) => g * k > MAX_PART_GRAMS))
+			bad(
+				`The plate's grams per print would pass ${MAX_PART_GRAMS} g with ${runs} print${runs === 1 ? '' : 's'}. Choose a higher number.`
+			);
+		if (secs.some((x) => x * k > MAX_PRINT_SECONDS))
+			bad(
+				`The plate's time per print would pass 30 days with ${runs} print${runs === 1 ? '' : 's'}. Choose a higher number.`
+			);
+		tx.update(buildPlates)
+			.set({
+				runs,
+				estSeconds: row.estSeconds ? Math.max(1, Math.round(row.estSeconds * k)) : row.estSeconds,
+				manualEstSeconds: row.manualEstSeconds
+					? Math.max(1, Math.round(row.manualEstSeconds * k))
+					: row.manualEstSeconds,
+				slicerGrams: row.slicerGrams ? roundTo(row.slicerGrams * k, 2) : row.slicerGrams,
+				slicerByPart: scale(row.slicerByPart),
+				filamentGrams: scale(row.filamentGrams)
+			})
+			.where(and(eq(buildPlates.buildId, buildId), eq(buildPlates.number, number)))
+			.run();
+		const patches = plateRunsPatches(view, number, runs, { livePrinting: live });
+		return {
+			kind: 'plate.runs',
+			payload: { number, from: plate.runs, to: runs, recomputed: recomputedList(view, patches) },
+			patches
+		};
 	});
 }
 

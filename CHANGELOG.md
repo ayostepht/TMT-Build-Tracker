@@ -6,6 +6,11 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Added
+
+- **Print any number of tires per print.** The 16 tire segments no longer have to be printed as the plate says (all at once, or 8 and 8). Choosing "Printing" on the Tires row, or "Print some pieces…", asks "How many tires in this print?" and shows how many are left; mark that many as printing or log them directly. Now printing shows "2 of 16 pieces" with its share of the grams and time, a successful print counts its tires, the rest stays To print, and the part is Printed when all 16 are logged. This works on every plate that holds only the tires, also one from your own sliced file; such a plate no longer counts "print twice", the tires decide when it is done. A whole-plate print you logged before this change on a tires plate that was printed twice still counts as half of the tires. Only one tire print can be in progress at a time. No database migration.
+- **The Print tab shows how many times a plate is printed, and you can change it.** A plate that is printed more than once now reads "Print 2 times · 0 of 2 done" in its heading on the Print tab (the "0/1 printed" next to it counts the plate's parts, not its prints). "Number of prints…" in the plate's menu, or "Change" on the Files tab, sets a number from 1 to 20: the plate's total time and grams stay the same and the figures per print are divided again. Successful prints already logged count toward the new number, which cannot go below them. Not offered on plates the app arranged, plates whose parts are printed in runs of their own, plates that record pieces of a split part, or while the plate is printing.
+
 ## [0.10.0] - 2026-12-06
 
 **Upgrading:** back up your `/data` folder first. This release adds three database migrations (0005, 0006 and 0007, all additive: a "not printing" flag on a build's parts and a table for a build's custom parts, a table for the custom parts a workspace saves for new builds, and a column that records which pieces of a part each plate carries; existing data is not rewritten). They run automatically when the container starts and cannot be undone, so to go back to 0.9.4 you restore the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).
