@@ -55,4 +55,35 @@ describe('same-host guard', () => {
 		).not.toBeNull();
 		expect(resolveCameraUrl('http://evil.test/s', 'http://10.0.0.5/', '10.0.0.5')).toBeNull();
 	});
+	it('an absolute URL on the printer host is kept on any port (COSMOS: :8080), another host is not', () => {
+		const r = (u: string) => resolveCameraUrl(u, 'http://10.0.0.5/', '10.0.0.5')?.toString();
+		expect(r('http://10.0.0.5:8080/stream')).toBe('http://10.0.0.5:8080/stream');
+		expect(r('http://10.0.0.5:8080/snapshot')).toBe('http://10.0.0.5:8080/snapshot');
+		expect(r('http://10.0.0.6:8080/stream')).toBeUndefined();
+		expect(r('http://localhost:8080/stream')).toBeUndefined();
+	});
+	it('the port-relative form means the printer host on that port, not a path', () => {
+		const r = (u: string, host = '10.0.0.5', base = 'http://10.0.0.5/') =>
+			resolveCameraUrl(u, base, host)?.toString();
+		expect(r(':8080/stream')).toBe('http://10.0.0.5:8080/stream');
+		expect(r(':8080/snapshot?x=1')).toBe('http://10.0.0.5:8080/snapshot?x=1');
+		expect(r(':8080')).toBe('http://10.0.0.5:8080/');
+		expect(r(':80/stream')).toBe('http://10.0.0.5/stream');
+		expect(r(':8080/stream', 'printer.lan', 'http://printer.lan/')).toBe(
+			'http://printer.lan:8080/stream'
+		);
+		expect(r(':8080/stream', 'fe80::1', 'http://[fe80::1]/')).toBe('http://[fe80::1]:8080/stream');
+		// a protocol-relative tail must not move the host
+		expect(r(':80//evil/x')).toBeUndefined();
+		expect(r(':8080//evil.test/x')).toBeUndefined();
+		for (const bad of [':0/stream', ':65536/stream']) expect(r(bad)).toBeUndefined();
+		// never on a share link: the link host takes the default port only
+		expect(
+			resolveCameraUrl(
+				':8080/stream',
+				'https://shared-testtoken12345678.octoeverywhere.com/',
+				'shared-testtoken12345678.octoeverywhere.com'
+			)
+		).toBeNull();
+	});
 });

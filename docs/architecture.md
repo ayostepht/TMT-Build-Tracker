@@ -543,6 +543,21 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   (`{c, targetC, active}[]`, only with more than one extruder) feeds the T1 to T4 line on
   `PrinterCard` / `PrinterLive`; `nozzleC` is the tool named by `toolhead.extruder`. Stock
   firmware publishes no webcam (empty list = quiet "no camera") and reports no layer numbers.
+- **Centauri Carbon on COSMOS:** a second Moonraker profile (`centauri-carbon-cosmos`, option
+  `centauri-cosmos-lan`): ports 80 then 7125, no wake call and no stills; its camera comes from
+  the webcam list (the printer's own address on port 8080). Every Moonraker connection
+  subscribes at once, then sends `printer.objects.list` (capped at 1000 names of at most 100
+  characters); a listed `temperature_sensor chamber` is added by a second subscribe and read
+  into `chamberC`. Tool objects stay U1-only. `resolveCameraUrl` understands the port-relative
+  form `:PORT/path` (the base host on that port; refused on a link host).
+- **Connection-type switch:** `connectionTypeChanged()` and `updatePrinter` in `store.ts`. A
+  change of kind or of Moonraker profile resets secrets, port, custom camera address,
+  `lastStatus` and `lastSeenAt` and keeps the rest of the row (id, name, job history, plate
+  links, Spoolman choice). `carriedLink()` is the only place a stored share link survives: the
+  target supports links, no `shareLink` is supplied and the host is absent or the link
+  placeholder. `configFromInput` (Test and camera test) follows the same rules. The form's
+  `switchChoices` (`PrinterForm.svelte`, `IntegrationPrinters.svelte`) lists every available
+  option, "Not connected" included; caps do not count the printer itself again.
 - **Snapmaker U1 camera (stock firmware):** with no custom URL and no listed webcam a
   U1-profile printer resolves to `origin: 'snapmaker-u1'` with `stills` and `headers`
   (`camera-source.ts`; `X-Api-Key` only here, only to the saved host): the printer writes

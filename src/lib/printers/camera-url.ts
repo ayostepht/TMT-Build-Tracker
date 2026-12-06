@@ -46,10 +46,23 @@ export function checkCameraUrl(raw: string, printerHost: string): CameraUrlCheck
 	return { ok: true, url: u };
 }
 
-/** Resolve a (possibly relative) URL from a printer's own API against its host, then guard it. */
+/**
+ * Resolve a (possibly relative) URL from a printer's own API against its host, then guard it.
+ * A port-relative form (`:8080/stream`, how COSMOS writes its webcam in its config) means the same
+ * host on that port, not a path.
+ */
 export function resolveCameraUrl(raw: string, base: string, printerHost: string): URL | null {
 	try {
-		const r = checkCameraUrl(new URL(raw, base).toString(), printerHost);
+		const portRel = /^:(\d{1,5})(\/.*)?$/.exec(raw.trim());
+		let target: URL;
+		if (portRel) {
+			const port = Number(portRel[1]);
+			if (port < 1 || port > 65535) return null;
+			const origin = new URL(base);
+			origin.port = String(port);
+			target = new URL(portRel[2] ?? '/', origin);
+		} else target = new URL(raw, base);
+		const r = checkCameraUrl(target.toString(), printerHost);
 		return r.ok ? r.url : null;
 	} catch {
 		return null;

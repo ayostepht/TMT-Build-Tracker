@@ -12,7 +12,7 @@ import { PRINTER_KINDS } from './status.ts';
 import { SETUP_TEXT, guideUrl, PRINTER_GUIDE_URL } from './setup-steps.ts';
 
 describe('chooser groups', () => {
-	it('groups in order: your network (5), OctoEverywhere (1 card, 3 types), Not connected', () => {
+	it('groups in order: your network (6), OctoEverywhere (1 card, 3 types), Not connected', () => {
 		const g = chooserGroups(connectionOptionsFor(false));
 		expect(g.map((x) => x.title)).toEqual([
 			'On your network',
@@ -23,6 +23,7 @@ describe('chooser groups', () => {
 			'elegoo-lan',
 			'klipper-lan',
 			'snapmaker-u1-lan',
+			'centauri-cosmos-lan',
 			'octoprint-lan',
 			'bambu-lan'
 		]);
@@ -47,13 +48,14 @@ describe('chooser groups', () => {
 		expect(hostedLabel(false)).toBe('Needs the app on your own network');
 	});
 
-	it('only Klipper, OctoPrint and Bambu on the network are experimental (not the Snapmaker U1)', () => {
+	it('only Klipper, COSMOS, OctoPrint and Bambu on the network are experimental (not the Snapmaker U1)', () => {
 		const g = chooserGroups(connectionOptionsFor(false));
 		const by = Object.fromEntries(g.flatMap((x) => x.entries).map((e) => [e.id, e.experimental]));
 		expect(by).toEqual({
 			'elegoo-lan': false,
 			'klipper-lan': true,
 			'snapmaker-u1-lan': false,
+			'centauri-cosmos-lan': true,
 			'octoprint-lan': true,
 			'bambu-lan': true,
 			octoeverywhere: false,
@@ -75,6 +77,7 @@ describe('chooser groups', () => {
 			'elegoo-lan': 'Live status and camera',
 			'klipper-lan': 'Live status and camera',
 			'snapmaker-u1-lan': 'Live status of all four nozzles',
+			'centauri-cosmos-lan': 'Live status and camera',
 			'octoprint-lan': 'Live status and camera',
 			'bambu-lan': 'Live status, no camera',
 			octoeverywhere: 'For Elegoo, Klipper or OctoPrint, from anywhere',
@@ -116,6 +119,13 @@ describe('saved printers', () => {
 				identifiers: { profile: 'something-else' }
 			})?.key
 		).toBe('klipper-lan');
+		expect(
+			optionForPrinter(opts, {
+				kind: 'moonraker',
+				connection: 'lan',
+				identifiers: { profile: 'centauri-carbon-cosmos' }
+			})?.key
+		).toBe('centauri-cosmos-lan');
 		expect(optionForPrinter(opts, { kind: 'manual', connection: 'manual' })?.key).toBe('manual');
 		expect(optionForPrinter(opts, { kind: 'bambu-lan', connection: 'lan' })?.key).toBe('bambu-lan');
 	});
@@ -134,6 +144,13 @@ describe('saved printers', () => {
 				identifiers: { profile: 'snapmaker-u1' }
 			})
 		).toBe('Snapmaker U1 · on your network');
+		expect(
+			connectionLabel({
+				kind: 'moonraker',
+				connection: 'lan',
+				identifiers: { profile: 'centauri-carbon-cosmos' }
+			})
+		).toBe('Centauri Carbon (COSMOS) · on your network');
 		expect(connectionLabel({ kind: 'moonraker', connection: 'lan' })).toBe(
 			'Klipper · on your network'
 		);

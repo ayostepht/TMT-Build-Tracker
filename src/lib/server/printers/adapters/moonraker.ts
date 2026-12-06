@@ -112,15 +112,26 @@ const BASE_OBJECTS = {
 	extruder: ['temperature', 'target'],
 	heater_bed: ['temperature', 'target']
 };
-/** What the extra objects are asked for (the real ones carry about 20 more keys we do not need). */
-const toolObjects = (listed: Set<string>): Obj => {
+/** The chamber thermometer (COSMOS has one); subscribed to only when the printer lists it. */
+export const CHAMBER_OBJECT = 'temperature_sensor chamber';
+/**
+ * What the extra objects are asked for (the real ones carry about 20 more keys we do not need).
+ * Tool objects only for the Snapmaker U1 profile (a generic Klipper printer is read as before);
+ * the chamber sensor for every Moonraker printer that lists one.
+ */
+const extraObjects = (listed: Set<string>, tools: boolean): Obj => {
 	const o: Obj = {};
-	for (const k of TOOL_OBJECTS) {
-		if (!listed.has(k)) continue;
-		o[k] = k === 'toolhead' ? ['extruder'] : ['temperature', 'target'];
-	}
+	if (tools)
+		for (const k of TOOL_OBJECTS) {
+			if (!listed.has(k)) continue;
+			o[k] = k === 'toolhead' ? ['extruder'] : ['temperature', 'target'];
+		}
+	if (listed.has(CHAMBER_OBJECT)) o[CHAMBER_OBJECT] = ['temperature'];
 	return o;
 };
+/** Most object names read from `printer.objects.list` (COSMOS lists about 200), and their length. */
+export const MAX_LISTED_OBJECTS = 1000;
+const MAX_OBJECT_NAME = 100;
 
 /** The few numbers read from a file's slicer metadata (`/server/files/metadata`). */
 export interface FileMeta {
@@ -183,6 +194,7 @@ export function normalizeMoonraker(st: Obj, meta?: FileMeta): PrinterStatus {
 			: 'extruder';
 	const ex = isObj(st[activeKey]) ? (st[activeKey] as Obj) : {};
 	const hb = isObj(st.heater_bed) ? st.heater_bed : {};
+	const chamber = isObj(st[CHAMBER_OBJECT]) ? (st[CHAMBER_OBJECT] as Obj) : null;
 	const info = isObj(ps.info) ? ps.info : {};
 	const st0 = typeof ps.state === 'string' ? ps.state : 'standby';
 	const state: PrinterStatus['state'] =
@@ -207,6 +219,8 @@ export function normalizeMoonraker(st: Obj, meta?: FileMeta): PrinterStatus {
 		nozzleC: temp(ex.temperature),
 		bedC: temp(hb.temperature)
 	};
+	const chamberC = chamber ? temp(chamber.temperature) : undefined;
+	if (chamberC !== undefined) out.chamberC = chamberC;
 	const present = EXTRUDER_KEYS.filter((k) => isObj(st[k]));
 	if (present.length > 1)
 		out.nozzles = present.map((k) => {
@@ -446,12 +460,13 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 		};
 		let subscribed = false;
 		let withTools = false;
+		let listAnswered = false;
 		let listTimer: ReturnType<typeof setTimeout> | undefined;
 		const subscribe = (listed: Set<string>) => {
 			if (subscribed || ws !== sock) return;
 			subscribed = true;
 			clearTimeout(listTimer);
-			const tools = toolObjects(listed);
+			const tools = extraObjects(listed, profile === SNAPMAKER_U1);
 			withTools = Object.keys(tools).length > 0;
 			sock.send(
 				JSON.stringify({
@@ -474,7 +489,13 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 				sock.send(JSON.stringify({ jsonrpc: '2.0', method: 'printer.objects.list', id: 3 }));
 				clearTimeout(listTimer);
 				listTimer = setTimeout(() => subscribe(new Set()), 4000);
-			} else subscribe(new Set());
+			} else {
+				// Everyone else subscribes at once (as before), then asks which objects exist: a
+				// listed chamber sensor is added by a second, fuller subscribe (a refusal falls back
+				// to the plain set, see the `id === 1` error branch).
+				subscribe(new Set());
+				sock.send(JSON.stringify({ jsonrpc: '2.0', method: 'printer.objects.list', id: 3 }));
+			}
 			clearInterval(ping);
 			ping = setInterval(() => {
 				if (sock.readyState === 1)
@@ -505,7 +526,27 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 			if (m.id === 3) {
 				// printer.objects.list: only the (capped) names that are tool objects matter.
 				const names = isObj(m.result) && Array.isArray(m.result.objects) ? m.result.objects : [];
-				subscribe(new Set(names.slice(0, 1000).filter((n): n is string => typeof n === 'string')));
+				const listed = new Set(
+					names
+						.slice(0, MAX_LISTED_OBJECTS)
+						.filter((n): n is string => typeof n === 'string' && n.length <= MAX_OBJECT_NAME)
+				);
+				if (!subscribed) subscribe(listed);
+				else if (!listAnswered) {
+					const extra = extraObjects(listed, false);
+					if (Object.keys(extra).length) {
+						withTools = true;
+						sock.send(
+							JSON.stringify({
+								jsonrpc: '2.0',
+								method: 'printer.objects.subscribe',
+								params: { objects: { ...BASE_OBJECTS, ...extra } },
+								id: 1
+							})
+						);
+					}
+				}
+				listAnswered = true;
 			} else if (m.id === 1 && isObj(m.error) && withTools) {
 				// The subscribe with the extra objects was refused: ask for the plain set instead.
 				withTools = false;

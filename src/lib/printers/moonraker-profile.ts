@@ -10,16 +10,22 @@ import type { PrinterKind } from './status.ts';
 export const MOONRAKER_PROFILE_KEY = 'profile';
 
 export const SNAPMAKER_U1 = 'snapmaker-u1';
+/** Elegoo Centauri Carbon (first generation) running COSMOS, OpenCentauri's Klipper firmware. */
+export const CENTAURI_COSMOS = 'centauri-carbon-cosmos';
 
 /** Every profile value the API accepts (an empty string clears it). */
-export const MOONRAKER_PROFILES: readonly string[] = [SNAPMAKER_U1];
+export const MOONRAKER_PROFILES: readonly string[] = [SNAPMAKER_U1, CENTAURI_COSMOS];
 
 /**
  * Ports to try when the printer has no port typed, in order. Generic Moonraker: 7125 only.
  * The U1 serves the web interface and proxies Moonraker on 80; whether 7125 also answers from
- * outside is not confirmed on stock firmware, so both are tried.
+ * outside is not confirmed on stock firmware, so both are tried. COSMOS serves Moonraker on 80
+ * (7125 is closed on the LAN); 7125 stays as the second try.
  */
-export const PROFILE_PORTS: Record<string, readonly number[]> = { [SNAPMAKER_U1]: [80, 7125] };
+export const PROFILE_PORTS: Record<string, readonly number[]> = {
+	[SNAPMAKER_U1]: [80, 7125],
+	[CENTAURI_COSMOS]: [80, 7125]
+};
 
 /** The profile of a Moonraker printer (`null` for any other kind or an unknown value). */
 export function moonrakerProfile(
@@ -37,4 +43,13 @@ export function defaultPorts(profile: string | null): readonly number[] {
 }
 
 /** The catalog model a profile preselects. */
-export const PROFILE_CATALOG_ID: Record<string, string> = { [SNAPMAKER_U1]: 'snapmaker-u1' };
+export const PROFILE_CATALOG_ID: Record<string, string> = {
+	[SNAPMAKER_U1]: 'snapmaker-u1',
+	[CENTAURI_COSMOS]: 'elegoo-centauri-carbon'
+};
+
+/** Printer-type words of a profile, for cards and rows. */
+export const PROFILE_LABEL: Record<string, string> = {
+	[SNAPMAKER_U1]: 'Snapmaker U1',
+	[CENTAURI_COSMOS]: 'Centauri Carbon (COSMOS)'
+};
