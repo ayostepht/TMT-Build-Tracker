@@ -218,7 +218,8 @@ test.describe('Tires: how many pieces in this print', () => {
 		await expect(tag(page)).toHaveText(`8/${N} pieces`);
 		await expect(headMeta(page, TIRE_PLATE)).toHaveText(`8/${N} pieces`);
 		await chooseStatus(tires(page).getByTestId('part-status'), 'Printed');
-		const ask = page.getByTestId('copies-pick-log');
+		// the solo plate's heading control renders a closed copy of this sheet too: take the open one
+		const ask = page.locator('dialog[open][data-testid="copies-pick-log"]');
 		await expect(ask).toBeVisible();
 		await expect(ask).toContainText(`of ${N - 8} left`);
 		await expect(ask.getByTestId('copies-pick-log-count')).toHaveValue(String(N - 8));

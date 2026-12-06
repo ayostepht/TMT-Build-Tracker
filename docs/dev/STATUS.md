@@ -294,11 +294,44 @@ Route each to the agent named in brackets.
   tab heading shows "Print N times · x of N done" (the maintainer's "0/1 printed" on a "(PRINT X2)"
   plate counted parts; the run hint was never lost). E2E: `tire-counts.spec.ts`. Security review: no
   High or Medium. **Open:** one piece print per part at a time; if a kit pack stops describing the
-  tires as one footprint piece with copies the tires fall back to no pieces; logging a plate from the main page still logs the whole plate with no count to choose (maintainer on r77, 2026-12-06; sent to the #167 session); an arranged or
+  tires as one footprint piece with copies the tires fall back to no pieces; an arranged or
   perPartRuns copies plate keeps its stored count; toggling the count drifts per-print figures by
   rounding (about 0.01 g or 1 s per change); the Files tab "Change" button and the twin/arranged
   refusals have no e2e; every plate mounts its own closed `plate-runs-sheet` dialog (mount on open
   would be cleaner); Help page text [app-shell]; the hosted edition needs the port.
+- **Tires: count from the Overview, and 16 on every install** [printers / build-state] (2026-12-06,
+  follow-up to #167 after the maintainer tried r77: "from the main page if i like a plate it
+  automatically links the whole plate, i need to be able to specify quantities from there as
+  well", and their build showed "0/8 pieces"; branch `claude/tire-count-job-link-179659724410236`,
+  no migration). **Total:** an imported geometry row (kit pack, admin import) stores the copies of
+  ONE print (8 tires; `extract.ts` reads "(PRINT X2)" into `runsHint` but `store.ts` does not save
+  it), a seed row stores the kit total (16). `copiesTotal` (`domain/copies-total.ts`, fed by
+  `copiesOf` / `kitRunsOf` in `builds/view.ts`): seed row = `copies`; imported row = `copies` × the
+  footprint's own `runs` when stored, else × the largest `runs` of a template plate holding only
+  that part; a build plate's own `runs` never enters; a product over `MAX_PIECES` is ignored. Piece
+  indexes keep their meaning when the total grows or shrinks (out-of-range indexes are ignored).
+  `partGrams` multiplies learned grams by `qty ?? profile.copies`, so the part matches its plate.
+  A copies-only plate's heading counts pieces (`copiesMeta` in `domain/grouping.ts`).
+  **Count everywhere:** `copiesOnlyPart` (`domain/plate-pieces.ts`) is the one test for "this plate
+  is only copies". The job link and confirm actions take `count`, resolved on the server
+  (`resolveCount` in `printers/jobs.ts`: the first N pieces still to print; with `comps` 400; after
+  the log 409); `JobLinkControl`, `ExpectedConfirm`, `PlateControl` (plate-level Printing, Printed,
+  Log a print) and `ConfirmPrintLog` ask through `CopiesCountSheet`; the Now card shows "n of 16
+  pieces" with Change… (relink with a count, or the printing action `setPieces`, activity
+  `printing.pieces`). A job linked by file name keeps "all that are left" and asks at finish;
+  auto-logging takes all that are left. Counted runs log the pieces' share of the plate's grams
+  (`pieceRunGrams` in `domain/printer-match.ts`; typed grams win). **One tires print at a time:**
+  a second job on the tires while another is running or unlogged is refused (409, `copiesBusy`),
+  because `build_parts.printing_comps` is one list. E2E: `tire-counts.spec.ts`,
+  `tire-counts-printer.spec.ts`. Security review: no High or Medium. **Open:** the arranger
+  (`domain/arrange.ts`) and `pieceVolumes` (`part-profiles.ts`) read the raw `copies` (8 on kit-pack
+  installs, as before #167) [plates-3mf]; `storeExtractedParts` should store `runs` from
+  `runsHint` in the footprint (`PrintFootprint.runs`; `view.ts` already reads it), without it a
+  future pack built from a file with all 16 on one plate would count 32 [plates-3mf]; two tire
+  prints at once need per-job printing lists (schema); the Now card's header grams for a
+  whole-plate print with fewer left show the full plate; a part stored Printed by a "log all 8"
+  under the old total stays Printed until its next recompute; closed `copies-pick-*` dialogs are
+  always mounted (specs use `dialog[open]`); a `group-meta` test id on the Print page heading.
 - **A part on several plates** [build-state / plates-3mf / printers] (2026-12-06, maintainer's
   report: Harness and Straps sliced onto two plates; "mark one of the plates complete … and
   the other's status not updated", "n of y pieces with y = the pieces on that plate"). Earlier

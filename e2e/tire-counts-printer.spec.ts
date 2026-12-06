@@ -47,6 +47,7 @@ test.afterAll(async () => {
 
 interface ViewJson {
 	runs: {
+		grams?: number | null;
 		plateNumber: number | null;
 		partSlug: string | null;
 		result: string;
@@ -67,6 +68,12 @@ interface JobsJson {
 		comps?: number[] | null;
 	}[];
 }
+
+const linkJob = (page: Page, buildId: string, jobId: string, count: number) =>
+	page.request.post(`/api/printers/jobs/${jobId}`, {
+		data: { action: 'link', buildId, plateNumber: PLATE, count },
+		headers: { origin: new URL(page.url()).origin }
+	});
 
 const view = async (page: Page, id: string) =>
 	(await (await page.request.get(`/api/builds/${id}/view`)).json()) as ViewJson;
@@ -94,9 +101,11 @@ async function setup(page: Page, label: string) {
 	return { buildId };
 }
 
-const sheet = (page: Page, kind: 'link' | 'change') => page.getByTestId(`copies-pick-${kind}`);
-const count = (page: Page, kind: 'link' | 'change') =>
-	page.getByTestId(`copies-pick-${kind}-count`);
+// Several controls render a closed copy of the same sheet: only the open dialog counts.
+const sheet = (page: Page, kind: 'link' | 'change' | 'log') =>
+	page.locator(`dialog[open][data-testid="copies-pick-${kind}"]`);
+const count = (page: Page, kind: 'link' | 'change' | 'log') =>
+	sheet(page, kind).getByTestId(`copies-pick-${kind}-count`);
 const card = (page: Page) => page.getByTestId('now-card').filter({ hasText: `Plate ${PLATE}` });
 
 async function shot(page: Page, name: string) {
@@ -161,6 +170,8 @@ test('Linking a job to the tires plate asks how many and links exactly that many
 	await expect(card(page)).toBeVisible();
 	await expect(card(page).getByTestId('now-pieces')).toContainText(`2 of ${N} pieces`);
 	await expect(card(page).getByTestId('now-copies-change')).toBeVisible();
+	// no separator dot before the Change… button
+	await expect(card(page).getByTestId('now-pieces')).not.toContainText('·');
 	await shot(page, 'now-card-2-of-16');
 
 	// Finish: the log prompt holds 2 (the job's number) and logs 2 of 16.
@@ -172,6 +183,7 @@ test('Linking a job to the tires plate asks how many and links exactly that many
 	await prompt.getByTestId('confirm-log').click();
 	await expect(prompt).toBeHidden({ timeout: 15_000 });
 	const after = await view(page, buildId);
+	expect(after.runs.find((r) => r.partSlug === TIRES)?.grams, 'typed grams win').toBe(40);
 	expect(ticks(after)).toBe(2);
 	expect(after.state[TIRES].status).toBe('To print');
 	const runs = after.runs.filter((r) => r.partSlug === TIRES);
@@ -218,6 +230,103 @@ test('Cancelling the number question leaves the job unlinked and no piece printi
 	await expect(row(page, TIRES).getByTestId('part-pieces')).toHaveText(`0/${N} pieces`);
 	await expect(row(page, TIRES)).toHaveAttribute('data-s', 'To print');
 	idle();
+});
+
+test('A second job on the tires plate is refused until the first is logged', async ({ page }) => {
+	test.setTimeout(180_000);
+	const { buildId } = await setup(page, 'tcbusy');
+	const mock2 = new MockSdcp();
+	await mock2.start();
+	try {
+		const { organizationId } = await jobs(page, buildId);
+		const second = await page.request.post('/api/printers', {
+			data: {
+				organizationId,
+				name: 'Tire Second',
+				kind: 'elegoo-sdcp',
+				host: '127.0.0.1',
+				port: mock2.port,
+				secrets: { mainboardId: 'FEDCBA' }
+			}
+		});
+		expect(second.ok()).toBe(true);
+		mock.printing('first.gcode', 10);
+		mock2.printing('second.gcode', 10);
+		await page.goto(`/builds/${buildId}`);
+		await expect(page.getByTestId('unlinked-job')).toHaveCount(2, { timeout: 30_000 });
+		const list = (await jobs(page, buildId)).jobs;
+		const a = list.find((j) => j.fileName.startsWith('first'))!;
+		const b = list.find((j) => j.fileName.startsWith('second'))!;
+
+		expect((await linkJob(page, buildId, a.id, 2)).ok()).toBe(true);
+		const refused = await linkJob(page, buildId, b.id, 3);
+		expect(refused.status()).toBe(409);
+		expect(await refused.text()).toMatch(
+			/Tires are already on Tire Centauri \(plate 23\)\. Only one print of them can be tracked at a time: log or dismiss that print first\./
+		);
+		let now = (await jobs(page, buildId)).jobs;
+		expect(now.find((j) => j.id === b.id)?.plateNumber).toBeNull();
+		expect(now.find((j) => j.id === a.id)?.plateNumber).toBe(PLATE);
+		await page.reload();
+		await expect(page.getByTestId('unlinked-job')).toHaveCount(1, { timeout: 20_000 });
+		await expect(page.getByTestId('unlinked-job')).toContainText('Not linked to a plate yet');
+
+		// The first print finishes and is logged: the second can be linked now.
+		mock.set({ printStatus: 9, machineStatus: [0], progress: 100 });
+		const prompt = page.getByTestId('confirm-print-log');
+		await expect(prompt).toBeVisible({ timeout: 20_000 });
+		await prompt.getByTestId('confirm-grams').fill('30');
+		await prompt.getByTestId('confirm-log').click();
+		await expect(prompt).toBeHidden({ timeout: 15_000 });
+		idle();
+		await expect
+			.poll(async () => (await linkJob(page, buildId, b.id, 3)).status(), { timeout: 15_000 })
+			.toBe(200);
+		now = (await jobs(page, buildId)).jobs;
+		expect(sorted(now.find((j) => j.id === b.id)?.comps)).toEqual([2, 3, 4]);
+	} finally {
+		mock2.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
+		await mock2.stop();
+	}
+});
+
+test('A job linked with 2 tires logs about 2/16 of the plate grams; typed grams win', async ({
+	page
+}) => {
+	test.setTimeout(150_000);
+	const { buildId } = await setup(page, 'tcgrams');
+	// The plate's whole grams as the Print tab shows them ("~901 g").
+	await page.goto(`/builds/${buildId}/print`);
+	const group = page.getByLabel('Group by').first();
+	if (await group.isVisible()) await group.selectOption('plate');
+	const gramsText = await page
+		.locator('.group-head')
+		.filter({
+			has: page.getByRole('heading', { level: 2, name: new RegExp(`^Plate ${PLATE}(?!\\d)`) })
+		})
+		.getByTestId('plate-grams')
+		.first()
+		.innerText();
+	const plateGrams = Number(/([\d.]+)\s*g/.exec(gramsText.replace(/,/g, ''))?.[1]);
+	expect(plateGrams, `plate grams from "${gramsText}"`).toBeGreaterThan(0);
+	mock.printing('benchy.gcode', 10);
+	await openLinkQuestion(page, buildId);
+	await count(page, 'link').fill('2');
+	await sheet(page, 'link').getByTestId('copies-pick-link-confirm').click();
+	await expect(card(page).getByTestId('now-pieces')).toContainText(`2 of ${N} pieces`, {
+		timeout: 15_000
+	});
+
+	mock.set({ printStatus: 9, machineStatus: [0], progress: 100 });
+	const prompt = page.getByTestId('confirm-print-log');
+	await expect(prompt).toBeVisible({ timeout: 20_000 });
+	await prompt.getByTestId('confirm-log').click();
+	await expect(prompt).toBeHidden({ timeout: 15_000 });
+	idle();
+	const run = (await view(page, buildId)).runs.find((r) => r.partSlug === TIRES);
+	const share = (plateGrams * 2) / N;
+	expect(run?.grams ?? 0).toBeGreaterThan(share * 0.9);
+	expect(run?.grams ?? 0).toBeLessThan(share * 1.1);
 });
 
 test('"Change…" on the Now printing card changes the number of a linked job', async ({ page }) => {
@@ -357,14 +466,14 @@ test('Without a printer: Change… on the card, and finishing an all-tires print
 	await page.goto(`/builds/${buildId}`);
 	await expect(card(page).getByTestId('now-pieces')).toContainText('11 of 16 pieces');
 	await chooseStatus(card(page).getByTestId('plate-status'), 'Printed');
-	const ask = page.getByTestId('copies-pick-log');
+	const ask = sheet(page, 'log');
 	await expect(ask).toBeVisible();
 	await expect(ask).toContainText('How many tires in this print?');
 	await expect(ask).toContainText('of 11 left');
-	await expect(page.getByTestId('copies-pick-log-count')).toHaveValue('11');
-	await page.getByTestId('copies-pick-log-count').fill('4');
-	await expect(page.getByTestId('copies-pick-log-confirm')).toHaveText('Log 4 of 11 tires…');
-	await page.getByTestId('copies-pick-log-confirm').click();
+	await expect(count(page, 'log')).toHaveValue('11');
+	await count(page, 'log').fill('4');
+	await expect(ask.getByTestId('copies-pick-log-confirm')).toHaveText('Log 4 of 11 tires…');
+	await ask.getByTestId('copies-pick-log-confirm').click();
 	const log2 = page.getByRole('dialog', { name: /Finish & log/ });
 	await expect(log2).toBeVisible();
 	await expect(log2).toContainText(`4 of ${N} pieces`);

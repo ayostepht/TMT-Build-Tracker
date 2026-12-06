@@ -311,6 +311,14 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   `setPlateRuns` (`updatePlate` with `{runs}`), `plateRunsBlocker`, `minPlateRuns`
   (`domain/actions.ts`) and `plateRunsPatches` (`domain/recompute.ts`) change a plate's number of
   prints; UI `PlateRuns.svelte`, `PlateRunsSheet.svelte`; activity kind `plate.runs`.
+- **Copies total and counts on printer jobs:** `domain/copies-total.ts` `copiesTotal` gives a
+  copies part its kit total (seed geometry = total; imported geometry = one print × the footprint's
+  `runs` or the kit's largest solo-plate runs). `copiesOnlyPart` (`domain/plate-pieces.ts`) names a
+  plate that holds only such a part. `printers/jobs.ts`: `resolveCount` (link and confirm take
+  `count`), `copiesBusy` (one tires print at a time, 409), `jobRunGrams` with `pieceRunGrams`
+  (`domain/printer-match.ts`). `builds/actions.ts` printing action `setPieces` (activity
+  `printing.pieces`, emits the printer job event). UI: `CopiesCountSheet.svelte` over
+  `PartPickSheet`'s count mode. A hand log of "all that are left" stores explicit `comps`.
 - **Pieces per plate** (migration 0007): `build_plates.part_pieces` → `Plate.partPieces`
   (slug → component indexes; absent = whole part). `domain/plate-pieces.ts`: `platePieces`,
   `splitPlates`, `currentPieceAssignment`, `validatePartPieces` / `validateViewPieces` (every
