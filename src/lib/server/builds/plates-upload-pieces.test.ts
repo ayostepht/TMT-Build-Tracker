@@ -261,7 +261,7 @@ describe('plates the app arranges itself', () => {
 		const h = harnessRows(id);
 		expect(h).toHaveLength(2);
 		// every piece on exactly one plate
-		const all = h.flatMap((r) => r.harness ?? []).sort((a, b) => a - b);
+		const all = h.flatMap((r) => r?.harness ?? []).sort((a, b) => a - b);
 		expect(all).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
 		expect(h).toEqual([{ harness: [0, 1, 4, 8] }, { harness: [2, 3, 5, 6, 7] }]);
 	});

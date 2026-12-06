@@ -51,10 +51,14 @@
 	}
 
 	const proposal = $derived.by(() => {
-		const out: Record<number, Record<string, number[]>> = {};
+		// Every plate holding the part names it (even with no piece yet), so an empty sheet is checked
+		// too: the validator only looks at parts the proposal names.
+		const out: Record<number, Record<string, number[]>> = Object.fromEntries(
+			holding.map((p) => [p.number, { [slug]: [] as number[] }])
+		);
 		for (const [i, pn] of Object.entries(pick)) {
 			if (pn === '') continue;
-			(out[pn] ??= { [slug]: [] })[slug].push(Number(i));
+			out[pn][slug].push(Number(i));
 		}
 		return out;
 	});
