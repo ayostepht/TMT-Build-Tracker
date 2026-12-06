@@ -98,9 +98,9 @@ INSERT INTO build_filaments (build_id, role_key, name, material, hex, spools, sp
  ('bld-1', 'primary', 'Demo Blue', 'PETG', '#336699', 1.5, '[{"id":"sa-1","kg":1,"at":1790006550000,"userId":"u-owner","spoolmanSpoolId":42},{"id":"sa-2","kg":0.5,"at":1790006560000,"userId":null,"note":"Demo leftover roll"}]', 42, 7, 1790006540000),
  ('bld-1', 'tire', 'Demo Black', 'TPU', '#222222', 0.25, '[]', 17, 9, NULL),
  ('bld-1', 'accent', 'Demo Orange', 'PLA', '#ff8800', 0, '[]', NULL, NULL, NULL);
-INSERT INTO build_plates (build_id, number, name, est_seconds, runs, per_part_runs, parts, slicer_grams, manual_est_seconds, manual_est_source, slicer_by_part, thumbnail_path, filament_grams, arrangement, source, slicer_grams_source) VALUES
- ('bld-1', 1, 'Plate 1: seat', 36000, 1, 0, '["demo-seat","demo-back"]', 205.5, NULL, NULL, '{"demo-seat":120.5}', NULL, '{"primary":205.5}', NULL, 'template', 'file'),
- ('bld-1', 2, 'Plate 2: legs', 18000, 2, 1, '["demo-leg","demo-tire"]', NULL, 17000, 'manual', '{}', 'demo/thumb.png', '{}', '{"parts":[]}', 'upload', NULL);
+INSERT INTO build_plates (build_id, number, name, est_seconds, runs, per_part_runs, parts, slicer_grams, manual_est_seconds, manual_est_source, slicer_by_part, thumbnail_path, filament_grams, arrangement, source, slicer_grams_source, part_pieces) VALUES
+ ('bld-1', 1, 'Plate 1: seat', 36000, 1, 0, '["demo-seat","demo-back"]', 205.5, NULL, NULL, '{"demo-seat":120.5}', NULL, '{"primary":205.5}', NULL, 'template', 'file', '{"demo-back":[0,2]}'),
+ ('bld-1', 2, 'Plate 2: legs', 18000, 2, 1, '["demo-leg","demo-tire"]', NULL, 17000, 'manual', '{}', 'demo/thumb.png', '{}', '{"parts":[]}', 'upload', NULL, '{}');
 INSERT INTO build_part_profiles (build_id, part_slug, seconds_per_copy, grams_by_role, source, method, context, updated_at) VALUES
  ('bld-1', 'demo-seat', 3600.5, '{"primary":120.5}', 'demo.3mf', 'volume-split', '{"nozzle":0.4}', 1790006500000);
 INSERT INTO build_uploads (id, build_id, kind, file_name, size, summary, status, created_by, created_at) VALUES

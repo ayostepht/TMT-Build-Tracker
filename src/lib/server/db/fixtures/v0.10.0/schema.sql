@@ -148,7 +148,7 @@ CREATE TABLE `build_plates` (
 	`thumbnail_path` text,
 	`filament_grams` text DEFAULT '{}' NOT NULL,
 	`arrangement` text,
-	`source` text DEFAULT 'template' NOT NULL, `slicer_grams_source` text,
+	`source` text DEFAULT 'template' NOT NULL, `slicer_grams_source` text, `part_pieces` text DEFAULT '{}' NOT NULL,
 	PRIMARY KEY(`build_id`, `number`),
 	FOREIGN KEY (`build_id`) REFERENCES `builds`(`id`) ON UPDATE no action ON DELETE cascade
 );
@@ -606,3 +606,4 @@ INSERT INTO "__drizzle_migrations" ("hash", "created_at") VALUES ('a57bcbbd751b1
 INSERT INTO "__drizzle_migrations" ("hash", "created_at") VALUES ('611117ddc257687abc98e4b328aed67e5cc36f78b1b625eb5b7064805755a64f', 1795203217495);
 INSERT INTO "__drizzle_migrations" ("hash", "created_at") VALUES ('b6ad7852bdee12d87e5261dafb9bb78e8a613cfa5b13913da0b33a0897a35c39', 1795397175874);
 INSERT INTO "__drizzle_migrations" ("hash", "created_at") VALUES ('620703566da48e349f1e1cd9e51f60f9045bcf3093d5d7e19bd2e7c3f2d9ccb4', 1795406475780);
+INSERT INTO "__drizzle_migrations" ("hash", "created_at") VALUES ('99e4f0de9f9d470ac99ebc287ced78f9a82ae124a7195ef33cea6ae6c9842f4d', 1796541937379);

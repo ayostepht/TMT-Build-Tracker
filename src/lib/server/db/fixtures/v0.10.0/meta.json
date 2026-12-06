@@ -36,6 +36,11 @@
 			"tag": "0006_custom_library",
 			"hash": "620703566da48e349f1e1cd9e51f60f9045bcf3093d5d7e19bd2e7c3f2d9ccb4",
 			"when": 1795406475780
+		},
+		{
+			"tag": "0007_plate_part_pieces",
+			"hash": "99e4f0de9f9d470ac99ebc287ced78f9a82ae124a7195ef33cea6ae6c9842f4d",
+			"when": 1796541937379
 		}
 	],
 	"counts": {
@@ -626,7 +631,8 @@
 				"number": 1
 			},
 			"values": {
-				"slicer_grams_source": "file"
+				"slicer_grams_source": "file",
+				"part_pieces": "{\"demo-back\":[0,2]}"
 			}
 		},
 		{
