@@ -7,6 +7,22 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r76** (published `sha-06a0317` = `edge` 06a0317 = #162 "A part split over several plates is
+  tracked plate by plate", digest `sha256:598b935630fa…37181f9defbd`, 2026-12-06; the 0.10.0
+  app code, `edge` adds docs only after it): brings #156 (deps), #158 (0.10.0 release prep),
+  #160 (Now printing on the second plate of a split part) and #162. Migration
+  `0007_plate_part_pieces` (`build_plates.part_pieces`, default `{}`; journal 7 → 8).
+  Rehearsal on a copy of the real database: 40 tables, all other row counts equal, integrity
+  and FK ok, all 48 plates `{}`; live the same after the swap. Health ok, sign-in page and
+  `get-session` answer on both addresses. Not checked signed in. Rollback: stop, restore
+  `tmt-backup-pre-r76.db` (move aside -wal/-shm), re-tag `r75` as `test`.
+- **r75** (published `sha-6464246` = `edge` 6464246 = #155 "Uploaded plates show their own
+  sliced time and grams; a part on two plates counts once", digest
+  `sha256:ece9f31d29eb…2c6d3cc6`, 2026-12-06): brings #151 (a part listed under every plate
+  that holds it), #137 (better-auth 1.7.29), #154 (Klipper options verified on COSMOS) and
+  #155. No migration. Live: health ok, integrity ok, sign-in page and `get-session` answer on
+  both addresses, a cross-origin sign-in POST is refused (403). Rollback: stop, re-tag `r74`
+  as `test` (backup `tmt-backup-pre-r75.db`).
 - **r74** (published `sha-a9683df` = `edge` a9683df = #150 "Printers: change connection type,
   Centauri Carbon (COSMOS), chamber temperature", digest `sha256:1e8849520864…60423b30683`,
   2026-12-06; `edge` 1f33de5 adds docs only): change connection type on an existing printer,

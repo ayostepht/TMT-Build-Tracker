@@ -27,9 +27,8 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   `fixtures/v0.9.4/schema.sql` says; a small script for it would save time. Open after the
   two fixes: a live linked job whose plate holds no Printing part has no card; no e2e spec
   covers a running job on the second plate of a split part; the Help page does not describe
-  the pieces-per-plate picker. Not deployed: the test copy still runs r74 (`edge` a9683df)
-  and needs #151, #155, #160 and #162 (ask the maintainer; migration 0007 means backup and
-  rehearsal first); the hosted edition needs #155, #160 and #162 ported (#151 is there as
+  the pieces-per-plate picker. On the test copy since r76 (`edge` 06a0317, 2026-12-06, migration
+  0007 rehearsed on a copy of the real database); the hosted edition needs #155, #160 and #162 ported (#151 is there as
   its #57).
 - **Sessions may message each other without a prompt (maintainer, 2026-12-06).**
   `.claude/settings.json` allows `mcp__claude-code-remote__send_message` (and `npm run lint`)
@@ -37,8 +36,7 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   fix sessions bring it questions.
 - **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
   plates. **Merged: #151** (c44c520, into `edge`; no migration): the Print tab by plate lists
-  the part under every plate that holds it. Left for #151: deploy to the test copy (the
-  maintainer said yes, 2026-12-06; from the Unraid session) and the port to the hosted
+  the part under every plate that holds it. On the test copy since r75. Left for #151: the port to the hosted
   edition (the maintainer said yes; a suggested task with the brief was queued for them, the
   diff of #151 is the whole port). **Merged: #155** (6464246, into `edge`; no migration): each uploaded plate shows
   its own sliced time and grams. "Keep my plates" used to learn only a total per part, which
@@ -46,8 +44,7 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   it now also writes the file plate's own figures onto the matching uploaded plate
   (`server/builds/plates.ts`), and a part on several figure-less plates counts its grams once
   (`domain/accounting.ts`). Verifier gate, security review (no findings) and CI passed;
-  `e2e/plate-time.spec.ts` now expects the slicer's time on such a plate. Left: deploy with
-  #151 (not on the test copy yet), then the maintainer uploads their sliced file once more
+  `e2e/plate-time.spec.ts` now expects the slicer's time on such a plate. On the test copy since r75. Left: the maintainer uploads their sliced file once more
   (either option) and checks plates 15 and 24; port #155 to the hosted edition too. On hold
   (maintainer, 2026-12-06): plates recording which pieces of a part they carry (design and
   the maintainer's answers in STATUS "A part on several plates").
@@ -155,7 +152,7 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - **0.9.3 released** 2026-11-19: tag `v0.9.3` on `main` a64fa26; `latest`, `0.9.3`, `0.9` and
   `sha-a64fa26` share one digest (checked 2026-11-20). Recorded in STATUS item 0. Contents:
   Spoolman filaments (#71, #77, #81 fixes #79), #74, #76, #80, resource limits (#82, #84).
-- **Test copy:** r74 = `edge` a9683df (0.9.4 plus everything merged up to #150; no migration) deployed 2026-12-06 (r73 = a78c188 with #148 earlier the same day; r72 = ca79efc with #144 on 2026-12-05; r71 = 70db451 with #139 and #140 on 2026-12-04; r70 = f9b7cc1 with #124 to #136 on 2026-12-03; r69 = 0f432ad with #122 on 2026-11-23; r68 = 48c1f8f earlier the same day, with migrations 0005 and 0006 rehearsed on a copy of the real database; r67 = fbd401d and r66 = 76a65c0 on 2026-11-22; r64 = 7efeb4d with migration 0004, rehearsed on a copy of the real database, 2026-11-20); see
+- **Test copy:** r76 = `edge` 06a0317 (the 0.10.0 app code; migration 0007, rehearsed on a copy of the real database) deployed 2026-12-06 (r75 = 6464246 with #151, #137, #154 and #155 earlier the same day; r74 = a9683df with #150 the same day; r73 = a78c188 with #148 earlier the same day; r72 = ca79efc with #144 on 2026-12-05; r71 = 70db451 with #139 and #140 on 2026-12-04; r70 = f9b7cc1 with #124 to #136 on 2026-12-03; r69 = 0f432ad with #122 on 2026-11-23; r68 = 48c1f8f earlier the same day, with migrations 0005 and 0006 rehearsed on a copy of the real database; r67 = fbd401d and r66 = 76a65c0 on 2026-11-22; r64 = 7efeb4d with migration 0004, rehearsed on a copy of the real database, 2026-11-20); see
   `docs/dev/CHANGELOG.md`. The maintainer confirmed the #79 Spare figures on real data.
 - **Spoolman (#59)** is complete and closed.
 - **Merged into `edge` 2026-11-20, on the test copy since r64:**
@@ -292,8 +289,9 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   reading of sliced 3MF files over the upload limit with a stall watchdog on uploads (its
   #50): here the limit is 1024 MB, so only the size pre-check and the no-stall handling
   would matter. Offer it to the maintainer.
-- **Next step:** the maintainer tries r74 on the test copy (`edge` a9683df, deployed
-  2026-12-06): switch the old CC1 entry to "Centauri Carbon (COSMOS)", Test connection, the
+- **Next step:** the maintainer tries r76 on the test copy (`edge` 06a0317, deployed
+  2026-12-06): upload their sliced file once more and check plates 15 and 24 (#155), assign
+  pieces per plate for Harness and Straps with "Pieces on this plate…" (#162); also switch the old CC1 entry to "Centauri Carbon (COSMOS)", Test connection, the
   camera tile and a linked print (see "Centauri Carbon on COSMOS" above); per-printer Spoolman
   with their real Spoolman (see "Spoolman per printer" above). Also still open from r70 (`edge` f9b7cc1): mapping an upload plate to a custom part (#136), the upload review default and
   started warning (#129), whether the build total time is right after a print template (#130),
