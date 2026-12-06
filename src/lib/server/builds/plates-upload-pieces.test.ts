@@ -255,12 +255,15 @@ describe('plates the app arranges itself', () => {
 		const mine = v.plates.filter((p) => p.parts.includes('harness'));
 		expect(platePieces(v, mine[0], 'harness')).toEqual([0, 2, 3, 6]);
 	});
-	it('writes nothing when a piece (Buckle Holder x5) is cut over both plates: the part counts whole', () => {
+	it('reference bed 256 x 256: the Buckle Holder x5 (1 + 4 copies) goes with the plate holding most', () => {
 		const id = bedBuild(256, 256);
 		arrangeForPrinter(db, id, 'owner', {});
 		const h = harnessRows(id);
 		expect(h).toHaveLength(2);
-		expect(h).toEqual([{}, {}]);
+		// every piece on exactly one plate
+		const all = h.flatMap((r) => r.harness ?? []).sort((a, b) => a - b);
+		expect(all).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+		expect(h).toEqual([{ harness: [0, 1, 4, 8] }, { harness: [2, 3, 5, 6, 7] }]);
 	});
 	it('writes nothing when the harness is on one plate', () => {
 		const id = bedBuild(600, 600);

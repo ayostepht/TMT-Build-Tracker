@@ -6,9 +6,8 @@
  * two lists come from different sources, so the link is by name, and only when it is exact: every footprint
  * piece reads like exactly one component and the other way round (same count, one to one). Anything less
  * (a footprint of a different shape, a name that matches nothing or two components) writes nothing for that
- * part: it stays whole, as before. A part whose pieces land on one plate, a piece that is cut over two
- * plates (copies of "Buckle Holder ×5" on both), or a plate that is printed several times writes nothing
- * either (`validatePartPieces` is the judge).
+ * part: it stays whole, as before. A part whose pieces land on one plate, a plate left with no piece (it only held minority copies of a piece cut over plates), or a
+ * plate that is printed several times writes nothing either (`validatePartPieces` is the judge).
  */
 import { normalizeName } from './plates-match.ts';
 import { asPartLike } from './upload-pieces.ts';
@@ -62,12 +61,24 @@ export function arrangedPartPieces(
 			part.components
 		);
 		if (!map) continue;
+		// copies of each component per plate; a piece cut over several plates (Buckle Holder ×5) goes to the
+		// plate holding most copies, a tie to the lower plate number
+		const copies = new Map<number, Map<number, number>>();
+		for (const pl of holding)
+			for (const it of pl.items) {
+				const c = it.slug === part.slug ? map[it.piece] : undefined;
+				if (c === undefined) continue;
+				const per = copies.get(c) ?? new Map<number, number>();
+				per.set(pl.number, (per.get(pl.number) ?? 0) + 1);
+				copies.set(c, per);
+			}
 		const proposal: PiecesProposal = {};
-		for (const pl of holding) {
-			const set = new Set<number>();
-			for (const it of pl.items)
-				if (it.slug === part.slug && map[it.piece] !== undefined) set.add(map[it.piece]);
-			(proposal[pl.number] ??= {})[part.slug] = [...set].sort((a, b) => a - b);
+		for (const pl of holding) (proposal[pl.number] ??= {})[part.slug] = [];
+		for (const [c, per] of [...copies].sort((x, y) => x[0] - y[0])) {
+			let best: number | null = null;
+			for (const [n, k] of per)
+				if (best === null || k > per.get(best)! || (k === per.get(best)! && n < best)) best = n;
+			if (best !== null) proposal[best][part.slug].push(c);
 		}
 		const ok = validatePartPieces(
 			{

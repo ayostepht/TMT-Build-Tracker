@@ -49,16 +49,29 @@ describe('arrangedPartPieces', () => {
 	it('nothing for a part on one plate', () => {
 		expect(arrangedPartPieces([plate(1, [0, 1, 2, 3])], [part], fps())).toEqual({});
 	});
-	it('nothing when the names do not pair, or a piece is cut over two plates', () => {
+	it('nothing when the names do not pair', () => {
 		expect(
 			arrangedPartPieces([plate(1, [0, 1]), plate(2, [2, 3])], [part], fps(['a', 'b', 'c', 'd']))
 		).toEqual({});
-		expect(arrangedPartPieces([plate(1, [0, 1, 2]), plate(2, [2, 3])], [part], fps())).toEqual({});
 	});
 	it('nothing when a plate is printed several times, or the part has no footprint', () => {
 		expect(
 			arrangedPartPieces([plate(1, [0, 1, 2]), plate(2, [3], { runs: 2 })], [part], fps())
 		).toEqual({});
 		expect(arrangedPartPieces([plate(1, [0, 1, 2]), plate(2, [3])], [part], new Map())).toEqual({});
+	});
+
+	it('a piece cut over plates goes to the plate with most copies; a tie to the lower plate', () => {
+		// Buckle Holder (footprint 2): 1 copy on plate 1, 4 on plate 2
+		const out = arrangedPartPieces([plate(1, [0, 1, 2]), plate(2, [2, 2, 2, 2, 3])], [part], fps());
+		expect(out).toEqual({ 1: { harness: [0, 1] }, 2: { harness: [2, 3] } });
+		const tie = arrangedPartPieces([plate(1, [0, 2, 2]), plate(2, [2, 2, 3, 1])], [part], fps());
+		expect(tie).toEqual({ 1: { harness: [0, 2] }, 2: { harness: [1, 3] } });
+	});
+	it('nothing when a plate is left with no piece after that', () => {
+		// plate 2 holds only one minority copy of the Buckle Holder
+		expect(arrangedPartPieces([plate(1, [0, 1, 2, 2, 3]), plate(2, [2])], [part], fps())).toEqual(
+			{}
+		);
 	});
 });
