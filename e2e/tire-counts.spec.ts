@@ -114,6 +114,8 @@ test.describe('Tires: how many pieces in this print', () => {
 		await openPrint(page, buildId, TIRE_PLATE);
 		await expect(tires(page)).toHaveAttribute('data-s', 'To print');
 		await expect(tag(page)).toHaveText(`0/${N} pieces`);
+		// the plate heading counts pieces too, not "0/1 printed" next to "Print twice"
+		await expect(head(page, TIRE_PLATE).locator('h2 + .meta')).toHaveText(`0/${N} pieces`);
 		const v0 = await view(page, buildId);
 		expect(v0.plates.find((p) => p.number === TIRE_PLATE)?.parts).toEqual([TIRES]);
 

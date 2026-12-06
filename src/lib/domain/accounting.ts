@@ -246,7 +246,7 @@ export function linkedAppRunGrams(
 // ---- Grams: one source order for parts, plates and units ---------------------------------------
 //
 // Part  (total for ALL copies): typed (`PartState.manualGrams`) > your slice (`partProfiles`,
-//        grams per copy x the part's quantity) > MakeGood BOM (`PartDef.bomGrams` is already the
+//        grams per copy x the part's quantity, or the copies the file printed when it has none) > MakeGood BOM (`PartDef.bomGrams` is already the
 //        total for all copies; never multiply it by qty again).
 // Plate (per run): typed plate grams > sliced file (`filamentGrams`, or the build's own slice on
 //        arranged plates) > the sum of its parts. A typed plate total wins for that plate; the
@@ -296,11 +296,14 @@ export function partGrams(view: BuildView, slug: string): GramsInfo {
 	if (bySlicer && plate?.gramsSource === 'user') return perRunOf(bySlicer, 'user');
 	if (typedHere) return make(typedHere, 'user');
 	if (bySlicer) return perRunOf(bySlicer, 'file');
-	const learned = Object.values(view.partProfiles?.[slug]?.gramsByRole ?? {}).reduce(
+	const profile = view.partProfiles?.[slug];
+	const learned = Object.values(profile?.gramsByRole ?? {}).reduce(
 		(a, g) => a + (g > 0 ? g : 0),
 		0
 	);
-	if (learned > 0) return make(learned * Math.max(1, part.qty ?? 1), 'slice');
+	// A part without a quantity of its own (the tires) is as many copies as the file printed, the same
+	// multiplier the time model uses; a lone "per copy" figure would show one print of a two-print file.
+	if (learned > 0) return make(learned * Math.max(1, part.qty ?? profile?.copies ?? 1), 'slice');
 	const bom = positive(part.bomGrams);
 	if (bom) return make(bom, 'bom');
 	return none;

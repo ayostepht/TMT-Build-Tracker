@@ -125,6 +125,7 @@
 	{#if copies}
 		<CopiesCountSheet
 			bind:open={countOpen}
+			testid="copies-pick-exp"
 			view={ctx.view}
 			plateNumber={exp.plateNumber}
 			initial={howMany}

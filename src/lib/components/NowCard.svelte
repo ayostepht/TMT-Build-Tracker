@@ -178,7 +178,7 @@
 		{/each}
 	</div>
 	{#if copies}
-		<p class="nc-pieces" data-testid="now-copies">
+		<p class="nc-pieces" data-testid="now-pieces">
 			<strong>{copiesOn} of {copies.of} pieces</strong>
 			{#if ctx.canEdit}
 				·
@@ -193,6 +193,7 @@
 		{#if ctx.canEdit}
 			<CopiesCountSheet
 				bind:open={changeOpen}
+				testid="copies-pick-change"
 				view={ctx.view}
 				plateNumber={item.plate}
 				initial={copiesOn}

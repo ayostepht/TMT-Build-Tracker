@@ -17,6 +17,7 @@
 		plateNumber,
 		initial = null,
 		confirmText,
+		testid = 'copies-pick',
 		onpick
 	}: {
 		open?: boolean;
@@ -26,6 +27,8 @@
 		initial?: number | null;
 		/** Wording of the confirm button, e.g. "Link 2 of 16 tires" (`noun`: the part's name, lower case). */
 		confirmText: (n: number, of: number, noun: string) => string;
+		/** Test id prefix: every place that mounts one has its own (`copies-pick-link`, `-change`, `-log`, `-exp`). */
+		testid?: string;
 		onpick: (count: number, comps: number[], all: boolean) => void;
 	} = $props();
 
@@ -49,7 +52,7 @@
 		{items}
 		{initial}
 		confirmText={(n, of) => confirmText(n, of, part.name.toLowerCase())}
-		testid="copies-pick"
+		{testid}
 		onprint={(picked) => onpick(picked.length, picked.map(Number), picked.length === c.left.length)}
 	/>
 {/if}

@@ -113,6 +113,7 @@
 	{#if counting !== null}
 		<CopiesCountSheet
 			bind:open={countOpen}
+			testid="copies-pick-link"
 			view={ctx.view}
 			plateNumber={counting}
 			confirmText={(n, of, noun) => `Link ${n} of ${of} ${noun}`}

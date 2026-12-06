@@ -390,6 +390,7 @@
 	{#if countLog}
 		<CopiesCountSheet
 			bind:open={countLogOpen}
+			testid="copies-pick-log"
 			view={ctx.view}
 			plateNumber={plate.number}
 			confirmText={(n, of, noun) =>
