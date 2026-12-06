@@ -62,7 +62,7 @@ export const POST: RequestHandler = (event) =>
 				message: hosted ? HOSTED_CAMERA_FAILURE : 'No camera found for this printer.'
 			};
 		try {
-			const jpg = await grabFrame(src, {}, testEnabler(cfg));
+			const jpg = await grabFrame(src, {}, testEnabler(cfg, src.origin));
 			return {
 				works: true,
 				image: `data:image/jpeg;base64,${jpg.toString('base64')}`,

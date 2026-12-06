@@ -14,6 +14,8 @@ const LINK = 'https://shared-e2eintegr12345678.octoeverywhere.com';
 const CARDS = [
 	'elegoo-lan',
 	'klipper-lan',
+	'snapmaker-u1-lan',
+	'centauri-cosmos-lan',
 	'octoprint-lan',
 	'bambu-lan',
 	'octoeverywhere',
@@ -50,12 +52,16 @@ test('the chooser renders every option from the options endpoint with its two la
 	for (const id of CARDS) await expect(page.getByTestId(`option-${id}`)).toBeVisible();
 	await expect(chooser.locator('button[data-testid^="option-"]')).toHaveCount(CARDS.length);
 
-	// One quiet "Experimental" tag, exactly on the three LAN options that are not verified.
+	// One quiet "Experimental" tag, exactly on the two LAN options that are not verified.
 	const experimental = opts.connectionOptions
 		.filter((o) => o.group === 'lan' && !o.verifiedOnHardware)
 		.map((o) => o.key);
-	expect(experimental.sort()).toEqual(['bambu-lan', 'klipper-lan', 'octoprint-lan']);
-	await expect(chooser.getByTestId('experimental-tag')).toHaveCount(3);
+	expect(experimental.sort()).toEqual(['bambu-lan', 'octoprint-lan']);
+	await expect(chooser.getByTestId('experimental-tag')).toHaveCount(2);
+	// The Snapmaker U1, Klipper and the Centauri Carbon (COSMOS) have been run on real printers: no tag.
+	for (const id of ['snapmaker-u1-lan', 'klipper-lan', 'centauri-cosmos-lan']) {
+		await expect(page.getByTestId(`option-${id}`).getByTestId('experimental-tag')).toHaveCount(0);
+	}
 	for (const id of CARDS) {
 		const row = page.getByTestId(`option-${id}`);
 		await expect(row.getByTestId('experimental-tag')).toHaveCount(
@@ -103,6 +109,12 @@ test('the chooser renders every option from the options endpoint with its two la
 	// The whole chooser fits one desktop screen.
 	const box = (await chooser.boundingBox())!;
 	expect(box.y + box.height).toBeLessThanOrEqual(900);
+	if (process.env.TMT_SHOT_DIR) {
+		await page.screenshot({
+			path: `${process.env.TMT_SHOT_DIR}/chooser-1440-light.png`,
+			fullPage: true
+		});
+	}
 	await page.setViewportSize({ width: 390, height: 844 });
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	await page.getByRole('button', { name: 'Cancel' }).first().click();
@@ -163,6 +175,14 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	});
 	await cancel();
 
+	await open('snapmaker-u1-lan');
+	await has('pf-host', 'pf-port', 'pf-apiKey', 'pf-camera-url');
+	await hasNot('pf-shareLink', 'pf-mainboardId', 'pf-discover', 'pf-accessCode');
+	await expect(page.getByTestId('pf-apiKey')).not.toHaveAttribute('required', '');
+	await expect(page.getByLabel('Model (optional)').locator('option:checked')).toHaveText('U1');
+	await steps(/#snapmaker-u1$/);
+	await cancel();
+
 	await open('octoprint-lan');
 	await has('pf-host', 'pf-port', 'pf-apiKey');
 	await expect(page.getByTestId('pf-apiKey')).toHaveAttribute('required', '');
@@ -198,12 +218,8 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	});
 	await hasNot('pf-experimental'); // Elegoo has been run on a real printer
 	await type.selectOption({ label: 'Klipper' });
-	await has('pf-shareLink', 'pf-apiKey', 'pf-experimental');
-	await expect(page.getByTestId('pf-experimental')).toContainText('Experimental');
-	await expect(page.getByTestId('pf-experimental').getByRole('link')).toHaveAttribute(
-		'href',
-		/\/issues\/new\?template=printer-report\.yml$/
-	);
+	await has('pf-shareLink', 'pf-apiKey');
+	await hasNot('pf-experimental'); // Klipper through a link has been run on a real printer
 	await expect(page.getByTestId('pf-apiKey')).not.toHaveAttribute('required', '');
 	await steps(/#klipper-moonraker-through-an-octoeverywhere-shared-link$/);
 	await page.screenshot({
@@ -212,6 +228,11 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	});
 	await type.selectOption({ label: 'OctoPrint' });
 	await has('pf-experimental');
+	await expect(page.getByTestId('pf-experimental')).toContainText('Experimental');
+	await expect(page.getByTestId('pf-experimental').getByRole('link')).toHaveAttribute(
+		'href',
+		/\/issues\/new\?template=printer-report\.yml$/
+	);
 	await expect(page.getByTestId('pf-apiKey')).toHaveAttribute('required', '');
 	await steps(/#octoprint-through-an-octoeverywhere-shared-link$/);
 	await hasNot('pf-host');
@@ -321,6 +342,193 @@ test('a link printer of each type and a manual printer are created through the U
 	await page.getByTestId('remove-printer').first().click();
 	await page.getByTestId('ask-confirm').click();
 	await expect(rows).toHaveCount(3);
+});
+
+test('an Elegoo printer is switched to Centauri Carbon (COSMOS) and keeps its row', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	const shots = process.env.TMT_SHOT_DIR;
+	await page.setViewportSize({ width: 390, height: 844 });
+	const { chapterUrl } = await ownerWithBuild(page, 'ig-switch');
+	await gotoIntegrations(page, chapterUrl);
+	await page.getByTestId('add-printer').click();
+	await page.getByTestId('option-elegoo-lan').click();
+	await page.getByLabel('Name', { exact: true }).fill('Shop Centauri');
+	await page.getByTestId('pf-host').fill('127.0.0.1');
+	await page.getByTestId('pf-port').fill('3030');
+	await page.getByLabel('Model (optional)').selectOption({ label: 'Centauri Carbon' });
+	await page.getByTestId('pf-enabled').uncheck(); // saved paused: never dialled
+	await page.getByTestId('pf-save').click();
+	const row = page.getByTestId('printer-row').filter({ hasText: 'Shop Centauri' });
+	await expect(row.getByTestId('row-connection')).toHaveText('Elegoo · on your network');
+	const orgs = (await (await page.request.get('/api/auth/organization/list')).json()) as {
+		id: string;
+	}[];
+	type Listed = { id: string; name: string; port: number | null; identifiers: object };
+	const list = async () => {
+		for (const o of orgs) {
+			const j = (await (await page.request.get(`/api/printers?org=${o.id}`)).json()) as {
+				printers?: Listed[];
+			};
+			const p = j.printers?.find((x) => x.name === 'Shop Centauri');
+			if (p) return p;
+		}
+		throw new Error('printer not listed');
+	};
+	const before = await list();
+	expect(before.port).toBe(3030);
+
+	// The type can only change on purpose: a button first, then a list, then a plain warning.
+	await row.getByTestId('edit-printer').click();
+	await expect(page.getByTestId('pf-switch-type')).toHaveCount(0);
+	await expect(page.getByTestId('pf-type-now')).toHaveText('Elegoo · on your network');
+	await page.getByTestId('pf-switch-start').click();
+	await expect(page.getByTestId('pf-switch-note')).toHaveCount(0);
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'Centauri Carbon (COSMOS)' });
+	await expect(page.getByTestId('pf-switch-note')).toContainText(
+		'Enter the connection details again'
+	);
+	await expect(page.getByTestId('pf-switch-note')).toContainText(
+		'keeps its name, print history, plate links and Spoolman choice'
+	);
+	await expect(page.getByTestId('pf-switch-experimental')).toHaveCount(0); // COSMOS has been run on a real printer
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'OctoPrint' });
+	await expect(page.getByTestId('pf-switch-experimental')).toBeVisible();
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'Centauri Carbon (COSMOS)' });
+	await expect(page.getByTestId('pf-steps')).toContainText('COSMOS');
+	await expect(page.getByTestId('pf-port')).toHaveValue(''); // the SDCP port is not carried over
+	await expect(page.getByTestId('pf-port')).toHaveAttribute('placeholder', '7125');
+	await expect(page.getByTestId('pf-mainboardId')).toHaveCount(0);
+	await expect(page.getByTestId('pf-discover')).toHaveCount(0);
+	if (shots) {
+		await page.screenshot({ path: `${shots}/edit-switch-390-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.screenshot({ path: `${shots}/edit-switch-1440-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 390, height: 844 });
+	}
+	// Undo, then do it for real.
+	await page.getByTestId('pf-switch-undo').click();
+	await expect(page.getByTestId('pf-type-now')).toHaveText('Elegoo · on your network');
+	await expect(page.getByTestId('pf-port')).toHaveValue('3030');
+	await page.getByTestId('pf-switch-start').click();
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'Centauri Carbon (COSMOS)' });
+	await page.getByTestId('pf-save').click();
+	await expect(page.getByTestId('printer-form')).toHaveCount(0);
+	await expect(row.getByTestId('row-connection')).toHaveText(
+		'Centauri Carbon (COSMOS) · on your network'
+	);
+	const after = await list();
+	expect(after.id).toBe(before.id);
+	expect(after.port).toBeNull();
+	expect(after.identifiers).toEqual({ profile: 'centauri-carbon-cosmos' });
+	await row.getByTestId('edit-printer').click();
+	await expect(page.getByTestId('pf-type-now')).toHaveText(
+		'Centauri Carbon (COSMOS) · on your network'
+	);
+	await expect(page.getByLabel('Model (optional)').locator('option:checked')).toHaveText(
+		'Centauri Carbon'
+	);
+	// "Not connected" is offered too: details dropped, the row kept; and back to a connection.
+	await page.getByTestId('pf-switch-start').click();
+	await expect(page.getByTestId('pf-switch-type').locator('option')).toContainText([
+		'Elegoo on your network',
+		'Not connected'
+	]);
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'Not connected' });
+	await expect(page.getByTestId('pf-switch-text')).toContainText('will no longer be contacted');
+	await expect(page.getByTestId('pf-host')).toHaveCount(0);
+	if (shots) {
+		await page.screenshot({ path: `${shots}/switch-not-connected-390-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.screenshot({ path: `${shots}/switch-not-connected-1440-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 390, height: 844 });
+	}
+	await page.getByTestId('pf-save').click();
+	await expect(page.getByTestId('printer-form')).toHaveCount(0);
+	await expect(row.getByTestId('row-connection')).toHaveText('Not connected');
+	expect((await list()).id).toBe(before.id);
+	await row.getByTestId('edit-printer').click();
+	await page.getByTestId('pf-switch-start').click();
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'Centauri Carbon (COSMOS)' });
+	await page.getByTestId('pf-host').fill('127.0.0.1');
+	await page.getByTestId('pf-enabled').uncheck();
+	await page.getByTestId('pf-save').click();
+	await expect(row.getByTestId('row-connection')).toHaveText(
+		'Centauri Carbon (COSMOS) · on your network'
+	);
+	expect((await list()).id).toBe(before.id);
+});
+
+test('an OctoEverywhere link printer switches to another link type and reuses its saved link', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	const shots = process.env.TMT_SHOT_DIR;
+	await page.setViewportSize({ width: 390, height: 844 });
+	const { chapterUrl } = await ownerWithBuild(page, 'ig-linkswitch');
+	await gotoIntegrations(page, chapterUrl);
+	await page.getByTestId('add-printer').click();
+	await page.getByTestId('option-octoeverywhere').click();
+	await page.getByTestId('pf-link-type').selectOption({ label: 'Elegoo' });
+	await page.getByLabel('Name', { exact: true }).fill('Link Centauri');
+	await page.getByTestId('pf-shareLink').fill(LINK);
+	await page.getByTestId('pf-enabled').uncheck(); // never dialled
+	await page.getByTestId('pf-save').click();
+	const row = page.getByTestId('printer-row').filter({ hasText: 'Link Centauri' });
+	await expect(row.getByTestId('row-connection')).toHaveText('Elegoo · OctoEverywhere link');
+
+	await row.getByTestId('edit-printer').click();
+	await page.getByTestId('pf-switch-start').click();
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'OctoEverywhere link (Klipper)' });
+	await expect(page.getByTestId('pf-switch-text')).toContainText(
+		'the saved OctoEverywhere link is reused unless you paste a new one'
+	);
+	await expect(page.getByTestId('pf-shareLink')).toHaveAttribute(
+		'placeholder',
+		/Saved link is reused/
+	);
+	await expect(page.getByTestId('pf-shareLink')).not.toHaveAttribute('required', '');
+	if (shots) {
+		await page.screenshot({ path: `${shots}/switch-link-390-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.screenshot({ path: `${shots}/switch-link-1440-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 390, height: 844 });
+	}
+	await page.getByTestId('pf-save').click();
+	await expect(page.getByTestId('printer-form')).toHaveCount(0);
+	await expect(row.getByTestId('row-connection')).toHaveText('Klipper · OctoEverywhere link');
+	// the link was kept (the form still says "Saved"), and never sent back
+	await row.getByTestId('edit-printer').click();
+	await expect(page.getByTestId('pf-shareLink')).toHaveAttribute('placeholder', /Saved/);
+	await expect(page.getByTestId('pf-shareLink')).toHaveValue('');
+	expect(await page.content()).not.toContain('e2eintegr');
+	await page.getByTestId('printer-form').getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('a Snapmaker U1 is added, listed and edited as the U1, not as generic Klipper', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const { chapterUrl } = await ownerWithBuild(page, 'ig-u1');
+	await gotoIntegrations(page, chapterUrl);
+	await page.getByTestId('add-printer').click();
+	await page.getByTestId('option-snapmaker-u1-lan').click();
+	await expect(page.getByTestId('pf-steps')).toContainText('Stock firmware works');
+	await page.getByLabel('Name', { exact: true }).fill('Bench U1');
+	await page.getByTestId('pf-host').fill('127.0.0.1');
+	// Saved disabled: never dialled.
+	await page.getByTestId('pf-enabled').uncheck();
+	await page.getByTestId('pf-save').click();
+	await expect(page.getByTestId('printer-form')).toHaveCount(0);
+	const row = page.getByTestId('printer-row').filter({ hasText: 'Bench U1' });
+	await expect(row.getByTestId('row-connection')).toHaveText('Snapmaker U1 · on your network');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+	await row.getByTestId('edit-printer').click();
+	await expect(page.getByTestId('printer-form')).toBeVisible();
+	await expect(page.getByTestId('pf-steps')).toContainText('Stock firmware works');
+	await expect(page.getByLabel('Model (optional)').locator('option:checked')).toHaveText('U1');
+	await page.getByTestId('printer-form').getByRole('button', { name: 'Cancel' }).click();
 });
 
 test('a viewer sees the printers but no add, edit or remove controls', async ({

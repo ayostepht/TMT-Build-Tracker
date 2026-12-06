@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import {
 		fmtRemaining,
-		PRINTER_KIND_INFO,
+		printerTypeLabel,
 		type PrinterPublic,
 		type PrinterStatus
 	} from '#lib/printers/status.ts';
@@ -20,6 +20,7 @@
 	}: {
 		printer: Pick<PrinterPublic, 'name' | 'kind' | 'enabled' | 'lastSeenAt' | 'status'> & {
 			blocked?: string | null;
+			identifiers?: Record<string, string>;
 		};
 		status?: PrinterStatus | null;
 		compact?: boolean;
@@ -72,7 +73,7 @@
 	<header>
 		<div>
 			<h3>{printer.name}</h3>
-			{#if !manual}<span class="kind">{PRINTER_KIND_INFO[printer.kind].label}</span>{/if}
+			{#if !manual}<span class="kind">{printerTypeLabel(printer)}</span>{/if}
 		</div>
 		<span class="ds-badge ds-badge--sm {TONE[state] ?? ''}" data-testid="printer-state"
 			>{LABEL[state]}</span
@@ -107,6 +108,7 @@
 			</div>{/if}
 		<div class="facts">
 			{#if s.layer !== undefined && s.totalLayers}<span>Layer {s.layer} / {s.totalLayers}</span
+				>{:else if s.totalLayers}<span data-testid="printer-layers">{s.totalLayers} layers</span
 				>{/if}
 			{#if s.remainingSec !== undefined && s.state !== 'done'}<span data-testid="printer-left"
 					>{fmtRemaining(s.remainingSec)} left</span
@@ -121,7 +123,17 @@
 
 	{#if !compact && !printer.blocked && s && s.state !== 'offline'}
 		<div class="temps">
-			{#if t(s.nozzleC)}<span title="Nozzle">Nozzle {t(s.nozzleC)}</span>{/if}
+			{#if s.nozzles && s.nozzles.length > 1}
+				{#each s.nozzles as n, i (i)}
+					<span
+						class="noz"
+						class:act={n.active}
+						title="Nozzle T{i + 1}{n.active ? ' (in use)' : ''}"
+						data-testid="printer-nozzle"
+						data-active={n.active ? 'true' : 'false'}>T{i + 1} {n.c == null ? '–' : t(n.c)}</span
+					>
+				{/each}
+			{:else if t(s.nozzleC)}<span title="Nozzle">Nozzle {t(s.nozzleC)}</span>{/if}
 			{#if t(s.bedC)}<span title="Bed">Bed {t(s.bedC)}</span>{/if}
 			{#if t(s.chamberC)}<span title="Chamber">Chamber {t(s.chamberC)}</span>{/if}
 		</div>
@@ -226,6 +238,10 @@
 		gap: var(--sp-2) var(--sp-7);
 		font-size: var(--fs-sm);
 		color: var(--muted);
+	}
+	.noz.act {
+		color: var(--ink);
+		font-weight: 600;
 	}
 	.slot {
 		display: inline-flex;

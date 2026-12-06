@@ -3,7 +3,11 @@ import { readCached } from '../spoolman/cache';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
 	applyRun,
+	betweenRuns,
+	expandPlateRun,
 	MAX_PIECES,
+	platePieces,
+	splitPlates,
 	pieceListError,
 	piecesLeft,
 	printingPieces,
@@ -36,6 +40,7 @@ import { ApiError, buildAccess, requireEditor, requireOwner } from '../access';
 import type { Db } from '../db';
 import {
 	activity,
+	buildCustomPieces,
 	buildFilaments,
 	buildPlates,
 	builds,
@@ -134,6 +139,7 @@ export function assertPiecePlate(view: BuildView, slug: string, plateNumber: num
 /**
  * Activity kinds a Studio draft may produce. Everything else (runs, part status, printing,
  * assembly, handoff, photos, spools, imports) is build tracking and is refused with a 400.
+ * "Not printing" and custom parts are allowed: they decide what the draft's estimate counts.
  */
 const DRAFT_KINDS = new Set([
 	'build.update',
@@ -143,7 +149,14 @@ const DRAFT_KINDS = new Set([
 	'build.move',
 	'build.promote',
 	'filament.update',
-	'plate.slicer'
+	'plate.slicer',
+	// "Not printing" and custom parts shape what a draft would print (its estimate); no logging.
+	'part.skip',
+	'part.restore',
+	'custom.add',
+	'custom.remove',
+	'custom.rename',
+	'custom.recolor'
 ]);
 export function draftAllows(kind: string): boolean {
 	return DRAFT_KINDS.has(kind) || kind.startsWith('design.') || kind.startsWith('plates.');
@@ -233,8 +246,9 @@ export function deleteBuild(db: Db, buildId: string, userId: string): void {
 }
 
 /**
- * Studio draft to tracked build: keeps the design, variants, printer, plates and uploaded
- * files. Setup counts as done up to the Export step (everything it asks for exists already), so
+ * Studio draft to tracked build: keeps the design, variants, printer, plates, uploaded
+ * files, "Not printing" parts and custom pieces (rows, plates, thumbnails, saved-part links).
+ * Only `kind` and the setup step change, so nothing is copied. Setup counts as done up to the Export step (everything it asks for exists already), so
  * the wizard opens there with every earlier step one click away.
  * Editors and owners. Writes a `build.promote` activity row.
  */
@@ -277,6 +291,105 @@ export function setPartStatus(
 				now,
 				typeof printedOn === 'string' ? { printedOn } : {}
 			)
+		};
+	});
+}
+
+/** Most slugs one skip / restore request may name. */
+export const MAX_SKIP_SLUGS = 200;
+
+/**
+ * "Not printing" (skip) or bring back (restore) parts of a build, on the caller's transaction:
+ * validates and writes `build_parts.skipped`, returns what changed, writes no activity row (the caller
+ * does, see `skipParts`; a custom-piece upload that replaces kit parts calls this inside its own
+ * mutation). Status, run history and the stored columns stay untouched: restoring brings the stored
+ * status back, never a recompute from runs.
+ *
+ * - skip: slugs must be active parts of the build (kit or custom); one that is Printing or on a live
+ *   printer job is refused with 409; one already skipped is ignored.
+ * - restore: slugs must be in `view.skipped`; one that is active already is ignored.
+ *
+ * `view` is the view loaded before this change. `changed` is empty when nothing needed doing.
+ */
+export function skipPartsTx(
+	tx: Db,
+	view: BuildView,
+	slugs: unknown,
+	skip: boolean,
+	now: Date = new Date()
+): { changed: string[]; names: string[]; plate?: { number: number; name: string } } {
+	if (!Array.isArray(slugs) || slugs.length === 0 || slugs.length > MAX_SKIP_SLUGS)
+		bad(`slugs must be a list of 1 to ${MAX_SKIP_SLUGS} parts`);
+	const wanted = [...new Set(slugs as unknown[])];
+	const skippedBy = new Map(view.skipped.map((s) => [s.slug, s]));
+	const changed: string[] = [];
+	for (const s of wanted) {
+		if (typeof s !== 'string' || s.length > PART_SLUG_MAX) bad('Unknown part');
+		if (skip) {
+			if (skippedBy.has(s)) continue;
+			if (!hasPart(view, s)) bad('Unknown part');
+			changed.push(s);
+		} else {
+			if (!skippedBy.has(s)) {
+				if (!hasPart(view, s)) bad('Unknown part');
+				continue;
+			}
+			changed.push(s);
+		}
+	}
+	if (skip && changed.length) {
+		const live = livePrintingSlugs(tx, view.build.id);
+		const nameOf = (s: string) => view.parts.find((p) => p.slug === s)?.name ?? s;
+		for (const s of changed)
+			if (view.state[s]?.status === 'Printing' || live.has(s))
+				throw new ApiError(
+					409,
+					`${nameOf(s)} is printing right now. Take it off the printer first.`
+				);
+	}
+	const named = (s: string) =>
+		skip ? (view.parts.find((p) => p.slug === s)?.name ?? s) : (skippedBy.get(s)?.name ?? s);
+	let plate: { number: number; name: string } | undefined;
+	if (changed.length > 1) {
+		const set = new Set(changed);
+		if (skip) {
+			const pl = view.plates.find(
+				(x) => x.parts.length === set.size && x.parts.every((s) => set.has(s))
+			);
+			if (pl) plate = { number: pl.number, name: pl.name };
+		} else {
+			const first = skippedBy.get(changed[0]);
+			const n = first?.plateNumber ?? null;
+			if (n !== null) {
+				const onPlate = view.skipped.filter((x) => x.plateNumber === n);
+				if (onPlate.length === set.size && onPlate.every((x) => set.has(x.slug)))
+					plate = { number: n, name: first?.plateName ?? '' };
+			}
+		}
+	}
+	if (changed.length)
+		applyPatches(
+			tx,
+			view.build.id,
+			changed.map((slug) => ({ slug, skipped: skip })),
+			now
+		);
+	return { changed, names: changed.map(named), ...(plate ? { plate } : {}) };
+}
+
+/**
+ * Body `{ slugs, skip }`: mark parts "Not printing" (`skip: true`) or bring them back (`false`).
+ * Editors and owners; drafts too (a part skipped in a draft is skipped when the draft is promoted).
+ */
+export function skipParts(db: Db, buildId: string, userId: string, body: unknown): void {
+	if (!isObj(body) || typeof body.skip !== 'boolean') bad('skip must be true or false');
+	const skip = body.skip;
+	mutateBuild(db, buildId, userId, (tx, view, now) => {
+		const r = skipPartsTx(tx, view, body.slugs, skip, now);
+		if (!r.changed.length) return { kind: skip ? 'part.skip' : 'part.restore', skip: true };
+		return {
+			kind: skip ? 'part.skip' : 'part.restore',
+			payload: { slugs: r.changed, names: r.names, ...(r.plate ? { plate: r.plate } : {}) }
 		};
 	});
 }
@@ -464,10 +577,47 @@ export function printingAction(db: Db, buildId: string, userId: string, body: un
 					// Every piece still to print is the whole-part print.
 					if (comps.length === piecesLeft(view, slug).length) comps = null;
 				}
+				// A plate-level start: a part split over plates prints only this plate's pieces, and not
+				// while another plate of the same part is on a printer (first version).
+				const plateNumber = optNum(body.plateNumber, 'plateNumber') ?? null;
+				if (plateNumber !== null) {
+					if (!view.plates.some((p) => p.number === plateNumber)) bad('Unknown plate');
+					for (const slug of slugs) {
+						if (!platePieces(view, plateNumber, slug)) continue;
+						const st = view.state[slug];
+						if (st.status === 'Printing' && !betweenRuns(view, slug)) {
+							const name = view.parts.find((p) => p.slug === slug)?.name ?? slug;
+							const on = printingPieces(view, slug);
+							const where = on
+								? splitPlates(view, slug).find((p) =>
+										platePieces(view, p, slug)!.some((i) => on.includes(i))
+									)
+								: null;
+							bad(
+								`${name} is already printing${where ? ` (plate ${where.number})` : ''}. Finish or take that print off the printer before starting plate ${plateNumber}.`
+							);
+						}
+					}
+				}
 				return {
 					kind: 'printing.start',
-					payload: { slugs, ...(comps ? { comps } : {}), ...(printer ? { printer } : {}) },
-					patches: startPrinting(view, slugs, now, liveJobStart(tx, buildId, slugs), comps)
+					payload: {
+						slugs,
+						// Only for a part split over plates: the sentence names the plate.
+						...(plateNumber !== null && slugs.some((s) => platePieces(view, plateNumber, s))
+							? { plateNumber }
+							: {}),
+						...(comps ? { comps } : {}),
+						...(printer ? { printer } : {})
+					},
+					patches: startPrinting(
+						view,
+						slugs,
+						now,
+						liveJobStart(tx, buildId, slugs),
+						comps,
+						plateNumber
+					)
 				};
 			}
 			case 'stop': {
@@ -701,23 +851,32 @@ function runOutcome(
 			};
 		}
 
-		const runId = insert(input, plannedSeconds);
+		// A plate print that carries a split part is logged as piece runs of that plate's pieces (plus
+		// one plate run for its other parts), with explicit piece lists (see `expandPlateRun`).
+		const rows = expandPlateRun(view, input);
+		const ids = rows.map((r, i) => insert(r, i === 0 ? plannedSeconds : null));
+		const runId = ids[0];
 		return {
 			runId,
-			runIds: [runId],
+			runIds: ids,
 			outcome: {
 				kind: 'run.add',
 				payload: {
 					runId,
+					...(ids.length > 1 ? { runIds: ids } : {}),
 					plateNumber,
-					partSlug,
-					partSlugs,
-					...(comps ? { comps } : {}),
+					partSlug: rows.length === 1 ? rows[0].partSlug : partSlug,
+					partSlugs: rows.length === 1 ? rows[0].partSlugs : partSlugs,
+					...(rows.length === 1 && rows[0].comps?.length
+						? { comps: rows[0].comps }
+						: comps
+							? { comps }
+							: {}),
 					grams: input.grams,
 					result: input.result,
 					...auto
 				},
-				patches: applyRun(view, input, now, { livePrinting: live })
+				patches: rows.flatMap((r) => applyRun(view, r, now, { livePrinting: live }))
 			}
 		};
 	}
@@ -974,7 +1133,9 @@ export function undoRun(
 		}
 		removed = rows.map((x) => x.id);
 		tx.delete(printRuns).where(inArray(printRuns.id, removed)).run();
-		const split = rows.length > 1;
+		// Two rows of different results are a Partial's halves; equal results are one plate print
+		// logged as a plate run plus piece runs of a split part.
+		const split = rows.length > 1 && rows.some((x) => x.result !== rows[0].result);
 		return {
 			kind: 'run.undo',
 			payload: split
@@ -987,14 +1148,23 @@ export function undoRun(
 						result: 'Partial',
 						split: true
 					}
-				: {
-						runId: r.id,
-						plateNumber: r.plateNumber,
-						partSlug: r.partSlug,
-						partSlugs: r.partSlugs,
-						...(r.comps?.length ? { comps: r.comps } : {}),
-						result: r.result
-					},
+				: rows.length > 1
+					? {
+							runId: r.id,
+							runIds: removed,
+							plateNumber: r.plateNumber,
+							partSlug: null,
+							partSlugs: allowed,
+							result: r.result
+						}
+					: {
+							runId: r.id,
+							plateNumber: r.plateNumber,
+							partSlug: r.partSlug,
+							partSlugs: r.partSlugs,
+							...(r.comps?.length ? { comps: r.comps } : {}),
+							result: r.result
+						},
 			patches
 		};
 	});
@@ -1028,6 +1198,11 @@ export function moveBuild(db: Db, buildId: string, userId: string, body: unknown
 		if (access.kind !== 'draft')
 			assertUnder(tx, 'buildsPerWorkspace', () => countBuilds(tx, targetId), { userId });
 		tx.update(builds).set({ organizationId: targetId }).where(eq(builds.id, buildId)).run();
+		// Saved parts belong to a workspace: a piece's link to one does not follow the build.
+		tx.update(buildCustomPieces)
+			.set({ libraryId: null })
+			.where(eq(buildCustomPieces.buildId, buildId))
+			.run();
 		// A kit copy owned by the personal workspace stays behind: the build goes back to the base kit.
 		const tpl = tx
 			.select({ id: builds.templateId })

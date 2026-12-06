@@ -11,9 +11,18 @@
 	import AskDialog from './AskDialog.svelte';
 	import { createAsk } from '#lib/client/ask.svelte.ts';
 	import { objectKey } from '#lib/domain/plates-match.ts';
+	import {
+		checkUploadPieces,
+		prefillPieces,
+		splitCandidates,
+		type MappedObject
+	} from '#lib/domain/upload-pieces.ts';
+	import { customMapProblems, soleCustomPart } from '#lib/domain/custom-map.ts';
 	import { planPlateParts, type PlatePartsPlan } from '#lib/domain/twins.ts';
 	import { inactiveSlugs, resolveChoices } from '#lib/domain/variants.ts';
 	import { fmt, fmtH } from '#lib/domain/index.ts';
+	import { startedSummary } from '#lib/domain/started.ts';
+	import { coverageText, uploadCoverage, type PlateUse } from '#lib/domain/upload-coverage.ts';
 	import type { BuildView, PartDef } from '#lib/domain/types.ts';
 
 	/**
@@ -45,6 +54,8 @@
 	let phase = $state<Phase>('pick');
 	let fileName = $state('');
 	let progress = $state(0);
+	/** 0..1 while a file over the server's limit is read on this device first; null when it is not. */
+	let reading = $state<number | null>(null);
 	let error = $state<string | null>(null);
 	let up = $state<UploadResult | null>(null);
 	let mapping = $state<Record<string, string | null>>({});
@@ -58,9 +69,8 @@
 	const locked = $derived(blocked && (outcome === 'plates' || arrangeNow) ? blocked : null);
 	/** Object keys the user keeps to the one mapped part instead of all its twins. */
 	let single = $state<Record<string, boolean>>({});
-	const hasArranged = $derived(view.plates.some((p) => p.source === 'arranged'));
-	const defaultOutcome = (sliced: boolean): 'plates' | 'template' =>
-		sliced && (hasArranged || view.printer) ? 'template' : 'plates';
+	/** Taking the file's plates is the usual choice for every file, whatever the build already has. */
+	const DEFAULT_OUTCOME = 'plates' as const;
 
 	const sections = $derived.by(() => {
 		const out: { section: string; parts: PartDef[] }[] = [];
@@ -71,11 +81,15 @@
 		}
 		return out;
 	});
+	/** Applying renumbers the plates: "Use these plates", or the template with "Re-arrange now". */
+	const renumbers = $derived(outcome === 'plates' || arrangeNow);
 	const attachedRuns = $derived(
-		outcome === 'template' && !arrangeNow
-			? 0
-			: view.runs.filter((r) => r.plateNumber != null).length
+		renumbers ? view.runs.filter((r) => r.plateNumber != null).length : 0
 	);
+	// The same "started" the server's `build-started` 409 uses (BuildView.started); a live printer job
+	// shows the block below instead, so the two notes never stack.
+	const startedWarn = $derived(view.started.started && renumbers && !blocked);
+	const startedSum = $derived(startedSummary(view.started));
 	const groupName = (k: string) => view.variantGroups.find((g) => g.key === k)?.name ?? k;
 	const optionName = (g: string, o: string) =>
 		view.variantGroups.find((x) => x.key === g)?.options.find((x) => x.key === o)?.name ?? o;
@@ -96,9 +110,14 @@
 		if (outcome === 'plates') for (const [g, o] of variantChanges) if (accept[g]) choices[g] = o;
 		return inactiveSlugs(view.variantGroups, resolveChoices(view.variantGroups, choices));
 	});
-	const partName = (slug: string) => view.allParts.find((p) => p.slug === slug)?.name ?? slug;
+	/** The build's custom parts: they are not in `allParts` (the template's parts) and get their own group below. */
+	const customParts = $derived(view.parts.filter((p) => p.custom));
+	const customNames = $derived(new Map(customParts.map((p) => [p.slug, p.name])));
+	const findPart = (slug: string) =>
+		view.allParts.find((p) => p.slug === slug) ?? customParts.find((p) => p.slug === slug);
+	const partName = (slug: string) => findPart(slug)?.name ?? slug;
 	const roleLabel = (slug: string) => {
-		const r = view.allParts.find((p) => p.slug === slug)?.role ?? '';
+		const r = findPart(slug)?.role ?? '';
 		return r ? r.charAt(0).toUpperCase() + r.slice(1) : '';
 	};
 	/** "3DTMT O WHEEL RIM REV B.STEP" -> "Wheel Rim" */
@@ -130,6 +149,112 @@
 	const objectTotal = $derived(
 		up ? up.summary.plates.reduce((a, p) => a + p.objects.length, 0) : 0
 	);
+	/** What "Use these plates" keeps of the file: plates with no matched part are skipped, plates of unused options are left out. */
+	const plateUse = (pl: {
+		index: number;
+		objects: { id: string }[];
+		runsHint: number;
+	}): PlateUse => {
+		const parts = planFor(pl, single).parts;
+		if (!parts.length) return 'skipped';
+		return parts.every((s) => inactiveNow.has(s)) ? 'hidden' : 'used';
+	};
+	/**
+	 * Plate number → why the plates cannot be applied: a plate that mixes a custom part with other parts, or a
+	 * custom part taken by two plates (see `custom-map.ts`; the server checks the same rules).
+	 */
+	const customProblems = $derived(
+		up
+			? customMapProblems(
+					up.summary.plates
+						.map((pl) => ({ index: pl.index, parts: planFor(pl, single).parts }))
+						.filter((x) => x.parts.length),
+					customNames
+				)
+			: new Map<number, string>()
+	);
+	/** "Use these plates" with only custom parts mapped would remove the kit's plates: the server refuses it. */
+	const onlyCustom = $derived.by(() => {
+		if (!up || outcome !== 'plates' || !view.plates.some((p) => !p.source.startsWith('custom:')))
+			return false;
+		const used = up.summary.plates
+			.map((pl) => planFor(pl, single).parts)
+			.filter((parts) => parts.length);
+		return used.length > 0 && used.every((parts) => !!soleCustomPart(parts, customNames));
+	});
+	// ---- pieces of a part on several plates (see `upload-pieces.ts`; the server checks the same rules)
+	/** The plates "Use these plates" will create from kit parts, as the pieces rules see them. */
+	const pieceRows = $derived(
+		up && outcome === 'plates'
+			? up.summary.plates
+					.map((pl) => ({ pl, plan: planFor(pl, single) }))
+					.filter(({ plan }) => plan.parts.length > 0)
+					.filter(({ plan }) => !soleCustomPart(plan.parts, customNames))
+					.map(({ pl, plan }) => ({
+						number: pl.index,
+						parts: plan.parts,
+						runs: plan.runs,
+						perPartRuns: plan.perPartRuns
+					}))
+			: []
+	);
+	const pieceCands = $derived(splitCandidates(view.allParts, pieceRows));
+	const pieceGuess = $derived.by(() => {
+		const objects: MappedObject[] = [];
+		for (const pl of up?.summary.plates ?? [])
+			for (const o of pl.objects) {
+				const slug = mapping[objectKey(pl.index, o.id)];
+				if (slug) objects.push({ plate: pl.index, name: o.name, count: o.count, slug });
+			}
+		return prefillPieces(view.allParts, pieceCands, objects);
+	});
+	/** The maker's own ticks per part, valid for the plates they were made for (`key`); otherwise the guess stands. */
+	let pieceEdits = $state<Record<string, { key: string; by: Record<number, number[]> }>>({});
+	const candKey = (plates: number[]) => plates.join(',');
+	const piecesOn = (slug: string, plate: number): number[] => {
+		const c = pieceCands.find((x) => x.slug === slug);
+		const e = pieceEdits[slug];
+		if (c && e && e.key === candKey(c.plates)) return e.by[plate] ?? [];
+		return pieceGuess[plate]?.[slug] ?? [];
+	};
+	const pieceProposal = $derived.by(() => {
+		const out: Record<number, Record<string, number[]>> = {};
+		for (const c of pieceCands)
+			for (const n of c.plates) (out[n] ??= {})[c.slug] = piecesOn(c.slug, n);
+		return out;
+	});
+	const pieceCheck = $derived(
+		up && outcome === 'plates'
+			? checkUploadPieces(view.allParts, pieceRows, pieceProposal)
+			: { ok: true, messages: [] as string[], assignment: {} }
+	);
+	function togglePiece(slug: string, plate: number, piece: number, on: boolean) {
+		const c = pieceCands.find((x) => x.slug === slug);
+		if (!c) return;
+		const by: Record<number, number[]> = Object.fromEntries(
+			c.plates.map((n) => [n, [...piecesOn(slug, n)]])
+		);
+		const rest = by[plate].filter((i) => i !== piece);
+		by[plate] = on ? [...rest, piece].sort((a, b) => a - b) : rest;
+		pieceEdits[slug] = { key: candKey(c.plates), by };
+	}
+	/** The other plate that carries a piece, for the hint beside its tick box. */
+	const pieceElsewhere = (slug: string, plate: number, piece: number) =>
+		pieceCands
+			.find((x) => x.slug === slug)
+			?.plates.filter((n) => n !== plate && piecesOn(slug, n).includes(piece)) ?? [];
+	const coverage = $derived(
+		up && outcome === 'plates' && up.summary.sliced
+			? uploadCoverage(
+					up.summary.plates.map((pl) => ({
+						index: pl.index,
+						estSeconds: pl.estSeconds,
+						use: plateUse(pl),
+						custom: !!soleCustomPart(planFor(pl, single).parts, customNames)
+					}))
+				)
+			: null
+	);
 	const mappedTotal = $derived(
 		up
 			? up.summary.plates.reduce(
@@ -145,13 +270,20 @@
 		fileName = file.name;
 		progress = 0;
 		phase = 'uploading';
+		reading = null;
 		try {
-			up = await uploadThreeMf(view.build.id, file, (f) => (progress = f));
+			up = await uploadThreeMf(
+				view.build.id,
+				file,
+				(f) => (progress = f),
+				(f) => (reading = f)
+			);
 			mapping = { ...up.suggestions.mapping };
 			filamentMap = { ...up.suggestions.filamentMap };
-			outcome = defaultOutcome(up.summary.sliced);
+			outcome = DEFAULT_OUTCOME;
 			arrangeNow = false;
 			single = {};
+			pieceEdits = {};
 			accept = Object.fromEntries(variantChanges.map(([g]) => [g, true]));
 			phase = 'review';
 		} catch (e) {
@@ -196,7 +328,10 @@
 						confirm,
 						mode: outcome,
 						arrange: outcome === 'template' && arrangeNow,
-						single
+						single,
+						...(outcome === 'plates'
+							? { partPieces: pieceCheck.ok ? pieceCheck.assignment : {} }
+							: {})
 					}),
 				{ title: 'Change the plates', confirmLabel: 'Change plates' }
 			);
@@ -209,13 +344,24 @@
 			const twinNote = r.twinPlates.length
 				? ` Shared source objects were split between their parts on plate${r.twinPlates.length === 1 ? '' : 's'} ${r.twinPlates.map((t) => t.plate).join(', ')}.`
 				: '';
+			const customNote = r.customPlates
+				? ` ${r.customPlates} custom part${r.customPlates === 1 ? '' : 's'} ${r.mode === 'template' ? 'updated' : 'on their file plate numbers'}.`
+				: '';
+			const own = r.ownFigurePlates ?? 0;
+			const ownNote = own
+				? ` ${own} of your plate${own === 1 ? '' : 's'} now ${own === 1 ? 'shows' : 'show'} the time and grams of ${own === 1 ? 'its' : 'their'} own file plate.`
+				: '';
 			const warnNote = r.warnings.length ? ` Check: ${r.warnings.join(' ')}` : '';
+			const lostNote = coverage?.lossy ? ` ${coverageText(coverage, true)}` : '';
 			ondone(
 				(r.mode === 'template'
 					? `Print template learned from ${fileName}: print time and grams for ${r.learned} part${r.learned === 1 ? '' : 's'}${r.arranged ? '; plates re-arranged with it' : '; your plates are unchanged'}.`
 					: `Plates organized from ${fileName}: ${r.plates} plate${r.plates === 1 ? '' : 's'}${r.skipped ? `, ${r.skipped} without mapped parts skipped` : ''}.`) +
 					twinNote +
-					warnNote
+					customNote +
+					ownNote +
+					warnNote +
+					lostNote
 			);
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not apply the plates.';
@@ -254,8 +400,9 @@
 		<p class="muted">
 			Choose the 3MF project from Bambu Studio, OrcaSlicer, Elegoo Slicer or similar. Your plates,
 			print times and grams per filament are read from it; the file itself is not kept. A file that
-			is only saved, not sliced, has plates and objects but no times or grams. Large files (up to 1
-			GB, such as a project sliced with G-code for every plate) are fine.
+			is only saved, not sliced, has plates and objects but no times or grams. A big sliced file (a
+			project with G-code for every plate) is read on this device first, and only the small part the
+			site needs is sent.
 		</p>
 		{#if phase === 'pick'}
 			<label
@@ -282,12 +429,19 @@
 			</label>
 		{:else}
 			<div class="progress" role="status">
-				<div class="up-bar"><span style="width:{Math.round(progress * 100)}%"></span></div>
-				<span class="meta"
-					>{progress < 1
-						? `Uploading ${fileName}… ${Math.round(progress * 100)}%`
-						: `Reading ${fileName}…`}</span
-				>
+				{#if reading !== null && reading < 1}
+					<div class="up-bar"><span style="width:{Math.round(reading * 100)}%"></span></div>
+					<span class="meta" data-testid="reading-local"
+						>Reading {fileName} on this device… {Math.round(reading * 100)}%</span
+					>
+				{:else}
+					<div class="up-bar"><span style="width:{Math.round(progress * 100)}%"></span></div>
+					<span class="meta"
+						>{progress < 1
+							? `Uploading ${fileName}… ${Math.round(progress * 100)}%`
+							: `Reading ${fileName}…`}</span
+					>
+				{/if}
 			</div>
 		{/if}
 	{:else if up}
@@ -320,8 +474,14 @@
 					data-testid="outcome-plates"
 				/>
 				<span>
-					<b>Use these plates</b>
-					<span class="meta">Your file's plates become this build's plates, exactly as sliced.</span
+					<span class="opt-title"
+						><b>Use these plates</b><span class="ds-badge ds-badge--sm ds-badge--accent"
+							>Usual choice</span
+						></span
+					>
+					<span class="meta"
+						>Replace this build's plates with the plates in your file, exactly as sliced, with their
+						times and grams.</span
 					>
 				</span>
 			</label>
@@ -339,10 +499,10 @@
 					data-testid="outcome-template"
 				/>
 				<span>
-					<b>Use as print template</b>
+					<span class="opt-title"><b>Keep my plates, only learn times and grams</b></span>
 					<span class="meta"
-						>Keep your own plates (or arrange new ones); learn print times, grams, orientations and
-						supports from your file for every part.{#if !s.sliced}
+						>Your plates stay as they are. Print times, grams, orientations and supports are read
+						from your file for every part and kept as your print template.{#if !s.sliced}
 							Needs a sliced file.{/if}</span
 					>
 				</span>
@@ -402,6 +562,9 @@
 			{mappedTotal} of {objectTotal} objects matched to parts. Objects left on “No match” are ignored;
 			plates with no matched part are skipped.
 		</p>
+		{#if coverage?.lossy}
+			<p class="note" data-testid="upload-coverage">{coverageText(coverage)}</p>
+		{/if}
 		<div class="plates">
 			{#each s.plates as pl (pl.index)}
 				<article class="ds-card ds-card--compact rp">
@@ -421,6 +584,14 @@
 								{#if pl.runsHint > 1}<b class="warn">Print {pl.runsHint} times</b>{/if}
 								{#if pl.estSeconds}~{fmtH(pl.estSeconds)}{/if}
 								{#if pl.grams}· {fmt(pl.grams)} g{/if}
+								{#if outcome === 'plates' && s.sliced}
+									{@const use = plateUse(pl)}
+									{#if use !== 'used'}<b class="warn" data-testid="plate-not-used"
+											>· {use === 'skipped'
+												? 'skipped: no part matched'
+												: 'not listed: option not in use'}</b
+										>{/if}
+								{/if}
 							</div>
 						</div>
 					</div>
@@ -442,10 +613,66 @@
 											{/each}
 										</optgroup>
 									{/each}
+									{#if customParts.length}
+										<optgroup label="Custom parts" data-testid="custom-group">
+											{#each customParts as p (p.slug)}
+												<option value={p.slug}>{p.name}</option>
+											{/each}
+										</optgroup>
+									{/if}
 								</select>
 							</li>
 						{/each}
 					</ul>
+					{#if outcome === 'plates'}
+						{#each pieceCands.filter((c) => c.plates.includes(pl.index)) as c (c.slug)}
+							{@const comps = findPart(c.slug)?.components ?? []}
+							<fieldset class="pp" data-testid="upload-pieces" data-slug={c.slug}>
+								<legend>Pieces of {partName(c.slug)} on this plate</legend>
+								<div class="pp-list">
+									{#each comps as comp, i (i)}
+										{@const other = pieceElsewhere(c.slug, pl.index, i)}
+										{@const here = piecesOn(c.slug, pl.index).includes(i)}
+										<label class="pp-opt" class:dup={here ? other.length > 0 : other.length === 0}>
+											<input
+												type="checkbox"
+												checked={here}
+												onchange={(ev) =>
+													togglePiece(c.slug, pl.index, i, ev.currentTarget.checked)}
+												data-testid="upload-piece"
+												data-piece={i}
+											/>
+											<span
+												>{comp.name}{#if here && other.length}<span class="meta pp-also"
+														>also on plate {other.join(', ')}</span
+													>{:else if !here && other.length}<span class="meta pp-also"
+														>on plate {other.join(', ')}</span
+													>{:else if !here}<span class="meta pp-also">not on any plate yet</span
+													>{/if}</span
+											>
+										</label>
+									{/each}
+								</div>
+							</fieldset>
+						{/each}
+					{/if}
+					{#if customProblems.get(pl.index)}
+						<p class="note" role="alert" data-testid="custom-problem">
+							{customProblems.get(pl.index)}
+						</p>
+					{:else if soleCustomPart(planFor(pl, single).parts, customNames)}
+						{@const cp = soleCustomPart(planFor(pl, single).parts, customNames)!}
+						<p class="meta" data-testid="custom-plan">
+							{#if outcome === 'plates'}
+								Becomes plate {pl.index} of your custom part <b>{partName(cp)}</b>, replacing its
+								current plate{#if s.sliced}; its time and grams come from this plate{/if}.
+							{:else}
+								Updates the time, grams and picture of the plate of your custom part <b
+									>{partName(cp)}</b
+								>; its number and name stay.
+							{/if}
+						</p>
+					{/if}
 					{#if outcome === 'plates'}
 						{@const base = planFor(pl, {})}
 						{#if base.perPartRuns}
@@ -481,11 +708,42 @@
 			{/each}
 		</div>
 
-		{#if attachedRuns > 0}
+		{#if startedWarn}
+			<div class="note started" role="alert" data-testid="upload-started-warning">
+				<b>Printing has started on this build{startedSum ? ` (${startedSum})` : ''}.</b>
+				{outcome === 'plates' ? 'Using these plates' : 'Re-arranging'} replaces this build's plates and
+				renumbers them.
+				{#if attachedRuns > 0}
+					{attachedRuns} print log{attachedRuns === 1 ? ' is' : 's are'} attached to the current plates
+					and {attachedRuns === 1 ? 'becomes a part log' : 'become part logs'}.
+				{/if}
+				Part statuses stay as they are. To leave your plates alone, choose “Keep my plates, only learn
+				times and grams”.
+			</div>
+		{:else if attachedRuns > 0}
 			<p class="note">
 				{attachedRuns} print log{attachedRuns === 1 ? ' is' : 's are'} attached to the current plates.
 				They are converted to part logs when you apply; part statuses stay as they are.
 			</p>
+		{/if}
+		{#if customProblems.size}
+			<p class="blocked" role="alert" data-testid="custom-blocked">
+				Fix the custom parts marked above before applying.
+			</p>
+		{/if}
+		{#if onlyCustom}
+			<p class="blocked" role="alert" data-testid="custom-only">
+				Only custom parts are mapped. “Use these plates” would remove the kit's plates: map a kit
+				part too, or choose “Keep my plates, only learn times and grams” to update the custom parts.
+			</p>
+		{/if}
+		{#if outcome === 'plates' && !pieceCheck.ok}
+			<div class="blocked" role="alert" data-testid="pieces-blocked">
+				<p>Tick every piece of a part that is on more than one plate on exactly one plate:</p>
+				<ul>
+					{#each pieceCheck.messages as m (m)}<li>{m}</li>{/each}
+				</ul>
+			</div>
 		{/if}
 		{#if locked}<p class="blocked" role="alert" data-testid="upload-blocked">{locked}</p>{/if}
 		<div class="actions">
@@ -496,12 +754,17 @@
 				class="btn primary"
 				type="button"
 				onclick={apply}
-				disabled={phase === 'applying' || mappedTotal === 0 || !!locked}
+				disabled={phase === 'applying' ||
+					mappedTotal === 0 ||
+					!!locked ||
+					customProblems.size > 0 ||
+					onlyCustom ||
+					!pieceCheck.ok}
 				data-testid="apply-upload"
 				>{phase === 'applying'
 					? 'Applying…'
 					: outcome === 'template'
-						? 'Use as print template'
+						? 'Keep my plates, learn times and grams'
 						: 'Use these plates'}</button
 			>
 		</div>
@@ -598,6 +861,17 @@
 	.opt.on {
 		border-color: var(--accent);
 		background: var(--accent-soft);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+	.opt-title {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--sp-3);
+	}
+	.note.started {
+		border: 1px solid var(--warn);
+		overflow-wrap: anywhere;
 	}
 	.opt.off {
 		opacity: 0.6;
@@ -651,6 +925,61 @@
 	}
 	.warn {
 		color: var(--warn);
+	}
+	.blocked p {
+		margin: 0;
+	}
+	.blocked ul {
+		margin: var(--sp-2) 0 0;
+		padding-left: var(--sp-6);
+		font-weight: 500;
+	}
+	.pp {
+		display: grid;
+		gap: var(--sp-3);
+		margin: 0;
+		padding: var(--sp-4) var(--sp-5);
+		border: 1px solid var(--line);
+		border-radius: var(--r-md);
+		min-width: 0;
+	}
+	.pp legend {
+		padding: 0 var(--sp-2);
+		font-size: var(--fs-sm);
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	.pp-list {
+		display: grid;
+		gap: var(--sp-1);
+	}
+	.pp-opt {
+		display: flex;
+		gap: var(--sp-4);
+		align-items: flex-start;
+		min-height: 36px;
+		padding: var(--sp-1) 0;
+		font-size: var(--fs-md);
+		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+	.pp-opt input {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		margin: 2px 0 0;
+	}
+	.pp-also {
+		margin-left: var(--sp-3);
+	}
+	.pp-opt.dup {
+		color: var(--warn);
+	}
+	@media (pointer: coarse) {
+		.pp-opt {
+			min-height: 44px;
+			align-items: center;
+		}
 	}
 	.twin {
 		display: grid;

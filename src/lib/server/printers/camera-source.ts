@@ -20,10 +20,14 @@ import {
 } from '#lib/printers/share-link.ts';
 import type { PrinterKind } from '#lib/printers/status.ts';
 import type { printers } from '../db/schema';
+import { defaultPorts, moonrakerProfile, SNAPMAKER_U1 } from '#lib/printers/moonraker-profile.ts';
 import { assertOutboundAllowed, guardedFetch, isRedirect, readJsonCapped } from './outbound';
 import { decryptSecrets } from './secrets';
 
-export type CameraOrigin = 'custom' | 'default' | 'moonraker' | 'octoprint';
+export type CameraOrigin = 'custom' | 'default' | 'moonraker' | 'octoprint' | 'snapmaker-u1';
+
+/** Moonraker's file root `camera`: the stock Snapmaker U1 writes its latest picture here while awake. */
+export const U1_STILL_PATH = '/server/files/camera/monitor.jpg';
 
 export interface CameraSource {
 	/** Candidates in order of preference (stream before snapshot); the first that works is used. */
@@ -33,6 +37,13 @@ export interface CameraSource {
 	host: string;
 	/** Built from an OctoEverywhere link: the only source allowed to reach a share host. */
 	shareLink?: boolean;
+	/**
+	 * A single picture fetched again about once a second (the U1's `monitor.jpg`), not a stream:
+	 * a multipart answer and anything that is not a JPEG are refused.
+	 */
+	stills?: boolean;
+	/** Request headers the printer's API needs (Moonraker `X-Api-Key`). Never leaves the server. */
+	headers?: Record<string, string>;
 }
 
 export interface CameraTarget {
@@ -121,14 +132,37 @@ export async function resolveCameraSource(
 		const d = defaultCameraUrl(t.kind, host);
 		return d ? { urls: [d], origin: 'default', host } : null;
 	}
-	return listedCameras(
-		t,
-		`http://${hostPart(host)}:${t.port ?? (t.kind === 'moonraker' ? 7125 : 80)}`,
-		host,
-		fetchFn,
-		timeout,
-		false
-	);
+	// A U1 with no typed port answers on 80, maybe also on 7125: ask each in turn.
+	const profile = moonrakerProfile(t.kind, t.secrets);
+	const ports = t.port ? [t.port] : t.kind === 'moonraker' ? defaultPorts(profile) : [80];
+	const answered: number[] = [];
+	for (const port of ports) {
+		const reached = { ok: false };
+		const found = await listedCameras(
+			t,
+			`http://${hostPart(host)}:${port}`,
+			host,
+			fetchFn,
+			timeout,
+			false,
+			reached
+		);
+		if (found) return found;
+		if (reached.ok) answered.push(port);
+	}
+	// Stock Snapmaker U1: no webcam is listed, but its camera writes a picture to a file once it
+	// is woken (`adapters/moonraker-camera.ts`). Use the port that answered, else offer each.
+	if (profile === SNAPMAKER_U1) {
+		const use = answered.length ? answered.slice(0, 1) : ports;
+		return {
+			urls: use.map((p) => `http://${hostPart(host)}:${p}${U1_STILL_PATH}`),
+			origin: 'snapmaker-u1',
+			host,
+			stills: true,
+			...(t.secrets.apiKey ? { headers: { 'X-Api-Key': t.secrets.apiKey } } : {})
+		};
+	}
+	return null;
 }
 
 /** Moonraker's webcam list / OctoPrint's webcam settings, asked of the printer's API at `api`. */
@@ -138,7 +172,9 @@ async function listedCameras(
 	host: string,
 	fetchFn: typeof fetch,
 	timeout: number,
-	shareLink: boolean
+	shareLink: boolean,
+	/** Set to true when the printer answered the webcam question at all (even with an empty list). */
+	reached?: { ok: boolean }
 ): Promise<CameraSource | null> {
 	const base = shareLink ? `${api}/` : `http://${hostPart(host)}/`;
 	const pick = (...cands: unknown[]) =>
@@ -162,6 +198,7 @@ async function listedCameras(
 				timeout,
 				shareLink
 			);
+			if (reached) reached.ok = true;
 			const cams =
 				isObj(j) && isObj(j.result) && Array.isArray(j.result.webcams) ? j.result.webcams : [];
 			for (const cam of cams.slice(0, MAX_CAMERA_URLS)) {

@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { runCountsForDeduction, isPreLinkRun } from '#lib/domain/spoolman.ts';
+import { runCountsForDeduction, isPreLinkRun, keptByForRun } from '#lib/domain/spoolman.ts';
 import { splitGramsByRole } from '#lib/domain/spool-split.ts';
 import type { PrintRunInput } from '#lib/domain/types.ts';
 import type { Db } from '../db';
@@ -7,6 +7,7 @@ import { builds, buildFilaments, printRuns } from '../db/schema';
 import { loadBuildView } from '../builds/view';
 import {
 	getDeductions,
+	getKeptByPrinterName,
 	getOrgSettings,
 	ledgerRole,
 	setDeduction,
@@ -65,13 +66,22 @@ async function syncLocked(
 ): Promise<{ warning?: string; deducted?: number }> {
 	const cfg = getOrgSettings(db, org);
 	const ledger = getDeductions(db, org)[runId] ?? [];
-	if (!cfg.spoolmanUrl || (!cfg.spoolmanAutoDeduct && !ledger.length)) return {};
+	if (!cfg.spoolmanUrl) return {};
 
 	const run = db
 		.select()
 		.from(printRuns)
 		.where(and(eq(printRuns.id, runId), eq(printRuns.buildId, buildId)))
 		.get();
+	// Does the app keep Spoolman up to date for THIS run? Its printer's choice, else the workspace's.
+	const keptByApp =
+		(run
+			? keptByForRun(run, {
+					workspace: cfg.spoolmanKeptBy,
+					byPrinterName: getKeptByPrinterName(db, org, cfg)
+				})
+			: cfg.spoolmanKeptBy) === 'app';
+	if (!keptByApp && !ledger.length) return {};
 	const loadSlots = () =>
 		new Map(
 			db
@@ -139,7 +149,7 @@ async function syncLocked(
 		else if (r === null) want = had;
 		else {
 			const f = slots.get(r)!;
-			const open = cfg.spoolmanAutoDeduct && linked(r);
+			const open = keptByApp && linked(r);
 			const linkedAt = f?.spoolmanLinkedAt ? f.spoolmanLinkedAt.getTime() : null;
 			const frozen = !open || isPreLinkRun(runWhen!, linkedAt);
 			want = frozen ? had : runCountsForDeduction(runWhen!, linkedAt) ? (grams[r] ?? 0) : 0;

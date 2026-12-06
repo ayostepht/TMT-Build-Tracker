@@ -151,4 +151,22 @@ describe('design changes on a started build keep the plates', () => {
 			.run();
 		expect(view(id).started).toMatchObject({ started: true, liveJobs: 1, printingPlates: [3] });
 	});
+
+	it('exposes live linked jobs (plate and slugs) as liveJobPlates, finished jobs left out', () => {
+		const id = mk();
+		const printerId = createPrinter(db, orgId, 'owner', {
+			name: 'Shop',
+			kind: 'elegoo-sdcp',
+			host: '10.0.0.9',
+			catalogId: 'elegoo-centauri-carbon'
+		}).id;
+		const base = { printerId, buildId: id, startedAt: new Date() };
+		db.insert(printerJobs)
+			.values([
+				{ ...base, plateNumber: 24, partSlugs: ['wing-left'], status: 'printing' as const },
+				{ ...base, plateNumber: 2, partSlugs: ['wing-right'], status: 'completed' as const }
+			])
+			.run();
+		expect(view(id).liveJobPlates).toEqual([{ plate: 24, slugs: ['wing-left'] }]);
+	});
 });

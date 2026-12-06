@@ -3,15 +3,17 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { groupParts } from '#lib/domain/index.ts';
+	import { groupParts, platePartProgress } from '#lib/domain/index.ts';
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
 	import PartRow from '#lib/components/PartRow.svelte';
 	import PlateTime from '#lib/components/PlateTime.svelte';
 	import PlateGrams from '#lib/components/PlateGrams.svelte';
 	import PlateControl from '#lib/components/PlateControl.svelte';
+	import { isSoloPlate } from '#lib/components/solo-plate.ts';
 	import PrinterHint from '#lib/components/PrinterHint.svelte';
 	import PrintToolbar from '#lib/components/PrintToolbar.svelte';
 	import PlateHistory from '#lib/components/PlateHistory.svelte';
+	import NotPrintingGroup from '#lib/components/NotPrintingGroup.svelte';
 
 	const ctx = getBuildCtx();
 
@@ -115,7 +117,11 @@
 	);
 	$effect(() => {
 		for (const p of ctx.view.parts) {
-			const s = ctx.view.state[p.slug]?.status;
+			// A part split over plates counts as Printed here once any of its plates is (that plate's row stays).
+			const anyPlate = ctx.view.plates.some(
+				(pl) => platePartProgress(ctx.view, pl.number, p.slug)?.status === 'Printed'
+			);
+			const s = anyPlate ? 'Printed' : ctx.view.state[p.slug]?.status;
 			if (s === prevStatus[p.slug]) continue;
 			prevStatus[p.slug] = s;
 			if (s === 'Printed') justPrinted.add(p.slug);
@@ -125,6 +131,10 @@
 	const groups = $derived(
 		groupParts(ctx.view, curBy, { role: activeRole, hidePrinted: curHide, keep: justPrinted })
 	);
+	// A part on several plates is listed in each plate group; only its first row takes the #part-slug
+	// anchor (ids stay unique, a link scrolls to and opens one row).
+	const seenBefore = (gi: number, slug: string) =>
+		groups.slice(0, gi).some((g) => g.parts.some((p) => p.slug === slug));
 	// Plate history: collapsed by default, one toggle per plate group (not part of the toolbar).
 	let histOpen = $state<Record<string, boolean>>({});
 	const histCount = (key: string) =>
@@ -137,7 +147,10 @@
 
 {#snippet startFor(key: string)}
 	{@const pl = ctx.view.plates.find((p) => String(p.number) === key)}
-	{#if pl}<PlateGrams plate={pl} /><PlateTime plate={pl} /><PlateControl plate={pl} />{/if}
+	{#if pl}<PlateGrams plate={pl} /><PlateTime plate={pl} /><PlateControl
+			plate={pl}
+			badge={!isSoloPlate(pl)}
+		/>{/if}
 	{#if histCount(key)}
 		<button
 			class="btn sm ghost"
@@ -171,7 +184,7 @@
 />
 
 <div>
-	{#each groups as g (g.key)}
+	{#each groups as g, gi (g.key)}
 		<section
 			class="group"
 			class:flash={flash !== null && flash === `plate-${g.key}`}
@@ -192,7 +205,9 @@
 				{#each g.parts as p (p.slug)}
 					<PartRow
 						part={p}
-						focus={flash === `part-${p.slug}`}
+						plateNumber={curBy === 'plate' && /^\d+$/.test(g.key) ? Number(g.key) : null}
+						anchor={!seenBefore(gi, p.slug)}
+						focus={flash === `part-${p.slug}` && !seenBefore(gi, p.slug)}
 						justNow={curHide && justPrinted.has(p.slug)}
 						plateHeader={curBy === 'plate'}
 					/>
@@ -203,3 +218,5 @@
 		<div class="empty">Nothing left to show here. Everything in this filter is printed.</div>
 	{/each}
 </div>
+
+<NotPrintingGroup />

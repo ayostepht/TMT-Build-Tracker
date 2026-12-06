@@ -3,7 +3,15 @@ import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
 import { chooseStatus } from './status-helpers';
 import { gotoIntegrations, openElegooForm } from './integrations-helpers';
-import { createBuild, openNav, ownerWithBuild, signUp, startBuild, uniqueEmail } from './helpers';
+import {
+	createBuild,
+	openNav,
+	ownerWithBuild,
+	signUp,
+	startBuild,
+	toSetupStep,
+	uniqueEmail
+} from './helpers';
 
 const SHOTS = 'data/shots-m7';
 const FILE = 'Plate 1 - Handle Left.gcode';
@@ -279,10 +287,9 @@ test('plate layout picker lists the workspace printers first; adding one is on I
 	await page.goto(chapterUrl);
 	await page.waitForLoadState('networkidle');
 	await startBuild(page, 'Printer chair');
-	for (let i = 0; i < 3; i++) {
-		await page.waitForLoadState('networkidle');
-		await page.getByTestId('wizard-next').click();
-	}
+	// Continue to Files, waiting for each step's URL before the next click (a click while the
+	// previous step change is still saving just repeats it).
+	await toSetupStep(page, 4);
 	await page.waitForLoadState('networkidle');
 	await page.getByTestId('plate-layout').selectOption({ label: 'Arrange for my bed' });
 	await expect(page.getByTestId('team-printer').locator('option:checked')).toContainText(

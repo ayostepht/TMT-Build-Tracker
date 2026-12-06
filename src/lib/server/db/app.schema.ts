@@ -386,11 +386,90 @@ export const buildParts = sqliteTable(
 		 * Null = not a piece-level print (whole part, or not printing).
 		 */
 		printingComps: text('printing_comps', { mode: 'json' }).$type<number[]>(),
+		/**
+		 * Maker marked this part 'Not printing' (issue 113): it leaves progress, filament and
+		 * time totals; status and runs are kept so it can be restored.
+		 */
+		skipped: integer('skipped', { mode: 'boolean' }).notNull().default(false),
 		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
 			.notNull()
 			.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
 	},
 	(t) => [primaryKey({ columns: [t.buildId, t.partSlug] })]
+);
+
+/**
+ * A custom piece added to one build from the maker's own .3mf. Its plates are `build_plates`
+ * rows with `source = 'custom:<id>'`, its parts are `build_parts` rows with the slugs in
+ * `parts`; never part of a template.
+ */
+export const buildCustomPieces = sqliteTable(
+	'build_custom_pieces',
+	{
+		id: id(),
+		buildId: buildId(),
+		name: text('name').notNull(),
+		fileName: text('file_name'),
+		sliced: integer('sliced', { mode: 'boolean' }).notNull().default(false),
+		/** Kit part slugs this piece replaces. */
+		replaces: text('replaces', { mode: 'json' })
+			.$type<string[]>()
+			.notNull()
+			.default(sql`'[]'`),
+		parts: text('parts', { mode: 'json' })
+			.$type<{ slug: string; name: string; role: string }[]>()
+			.notNull()
+			.default(sql`'[]'`),
+		/** Workspace library entry (no foreign key; a later migration adds that table). */
+		libraryId: text('library_id'),
+		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('build_custom_pieces_build_idx').on(t.buildId)]
+);
+
+/** Per-plate summary of a library piece (no geometry, never the 3MF). */
+export type LibraryPlate = {
+	name: string;
+	estSeconds: number | null;
+	grams: number | null;
+	filamentGrams: Record<string, number>;
+	role: string;
+	runs: number;
+	thumb: boolean;
+};
+
+/**
+ * A custom part saved to a workspace (team or personal) from a build's custom piece so new
+ * builds can include it. Holds per-plate summaries only, never the 3MF;
+ * `build_custom_pieces.library_id` points here without a foreign key.
+ */
+export const workspaceCustomPieces = sqliteTable(
+	'workspace_custom_pieces',
+	{
+		id: id(),
+		organizationId: text('organization_id')
+			.notNull()
+			.references(() => organization.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		fileName: text('file_name'),
+		sliced: integer('sliced', { mode: 'boolean' }).notNull().default(false),
+		/** The kit the `replaces` slugs refer to (no foreign key). */
+		templateId: text('template_id'),
+		replaces: text('replaces', { mode: 'json' })
+			.$type<string[]>()
+			.notNull()
+			.default(sql`'[]'`),
+		plates: text('plates', { mode: 'json' })
+			.$type<LibraryPlate[]>()
+			.notNull()
+			.default(sql`'[]'`),
+		/** Included in new builds by default. */
+		isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('workspace_custom_pieces_org_idx').on(t.organizationId)]
 );
 
 export const buildPlates = sqliteTable(
@@ -406,6 +485,15 @@ export const buildPlates = sqliteTable(
 			.$type<string[]>()
 			.notNull()
 			.default(sql`'[]'`),
+		/**
+		 * Part slug -> the component indexes of that part printed on this plate (same indexes as
+		 * `print_runs.comps` / `printing_comps`). A slug that is absent means "the whole part"
+		 * (the behaviour before this column). Empty object = nothing recorded.
+		 */
+		partPieces: text('part_pieces', { mode: 'json' })
+			.$type<Record<string, number[]>>()
+			.notNull()
+			.default(sql`'{}'`),
 		slicerGrams: real('slicer_grams'),
 		/** Where slicerGrams / slicerByPart came from: 'user' (typed), 'file' (sliced 3MF), 'printer'. Null = older row; the reader infers it. */
 		slicerGramsSource: text('slicer_grams_source').$type<'user' | 'file' | 'printer'>(),
