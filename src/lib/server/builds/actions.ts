@@ -16,7 +16,6 @@ import {
 	setPieceTicks,
 	pieceTickError,
 	keepLoggedTicks,
-	mergePieceTick,
 	setPrintStart,
 	setRunEstimate,
 	setStatus,
@@ -59,6 +58,7 @@ import { parsePrinter } from '#lib/printers/printer.ts';
 import { isPersonalOrg } from '../teams';
 import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
+import { mergePieceTick } from '#lib/domain/piece-ticks.ts';
 import { isObj, type Obj } from '#lib/domain/guards.ts';
 import { sanePrintSeconds } from '#lib/domain/format.ts';
 import { BUILD_HOSPITAL_MAX, BUILD_NAME_MAX, BUILD_RECIPIENT_MAX, PART_SLUG_MAX } from './limits';
