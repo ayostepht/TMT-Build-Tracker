@@ -41,14 +41,19 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   link; "Not connected" both ways, the maintainer expects to need it for the U1), the option
   "Centauri Carbon (COSMOS)" (Experimental), `:PORT/path` camera addresses, chamber
   temperature. What was read from the real printer is in STATUS "Centauri Carbon on COSMOS".
-  On the test copy since r74 (2026-12-06); not run against the real printer from the app yet.
-  Left, each on the maintainer's word: they switch the old CC1
-  entry to COSMOS, run Test connection, check the camera tile and link a print to its plate
-  (then flip `verifiedOnHardware`); port the switch to the hosted edition (its Klipper link
-  option exists already; status and the camera answered through a shared connection in a
-  direct read, the WebSocket was not tried). Next round, not started: firmware shutdown as
-  an error, stage text, CANVAS colours, filament sensor, used filament. Open check: the
-  current layer still read 1 after 7.5 minutes of a print; look again later in a print.
+  On the test copy since r74 (2026-12-06). **Maintainer, 2026-12-06, on r74:** the
+  connection-type switch works, and "Centauri Carbon (COSMOS)", "Klipper (Moonraker)" on the
+  network and the OctoEverywhere Klipper link all work against their real CC1. On their word
+  the three options are marked verified (`verifiedOnHardware: true`, no Experimental tag,
+  guide, README and changelog wording) on branch `claude/cosmos-verified-179652758715758`:
+  pull request into `edge` open or merged, see GitHub. They did not say in so many words
+  that the camera tile and a print linked to its plate were seen on each option; ask if it
+  matters. For the self-hosted app the direct COSMOS option is the recommended one; the link
+  is for the hosted site. Left, on the maintainer's word: port the switch to the hosted
+  edition (its Klipper link option exists already). Next round, not started: firmware
+  shutdown as an error, stage text, CANVAS colours, filament sensor, used filament. Open
+  check: the current layer still read 1 after 7.5 minutes of a print; look again later in a
+  print.
 - **Spoolman per printer (2026-12-05). Merged: #144** (ca79efc, into `edge`; no migration).
   The maintainer asked to choose per printer whether the app writes to Spoolman (their U1's
   slicer updates Spoolman itself, their CC1's does not). Each printer gets "Spoolman weights

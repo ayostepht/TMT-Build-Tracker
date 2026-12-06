@@ -48,24 +48,24 @@ describe('chooser groups', () => {
 		expect(hostedLabel(false)).toBe('Needs the app on your own network');
 	});
 
-	it('only Klipper, COSMOS, OctoPrint and Bambu on the network are experimental (not the Snapmaker U1)', () => {
+	it('only OctoPrint and Bambu on the network are experimental (not Klipper, COSMOS or the Snapmaker U1)', () => {
 		const g = chooserGroups(connectionOptionsFor(false));
 		const by = Object.fromEntries(g.flatMap((x) => x.entries).map((e) => [e.id, e.experimental]));
 		expect(by).toEqual({
 			'elegoo-lan': false,
-			'klipper-lan': true,
+			'klipper-lan': false,
 			'snapmaker-u1-lan': false,
-			'centauri-cosmos-lan': true,
+			'centauri-cosmos-lan': false,
 			'octoprint-lan': true,
 			'bambu-lan': true,
 			octoeverywhere: false,
 			manual: false
 		});
-		// the link's Klipper and OctoPrint types are experimental too: the form shows the tag
+		// only the link's OctoPrint type is experimental: the form shows the tag
 		const link = connectionOptionsFor(false).filter((o) => o.via === 'link');
 		expect(link.map((o) => [o.linkPrinterType, isExperimental(o)])).toEqual([
 			['Elegoo', false],
-			['Klipper', true],
+			['Klipper', false],
 			['OctoPrint', true]
 		]);
 	});

@@ -15,9 +15,9 @@ OctoEverywhere and OctoPrint are different things with similar names. OctoEveryw
 ## What works how well
 
 - **In regular use on a real printer:** Elegoo on your network, Elegoo through an OctoEverywhere link (Centauri Carbon), and the Snapmaker U1 on your network (stock firmware: status, a print linked to its plate, and the built-in camera).
-- **Experimental, seen on a real printer only with read-only requests so far:** the Centauri Carbon running COSMOS (see below).
-- **Not yet run against real printers by the project:** Klipper (Moonraker), OctoPrint and Bambu Lab LAN mode on the network, and Klipper and OctoPrint through an OctoEverywhere link.
-- **Not yet confirmed:** whether an OctoEverywhere link carries everything Klipper and OctoPrint need (Moonraker's WebSocket, OctoPrint's status requests and the camera) is expected from OctoEverywhere's documentation but has not been checked.
+- **Run on a real Centauri Carbon with COSMOS:** the Centauri Carbon (COSMOS) option, Klipper (Moonraker) on the network, and Klipper through an OctoEverywhere shared link, as well as changing a printer's connection type. Other Klipper printers have not been tried by the project.
+- **Not yet run against real printers by the project:** OctoPrint and Bambu Lab LAN mode on the network, and OctoPrint through an OctoEverywhere link. These are marked Experimental in the app.
+- **Not yet confirmed:** whether an OctoEverywhere link carries everything OctoPrint needs (its status requests and the camera) is expected from OctoEverywhere's documentation but has not been checked.
 
 If you try one of these, please report what worked and what did not in the [issue tracker](https://github.com/ayostepht/TMT-Build-Tracker/issues).
 
@@ -75,11 +75,11 @@ If you already use OctoEverywhere with the printer, you can use its existing con
 
 ## Klipper (Moonraker)
 
-Not yet run against a real printer by the project. Choose **Klipper (Moonraker)** under **Add a printer**. Moonraker's WebSocket on port 7125 (the default). Add the printer with its IP address. The API key is optional: leave it empty when Moonraker trusts your network (in Moonraker's configuration the machine running this app must be a trusted client), and enter it if Moonraker requires one. The camera address is taken from the webcam list Moonraker reports; you can set your own, which must be on the same address as the printer. The app also reads the slicer's time estimate and layer count from the printing file's metadata on the printer (one extra read-only request per print): time left uses that estimate, and the card shows the layer total (for example "120 layers") when the printer does not report the current layer. This also applies through an OctoEverywhere link.
+Run on a real Centauri Carbon with COSMOS (Moonraker on the network); other Klipper printers have not been tried by the project. Choose **Klipper (Moonraker)** under **Add a printer**. Moonraker's WebSocket on port 7125 (the default). Add the printer with its IP address. The API key is optional: leave it empty when Moonraker trusts your network (in Moonraker's configuration the machine running this app must be a trusted client), and enter it if Moonraker requires one. The camera address is taken from the webcam list Moonraker reports; you can set your own, which must be on the same address as the printer. The app also reads the slicer's time estimate and layer count from the printing file's metadata on the printer (one extra read-only request per print): time left uses that estimate, and the card shows the layer total (for example "120 layers") when the printer does not report the current layer. This also applies through an OctoEverywhere link.
 
 ### Klipper (Moonraker) through an OctoEverywhere shared link
 
-Not yet run against a real printer by the project. You need Klipper with OctoEverywhere's companion installed and linked to your OctoEverywhere account, and a shared connection created there. Then, instead of the printer's address, paste an OctoEverywhere **shared link** (the same kind of link as for Elegoo above: `https://shared-<token>.octoeverywhere.com`, stored encrypted, shown once). Status uses the link's Moonraker WebSocket and the camera comes from the link too. Leave the API key empty unless Moonraker requires one. The app asks the link more gently than a local connection and backs off when it does not answer. This works on a hosted site.
+Run on a real Centauri Carbon with COSMOS through an OctoEverywhere shared link; other Klipper printers have not been tried by the project. You need Klipper with OctoEverywhere's companion installed and linked to your OctoEverywhere account, and a shared connection created there. Then, instead of the printer's address, paste an OctoEverywhere **shared link** (the same kind of link as for Elegoo above: `https://shared-<token>.octoeverywhere.com`, stored encrypted, shown once). Status uses the link's Moonraker WebSocket and the camera comes from the link too. Leave the API key empty unless Moonraker requires one. The app asks the link more gently than a local connection and backs off when it does not answer. This works on a hosted site.
 
 ## Snapmaker U1
 
@@ -106,7 +106,7 @@ The progress percentage is worked out by the app from the slicer's time estimate
 
 ## Centauri Carbon with COSMOS
 
-**Experimental.** For an Elegoo Centauri Carbon (first generation) that you flashed with COSMOS, OpenCentauri's open firmware (Klipper with Moonraker). COSMOS replaces Elegoo's protocol, so the **Elegoo on your network** option no longer works on it: use **Centauri Carbon (COSMOS)** under **Add a printer** (on your network; it does not work on a hosted site). The project has read the printer's Moonraker with read-only requests; the option has not been run end to end yet, so please tell us how it went in the [issue tracker](https://github.com/ayostepht/TMT-Build-Tracker/issues).
+For an Elegoo Centauri Carbon (first generation) that you flashed with COSMOS, OpenCentauri's open firmware (Klipper with Moonraker). COSMOS replaces Elegoo's protocol, so the **Elegoo on your network** option no longer works on it: use **Centauri Carbon (COSMOS)** under **Add a printer** (on your network; it does not work on a hosted site). It has been run on a real Centauri Carbon with COSMOS; if something does not work for you, please tell us in the [issue tracker](https://github.com/ayostepht/TMT-Build-Tracker/issues).
 
 1. Flash COSMOS by following OpenCentauri's own instructions. The printer keeps its network address.
 2. Find the printer's IP address on its screen or in your router's list of devices.
