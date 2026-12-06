@@ -270,16 +270,19 @@ Route each to the agent named in brackets.
 - **A part on several plates** [build-state] (2026-12-06, maintainer's report: Harness and
   Straps sliced onto two plates): the Print tab by plate now lists the part under each plate
   (`groupParts` is one-to-many for plates; the row chip names its group's plate; only the
-  first row carries `#part-<slug>`; `e2e/print-split-part.spec.ts`). Still open: `now.ts`
-  `plateOf`, `accounting.ts` `partGrams`, `stats-core.ts` and `view.ts` (skipped parts) use the
-  first plate for such a part; `units()` may count the part's grams on both plates when
-  neither has its own figures (read, not tested); a template-learned plate gets the part's
-  time and grams divided evenly by its plate count (`estimateArranged`), not the plate's own
-  sliced figures; plates do not record which pieces they carry, so there is no "n of 9
-  pieces on this plate" and the status stays per part (a run on one plate marks the whole
-  part). The hosted edition has the same bug: port the fix. Approved next (2026-12-06):
-  "Keep my plates" writes the file plate's own time and grams onto the matching uploaded
-  plate, and `plateGrams` stops counting a figure-less part on both plates. **On hold**
+  first row carries `#part-<slug>`; `e2e/print-split-part.spec.ts`). Each uploaded plate shows its
+  own figures: "Keep my plates" writes the file plate's time, grams (source `'file'`) and
+  colour grams onto the `upload:` plate with the same number, parts, runs and `perPartRuns`
+  (typed grams and manual times win; skipped with "Re-arrange my plates now"); a plate whose
+  number or parts changed since its upload does not match and keeps the learned share. A
+  part on k plates that take their grams from the part sums counts `total / k` on each, and
+  a plate-less part run counts in the lowest plate's unit only. Still open: `now.ts`
+  `plateOf`, `stats-core.ts` and `view.ts` (skipped parts) use the first plate for such a
+  part; a plate with typed or file grams next to a figure-less plate of the same part still
+  lets the figure-less one count the part in full; plates do not record which pieces they
+  carry, so there is no "n of 9 pieces on this plate" and the status stays per part (a run
+  on one plate marks the whole part). The hosted edition needs both changes ported.
+  **On hold**
   (maintainer, 2026-12-06): pieces per plate. Design, if it is taken up: an additive JSON
   column `build_plates.part_pieces` (slug to component indexes), filled from the file's object
   names (the kit harness names match its nine components; all or nothing per part) and from
