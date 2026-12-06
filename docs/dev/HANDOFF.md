@@ -18,13 +18,12 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 ## State
 
 - **Tires in any batch; number of prints per plate (2026-12-06, urgent for the maintainer's
-  tire prints).** Branch `claude/admiring-carson-hzs4r3`, pull request into `edge` open or merged,
-  see GitHub; no migration. "Printing" on the Tires row asks how many tires are in this print (2 of
+  tire prints).** Merged as #167 (8f205aa, into `edge`); no migration. On the test copy since r77. "Printing" on the Tires row asks how many tires are in this print (2 of
   16, the rest stays To print, Printed at 16); multi-run plates show "Print N times · x of N done"
   and the count can be changed. Details and open points in STATUS "Tires in any batch". The
-  maintainer was told to print first and log the tires once this is on the test copy. Left: the
-  deploy of the `edge` image to the test copy (theirs to OK), their check on the real build, the
-  port to the hosted edition on their word. Branch `fix/piece-tick-lost-update` (another session:
+  maintainer tested r77 and it works, except that logging a plate from the main page logs the
+  whole plate with no count to choose; they want a quantity there too (sent to the #167 session,
+  2026-12-06). Left: that fix, the port to the hosted edition on their word. Branch `fix/piece-tick-lost-update` (another session:
   lost piece ticks from quick taps) waits for this to merge, then merges `edge`.
 - **Release 0.10.0 is out (2026-12-06).** `main` 085b841 (merge commit of #163), tag
   `v0.10.0`, images `latest`, `0.10.0` and `0.10` on one digest; details in STATUS item 0.
@@ -161,7 +160,7 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - **0.9.3 released** 2026-11-19: tag `v0.9.3` on `main` a64fa26; `latest`, `0.9.3`, `0.9` and
   `sha-a64fa26` share one digest (checked 2026-11-20). Recorded in STATUS item 0. Contents:
   Spoolman filaments (#71, #77, #81 fixes #79), #74, #76, #80, resource limits (#82, #84).
-- **Test copy:** r76 = `edge` 06a0317 (the 0.10.0 app code; migration 0007, rehearsed on a copy of the real database) deployed 2026-12-06 (r75 = 6464246 with #151, #137, #154 and #155 earlier the same day; r74 = a9683df with #150 the same day; r73 = a78c188 with #148 earlier the same day; r72 = ca79efc with #144 on 2026-12-05; r71 = 70db451 with #139 and #140 on 2026-12-04; r70 = f9b7cc1 with #124 to #136 on 2026-12-03; r69 = 0f432ad with #122 on 2026-11-23; r68 = 48c1f8f earlier the same day, with migrations 0005 and 0006 rehearsed on a copy of the real database; r67 = fbd401d and r66 = 76a65c0 on 2026-11-22; r64 = 7efeb4d with migration 0004, rehearsed on a copy of the real database, 2026-11-20); see
+- **Test copy:** r77 = `edge` 8f205aa (#167 tires in any batch and number of prints per plate; no migration) deployed 2026-12-06 (r76 = 06a0317, the 0.10.0 app code with migration 0007 rehearsed on a copy of the real database, earlier the same day; r75 = 6464246 with #151, #137, #154 and #155 earlier the same day; r74 = a9683df with #150 the same day; r73 = a78c188 with #148 earlier the same day; r72 = ca79efc with #144 on 2026-12-05; r71 = 70db451 with #139 and #140 on 2026-12-04; r70 = f9b7cc1 with #124 to #136 on 2026-12-03; r69 = 0f432ad with #122 on 2026-11-23; r68 = 48c1f8f earlier the same day, with migrations 0005 and 0006 rehearsed on a copy of the real database; r67 = fbd401d and r66 = 76a65c0 on 2026-11-22; r64 = 7efeb4d with migration 0004, rehearsed on a copy of the real database, 2026-11-20); see
   `docs/dev/CHANGELOG.md`. The maintainer confirmed the #79 Spare figures on real data.
 - **Spoolman (#59)** is complete and closed.
 - **Merged into `edge` 2026-11-20, on the test copy since r64:**
@@ -298,8 +297,8 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   reading of sliced 3MF files over the upload limit with a stall watchdog on uploads (its
   #50): here the limit is 1024 MB, so only the size pre-check and the no-stall handling
   would matter. Offer it to the maintainer.
-- **Next step:** the maintainer tries r76 on the test copy (`edge` 06a0317, deployed
-  2026-12-06): upload their sliced file once more and check plates 15 and 24 (#155), assign
+- **Next step:** the main-page quantity fix for #167 (see "Tires in any batch" above), then
+  deploy it. Still to try from r76 on the test copy (`edge` 06a0317, deployed 2026-12-06): upload their sliced file once more and check plates 15 and 24 (#155), assign
   pieces per plate for Harness and Straps with "Pieces on this plate…" (#162); also switch the old CC1 entry to "Centauri Carbon (COSMOS)", Test connection, the
   camera tile and a linked print (see "Centauri Carbon on COSMOS" above); per-printer Spoolman
   with their real Spoolman (see "Spoolman per printer" above). Also still open from r70 (`edge` f9b7cc1): mapping an upload plate to a custom part (#136), the upload review default and
