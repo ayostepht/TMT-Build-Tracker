@@ -468,10 +468,13 @@ Route each to the agent named in brackets.
   heading already named the layout. Probably the race fixed on 2026-11-13 (the picker's
   preload effect re-ran on every view refresh; layout answers were not latest-wins). r53
   checks: "Replace plates?" appeared every time; "Loading…" not seen at 1440 or 390. That race also made `print-template.spec.ts:66` time out on CI.
-- **CI** [release-pwa]: the e2e job's limit is 35 min (was 20; the suite takes ~20 min with 1
-  worker and a timeout cancelled the `edge` run of #33, skipping its image). As the suite
-  grows, shard it (`--shard=1/2` over two jobs, each with its own server and DB) rather than
-  add workers: specs share one DB and server.
+- **CI** [release-pwa] (2026-12-06, #169): e2e runs as four shards (`e2e-shard (N/4)`, each
+  with its own server and database, 25 min limit; 9 to 11 min each on the first runs, 42 min
+  before). The job named `e2e` is the summary and the required check. The shard job name is
+  part of the proof that lets a push to `edge` skip e2e: renaming it makes every `edge` push
+  run the shards (safe, slower). The specs passed split in four without changes (392 passed,
+  0 failed, 0 retried). To do: confirm the proof on the first `edge` pushes and note the
+  measured time from pull request to image; native arm64 runner for the image build.
 - **r48 checks** (2026-11-12, copy of live data, simulated printer; shots in
   `data/r48-check/shots/` on Unraid). Failed [build-state]: Printed → the log sheet
   prefills "Filament used (g)" with the slicer's fractional grams (e.g. 162.52) but the
