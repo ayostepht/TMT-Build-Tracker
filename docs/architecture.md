@@ -297,6 +297,16 @@ count, {userId})` in the same synchronous transaction as its insert; a refusal i
   (link, `linkedAt`, `keptBy`, `sharedWith`, cached stock, ledger grams); `PrintRun.createdAt`
   comes from `print_runs.created_at`. Activity kinds `filament.spoolman.link|unlink|spool|
 create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add|remove`.
+- **Copies parts and number of prints** (no migration): `copyPieces` (`builds/view.ts`) gives a
+  part that is N identical copies of one footprint piece (the tires) N generated components and
+  sets `PartDef.copies`; a plate holding only such a part is read as one run (totals = stored
+  per-run figure × stored runs; `Plate.legacyRuns`, `PrintRun.legacyOf` are derived, never stored).
+  `domain/plate-pieces.ts` `readLegacyRuns` / `readLegacyState` read an old comps-less whole-plate
+  log on such a plate as copies/N pieces; `runOutcome` stores explicit `comps` for new whole-plate
+  logs there. `PartPickSheet` `count` mode asks for a number and takes the next unticked pieces.
+  `setPlateRuns` (`updatePlate` with `{runs}`), `plateRunsBlocker`, `minPlateRuns`
+  (`domain/actions.ts`) and `plateRunsPatches` (`domain/recompute.ts`) change a plate's number of
+  prints; UI `PlateRuns.svelte`, `PlateRunsSheet.svelte`; activity kind `plate.runs`.
 - **Pieces per plate** (migration 0007): `build_plates.part_pieces` → `Plate.partPieces`
   (slug → component indexes; absent = whole part). `domain/plate-pieces.ts`: `platePieces`,
   `splitPlates`, `currentPieceAssignment`, `validatePartPieces` / `validateViewPieces` (every

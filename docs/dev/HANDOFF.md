@@ -17,6 +17,15 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
+- **Tires in any batch; number of prints per plate (2026-12-06, urgent for the maintainer's
+  tire prints).** Branch `claude/admiring-carson-hzs4r3`, pull request into `edge` open or merged,
+  see GitHub; no migration. "Printing" on the Tires row asks how many tires are in this print (2 of
+  16, the rest stays To print, Printed at 16); multi-run plates show "Print N times · x of N done"
+  and the count can be changed. Details and open points in STATUS "Tires in any batch". The
+  maintainer was told to print first and log the tires once this is on the test copy. Left: the
+  deploy of the `edge` image to the test copy (theirs to OK), their check on the real build, the
+  port to the hosted edition on their word. Branch `fix/piece-tick-lost-update` (another session:
+  lost piece ticks from quick taps) waits for this to merge, then merges `edge`.
 - **Release 0.10.0 is out (2026-12-06).** `main` 085b841 (merge commit of #163), tag
   `v0.10.0`, images `latest`, `0.10.0` and `0.10` on one digest; details in STATUS item 0.
   It holds the two fixes the maintainer held the release for: #160 (the Now printing card of
