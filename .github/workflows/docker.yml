@@ -13,11 +13,15 @@ name: docker
 # The job named `e2e` is only a summary of the shards and is the required status check; it
 # succeeds when every shard succeeded (or when no e2e was due), and fails when any shard failed or
 # was cancelled or when change detection failed. Keep that name.
-# No second e2e on edge: `edge` requires pull requests to be up to date with the base before they
-# merge, and merges are squashes, so the commit pushed to `edge` has the same tree that just
-# passed `e2e` on the pull request. A push to `edge` therefore skips `e2e-shard` and `image` runs
-# after `test` alone (in CI_FULL mode). Pushes to main, `v*` tags and manual runs with publish
-# still need `test` and every e2e shard green before `image` runs.
+# No second e2e on edge when it is not needed: the skip is decided per push, by checking the
+# merged pull request's shard results on the same tree (not by trusting branch protection). The
+# `changes` job treats a push to `edge` as already tested only if the commit is the merge commit
+# of a merged pull request into `edge`, that pull request's head has the identical tree, and all
+# four `e2e-shard (N/4)` check runs from GitHub Actions on that head succeeded. In every other
+# case (direct push, differing tree, missing or failed shards, API error, any doubt) the shards
+# run and `image` waits for them as on main. CI_FULL unset still means no e2e on pull requests
+# and no edge image. Pushes to main, `v*` tags and manual runs with publish still need `test`
+# and every e2e shard green before `image` runs.
 # Image tags: `latest`, `X.Y.Z` and `X.Y` only for a release tag `vX.Y.Z` (no `-` in it); a
 # pre-release tag (`vX.Y.Z-rc.1`) publishes only its full version; `edge` is the `edge` branch
 # (push to edge, or a manual run from edge); a push to main publishes `sha-<short>` only;
@@ -71,6 +75,11 @@ jobs:
   # in the docs set; every other case, and any doubt, gives 'false'.
   changes:
     runs-on: ubuntu-latest
+    # Read-only. pull-requests and checks are for the edge-push proof below (API reads only).
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
     outputs:
       docs_only: ${{ steps.detect.outputs.docs_only }}
       image_inputs: ${{ steps.detect.outputs.image_inputs }}
@@ -87,7 +96,37 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           CI_FULL: ${{ vars.CI_FULL }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          # Only a push to edge uses the API; no other event gets the token in this step.
+          GH_TOKEN: ${{ github.event_name == 'push' && secrets.GITHUB_TOKEN || '' }}
         run: |
+          # Proof that the commit pushed to edge was already tested: it is the merge commit of a
+          # pull request into edge whose head has the same tree as this commit (the pull request
+          # was up to date when merged, whatever the merge method), and all four `e2e-shard (N/4)`
+          # check runs from GitHub Actions on that head ended in success (the latest run per
+          # name). Reads the API and compares tree ids only; never runs anything from the pull
+          # request. Any failure or doubt returns non-zero (the caller then runs the shards).
+          # The shard job names are fixed by the `name:` of the `e2e-shard` job (shard number and /4); renaming
+          # the job breaks this proof (safely: the shards just run on every edge push).
+          # `set -e` does not work inside a function called from `if`, so every step exits explicitly.
+          edge_push_proven() (
+            set -o pipefail
+            local_tree=$(git rev-parse "${SHA}^{tree}") || exit 1
+            pulls=""
+            for attempt in 1 2 3; do
+              pulls=$(gh api "repos/${REPO}/commits/${SHA}/pulls") || pulls=""
+              [ -n "$pulls" ] && [ "$pulls" != "[]" ] && break
+              sleep 5
+            done
+            head_sha=$(jq -er --arg sha "$SHA" '[.[] | select(.base.ref == "edge" and .merged_at != null and .merge_commit_sha == $sha)] | select(length == 1) | .[0].head.sha' <<<"$pulls") || exit 1
+            head_tree=$(gh api "repos/${REPO}/commits/${head_sha}" --jq .commit.tree.sha) || exit 1
+            [ -n "$head_tree" ] && [ "$head_tree" = "$local_tree" ] || exit 1
+            gh api --paginate "repos/${REPO}/commits/${head_sha}/check-runs?per_page=100" --jq '.check_runs[]' \
+              | jq -es 'map(select(.app.slug == "github-actions")) as $runs
+                  | all(range(1; 5); . as $n | ($runs | map(select(.name == "e2e-shard (\($n)/4)")) | sort_by(.started_at) | last) as $r | $r != null and $r.conclusion == "success")' \
+              | grep -qx true || exit 1
+          )
           docs_only=false
           image_inputs=false
           if [ "$EVENT" = pull_request ]; then
@@ -115,14 +154,22 @@ jobs:
             [ "$count" -gt 0 ] || { docs_only=false; image_inputs=true; }
             echo "$count changed file(s), docs_only=$docs_only, image_inputs=$image_inputs"
           fi
-          # Are the e2e shards due? Never for a docs-only pull request, never for a push to edge
-          # (the pull request already ran them on the same tree), otherwise on tags, manual runs
-          # and CI_FULL=true.
+          # Are the e2e shards due? Never for a docs-only pull request. A push to edge: not without
+          # CI_FULL=true (nothing runs then); with it, only when the proof above fails (the merged
+          # pull request already ran them on the same tree). Otherwise on tags, manual runs and
+          # CI_FULL=true.
           e2e_wanted=false
           if [ "$docs_only" = true ]; then
             :
           elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/edge ]; then
-            :
+            if [ "$CI_FULL" != true ]; then
+              :
+            elif edge_push_proven; then
+              echo "The pull request that produced this commit passed all four e2e shards on the same tree."
+            else
+              echo "Could not prove that this tree already passed e2e; running the shards."
+              e2e_wanted=true
+            fi
           elif [[ "$REF" == refs/tags/v* ]] || [ "$EVENT" = workflow_dispatch ] || [ "$CI_FULL" = true ]; then
             e2e_wanted=true
           fi
@@ -236,12 +283,12 @@ jobs:
 
   # The required status check (name `e2e`, branch protection on edge and main). Summarises the
   # shards: green only when every shard succeeded, or when no e2e was due for this run (docs-only
-  # pull request, a push to main without CI_FULL). Red when `changes` failed, or when e2e was due
-  # and any shard failed, was cancelled or did not run. Not run for a push to edge (nothing
-  # requires it there). When the whole run is cancelled (a newer push), this job is cancelled too.
+  # pull request, a push to main without CI_FULL, an edge push proven by its pull request). Red
+  # when `changes` failed, or when e2e was due and any shard failed, was cancelled or did not run.
+  # When the whole run is cancelled (a newer push), this job is cancelled too.
   e2e:
     needs: [changes, e2e-shard]
-    if: ${{ !cancelled() && !(github.event_name == 'push' && github.ref == 'refs/heads/edge') }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -261,7 +308,7 @@ jobs:
             echo "All e2e shards passed."
           else
             [ "$SHARDS" = skipped ] || { echo "::error::e2e was not due but the shards ended as: $SHARDS."; exit 1; }
-            echo "e2e not required for this run (docs-only pull request, or CI_FULL unset)."
+            echo "e2e not run for this run (docs-only pull request, CI_FULL unset, or an edge push proven by its pull request)."
           fi
 
   # Pull requests only, and only when the image's inputs changed (see the top). Builds both
@@ -292,17 +339,18 @@ jobs:
     # Never on pull requests. Needs `test` green. Where e2e is due, every shard must be green: an
     # explicit result check, because a skipped, failed or cancelled shard job must never let it
     # run (and `!cancelled()` is needed so the job is evaluated at all when the shards are
-    # skipped). The one exception is a push to edge, whose tree the pull request already tested
-    # with e2e; there the shards are skipped by design and `image` only builds in CI_FULL mode
-    # (CI_FULL unset keeps edge pushes at `test` only, as before). Tags, main and manual runs
-    # keep the gate: shards must have succeeded (so with CI_FULL unset a push to main skips it).
+    # skipped). The one exception is a push to edge in CI_FULL mode where `changes` proved the
+    # tree already passed the shards on its pull request (e2e_wanted == 'false'); if the proof
+    # fails the shards run and must succeed like everywhere else. CI_FULL unset keeps edge pushes
+    # at `test` only. Tags, main and manual runs keep the gate: shards must have succeeded (so
+    # with CI_FULL unset a push to main skips it).
     needs: [changes, test, e2e-shard]
     if: >-
       ${{ !cancelled()
       && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
       && needs.changes.result == 'success'
       && needs.test.result == 'success'
-      && ((github.event_name == 'push' && github.ref == 'refs/heads/edge' && vars.CI_FULL == 'true' && needs.e2e-shard.result == 'skipped')
+      && ((github.event_name == 'push' && github.ref == 'refs/heads/edge' && vars.CI_FULL == 'true' && needs.changes.outputs.e2e_wanted == 'false' && needs.e2e-shard.result == 'skipped')
       || needs.e2e-shard.result == 'success') }}
     runs-on: ubuntu-latest
     # A normal build takes under 5 minutes. The arm64 half runs under QEMU and has hung until the
