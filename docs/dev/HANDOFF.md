@@ -29,7 +29,8 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   it now also writes the file plate's own figures onto the matching uploaded plate
   (`server/builds/plates.ts`), and a part on several figure-less plates counts its grams once
   (`domain/accounting.ts`). Unit tests and `e2e/plates-template-own-figures.spec.ts`; no
-  migration. Left: verifier, pull request into `edge`, merge on green CI, then the maintainer
+  migration. Open as #155 into `edge`; the verifier gate and a security review (no findings)
+  passed. Left: merge on green CI, then the maintainer
   re-uploads their sliced file once (either option) and checks plates 15 and 24. On hold
   (maintainer, 2026-12-06): plates recording which pieces of a part they carry (design and
   the maintainer's answers in STATUS "A part on several plates").
