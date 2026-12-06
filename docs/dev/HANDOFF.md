@@ -18,21 +18,22 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 ## State
 
 - **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
-  plates; the Print tab by plate showed it under one plate only and the other plate was
-  missing. Fix on branch `claude/peaceful-cray-2i980s` (grouping, `PartRow`, the Print page,
-  unit tests and `e2e/print-split-part.spec.ts`; no migration), open as #151 into `edge`;
-  the verifier gate passed. Left: merge when CI is green; deploy to the test copy (the
-  maintainer said yes, 2026-12-06; from the Unraid session); port to the hosted edition (the
-  maintainer said yes; same bug there; this cloud session could not attach that repository,
-  the diff of #151 is the whole port). Next, approved by the maintainer: each uploaded plate
-  shows its own sliced time and grams. "Keep my plates" only learns a total per part, and the
-  view divides it evenly over the part's plates; the change writes the file plate's own
-  figures onto the matching uploaded plate (same number and parts; typed values win) in
-  `server/builds/plates.ts` [plates-3mf], and stops the part's grams counting on both plates
-  when neither has figures, in `domain/accounting.ts` [build-state]; no migration; the
-  maintainer re-uploads the sliced file once afterwards. On hold (maintainer, 2026-12-06):
-  plates recording which pieces of a part they carry (design in STATUS "A part on several
-  plates").
+  plates. **Merged: #151** (c44c520, into `edge`; no migration): the Print tab by plate lists
+  the part under every plate that holds it. Left for #151: deploy to the test copy (the
+  maintainer said yes, 2026-12-06; from the Unraid session) and the port to the hosted
+  edition (the maintainer said yes; a suggested task with the brief was queued for them, the
+  diff of #151 is the whole port). **In flight:** branch `claude/plate-own-figures-179652746919080`
+  (the first branch could not be restarted without a force-push): each uploaded plate shows
+  its own sliced time and grams. "Keep my plates" used to learn only a total per part, which
+  the view divided evenly over the part's plates (the maintainer saw 94 g and 6.8 h on both);
+  it now also writes the file plate's own figures onto the matching uploaded plate
+  (`server/builds/plates.ts`), and a part on several figure-less plates counts its grams once
+  (`domain/accounting.ts`). Unit tests and `e2e/plates-template-own-figures.spec.ts`; no
+  migration. Open as #155 into `edge`; the verifier gate and a security review (no findings)
+  passed. Left: merge on green CI, then the maintainer
+  re-uploads their sliced file once (either option) and checks plates 15 and 24. On hold
+  (maintainer, 2026-12-06): plates recording which pieces of a part they carry (design and
+  the maintainer's answers in STATUS "A part on several plates").
 - **Centauri Carbon on COSMOS (2026-12-06). Merged: #150** (a9683df, into `edge`; no
   migration). The maintainer flashed their CC1 with COSMOS (Klipper + Moonraker on port 80;
   the old Elegoo entries no longer connect) and asked what the app can gain, hosted edition
