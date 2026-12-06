@@ -141,10 +141,13 @@ export const num = (v: unknown): number | undefined =>
 
 /** Temperature that may be a number or a `[target, actual]` pair (older SDCP firmware). */
 export function temp(v: unknown): number | undefined {
-	if (Array.isArray(v)) return num(v[v.length - 1]);
-	const n = num(v);
-	return n === undefined ? undefined : Math.round(n * 10) / 10;
+	const n = num(Array.isArray(v) ? v[v.length - 1] : v);
+	// Outside any real printer's range (or a hostile value): treated as missing.
+	if (n === undefined || n < TEMP_MIN_C || n > TEMP_MAX_C) return undefined;
+	return Array.isArray(v) ? n : Math.round(n * 10) / 10;
 }
+export const TEMP_MIN_C = -50;
+export const TEMP_MAX_C = 1000;
 
 /** Strip anything that could be a credential from an error before it is shown or logged. */
 export function safeError(e: unknown): string {

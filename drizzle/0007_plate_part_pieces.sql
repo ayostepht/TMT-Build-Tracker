@@ -1,0 +1,1 @@
+ALTER TABLE `build_plates` ADD `part_pieces` text DEFAULT '{}' NOT NULL;

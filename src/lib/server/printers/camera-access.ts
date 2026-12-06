@@ -2,10 +2,12 @@
 import { ApiError, requireMember } from '../access';
 import type { Db } from '../db';
 import { json } from '@sveltejs/kit';
-import { CameraError, getCameraHub, type CameraSession } from './camera';
+import { CameraError, getCameraHub, type CameraKeepAlive, type CameraSession } from './camera';
 import { resolveCameraSource, toCameraTarget, type CameraSource } from './camera-source';
 import { shareLinkFor, shareLinkOf } from '#lib/printers/share-link.ts';
+import { moonrakerProfile, SNAPMAKER_U1 } from '#lib/printers/moonraker-profile.ts';
 import { enableSdcpCamera } from './adapters/sdcp';
+import { MonitorWaker, wakeOnce } from './adapters/moonraker-camera';
 import { assertOutboundAllowed } from './outbound';
 import { getSupervisor } from './supervisor';
 import { getPrinter, toConfig } from './store';
@@ -60,8 +62,39 @@ export function sessionFor(db: Db, printerId: string): CameraSession {
 		},
 		row?.kind === 'elegoo-sdcp' && !shareLinkOf(toConfig(row).secrets)
 			? () => enableElegooCamera(db, printerId)
-			: undefined
+			: undefined,
+		isU1Wake(row) ? () => u1KeepAlive(db, printerId, toConfig(row!), row!.name) : undefined
 	);
+}
+
+/** How often the U1's camera is asked to stay awake while somebody watches (see `architecture.md`). */
+export const U1_WAKE_EVERY_MS = 5000;
+
+/** A stock U1 with no address of its own: the only printer that is ever sent `camera.start_monitor`. */
+function isU1Wake(row: ReturnType<typeof getPrinter>): boolean {
+	if (!row || row.kind !== 'moonraker' || row.cameraUrl) return false;
+	const cfg = toConfig(row);
+	return moonrakerProfile(row.kind, cfg.secrets) === SNAPMAKER_U1 && !shareLinkOf(cfg.secrets);
+}
+
+/**
+ * Keeps the U1's camera awake for one session: its own socket (so it works when "Monitor this
+ * printer" is off), opened on the first wake and closed with the session. Only while the camera
+ * resolves to the stock stills (a printer that lists a webcam gets nothing sent).
+ */
+function u1KeepAlive(db: Db, printerId: string, cfg: PrinterConfig, name: string): CameraKeepAlive {
+	const waker = new MonitorWaker(cfg);
+	return {
+		everyMs: U1_WAKE_EVERY_MS,
+		dispose: () => waker.close(),
+		send: async () => {
+			const src = await sourceFor(db, printerId).catch(() => null);
+			if (src?.origin !== 'snapmaker-u1') return false;
+			const ok = await waker.wake();
+			if (ok && waker.sent === 1) console.log(`[tmt] camera: woke the camera on ${logName(name)}`);
+			return ok;
+		}
+	};
 }
 
 /** JSON error for the binary camera routes (they cannot use `respond`). */
@@ -72,12 +105,12 @@ export function cameraFail(e: unknown): Response {
 	return json({ error: 'Internal error' }, { status: 500 });
 }
 
+/** C0, DEL, C1 controls and the Unicode line / paragraph separators (escaped on purpose). */
+// eslint-disable-next-line no-control-regex
+const LOG_UNSAFE = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]', 'g');
+
 /** Printer names go into one log line: no control characters. */
-const logName = (n: string) =>
-	[...n]
-		.map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? ' ' : c))
-		.join('')
-		.slice(0, 80);
+export const logName = (n: string) => n.replace(LOG_UNSAFE, ' ').slice(0, 80);
 
 /**
  * Elegoo only, and only SDCP Cmd 386 `{Enable:1}`: over the supervisor's open socket when the
@@ -94,7 +127,14 @@ export async function enableElegooCamera(db: Db, printerId: string): Promise<boo
 }
 
 /** Settings "Test" for an unsaved/typed Elegoo config: temporary socket, throttled per host. */
-export function testEnabler(cfg: PrinterConfig) {
+export function testEnabler(cfg: PrinterConfig, origin?: CameraSource['origin']) {
+	// Stock U1 (camera from the printer itself, not a typed address or a listed webcam): wake once.
+	if (origin === 'snapmaker-u1' && moonrakerProfile(cfg.kind, cfg.secrets) === SNAPMAKER_U1)
+		return getCameraHub().throttledEnabler(
+			`test:${cfg.host}:${cfg.port ?? ''}`,
+			() => wakeOnce(cfg),
+			3000
+		);
 	if (cfg.kind !== 'elegoo-sdcp' || shareLinkOf(cfg.secrets)) return undefined;
 	return getCameraHub().throttledEnabler(`test:${cfg.host}:${cfg.port ?? ''}`, async () => {
 		const ok = await enableSdcpCamera(cfg);

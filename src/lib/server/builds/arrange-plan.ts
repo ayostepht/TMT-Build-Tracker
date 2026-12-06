@@ -29,6 +29,9 @@ import {
 import { pieceBrimMm, type PrintFootprint } from '#lib/domain/print-footprint.ts';
 import type { LearnedTime } from '#lib/domain/time-estimate.ts';
 import type { BuildView } from '#lib/domain/types.ts';
+import { kitOnly } from '#lib/domain/custom.ts';
+import { arrangedPartPieces } from '#lib/domain/arranged-pieces.ts';
+import { prunePartPieces } from '#lib/domain/plate-pieces.ts';
 import { layoutBed } from '#lib/printers/layout-bed.ts';
 import { effectiveKeepOut } from '#lib/printers/printer.ts';
 import { asc } from 'drizzle-orm';
@@ -41,6 +44,7 @@ import {
 	templatePrintGeometry
 } from '../db/schema';
 import { gramsSourceOf, loadBuildView } from './view';
+import { detachCustomPlates } from './custom-plates';
 import { estimateArrangedPlates, loadTimeModel } from './time-model';
 import { ensureSilhouettes } from '../print-geometry/store';
 
@@ -206,7 +210,9 @@ const SAME_BED = 0.5;
  * build's printer still holds (the default layout for a 256 bed, the H series one for a big bed). A
  * layout made for a bigger bed than the printer's is no source (rule E). Null without a printer.
  */
-export function loadKitSource(db: Db, view: BuildView): KitSource | null {
+export function loadKitSource(db: Db, fullView: BuildView): KitSource | null {
+	// custom pieces' plates are never part of the kit's layout
+	const view = kitOnly(fullView);
 	const p = view.printer;
 	if (!p) return null;
 	const active = new Set(view.parts.map((x) => x.slug));
@@ -342,6 +348,8 @@ export function planArrangement(
 	kit: KitSource | 'legacy' | null = null,
 	version: number = PLANNER_VERSION
 ): Plan | null {
+	// kit parts only: a custom piece never reaches the arranger, the plan cache key or the signature
+	view = kitOnly(view);
 	const input = arrangeInputFor(view, footprints, layoutHint, options);
 	if (!input) return null;
 	// explicit options (tests, may hold functions) are never cached
@@ -427,6 +435,7 @@ export function placeOnPlates(
 	footprints: Map<string, PrintFootprint>,
 	layoutHint: string | null = null
 ): LayoutPlacement | null {
+	view = kitOnly(view);
 	const input = arrangeInputFor(view, footprints, layoutHint);
 	if (!input) return null;
 	const source: SourcePlate[] = view.plates.map((pl) => ({
@@ -555,7 +564,16 @@ export function writePlan(
 	buildId: string,
 	plan: Plan,
 	/** Planner version stamped on the plates (`PLANNER_VERSION`); older ones only for tests of stored arrangements. */
-	version: number = PLANNER_VERSION
+	version: number = PLANNER_VERSION,
+	/**
+	 * The build's parts and the footprints the plan was made with: a part whose pieces land on two or more of
+	 * the arranged plates then records its pieces per plate (`arrangedPartPieces`). Without it, or when the
+	 * pieces cannot be paired by name, nothing is written and the part counts whole.
+	 */
+	pieces?: {
+		parts: Parameters<typeof arrangedPartPieces>[1];
+		footprints: Map<string, PrintFootprint>;
+	}
 ): number {
 	const tplId = tx
 		.select({ t: builds.templateId })
@@ -579,6 +597,10 @@ export function writePlan(
 		buildId,
 		plan.result.plates.map((pl) => ({ number: pl.number, parts: pl.parts }))
 	);
+	const piecesOf = pieces
+		? arrangedPartPieces(plan.result.plates, pieces.parts, pieces.footprints)
+		: {};
+	const reattachCustom = detachCustomPlates(tx, buildId);
 	tx.delete(buildPlates).where(eq(buildPlates.buildId, buildId)).run();
 	for (const pl of plan.result.plates)
 		tx.insert(buildPlates)
@@ -590,6 +612,7 @@ export function writePlan(
 				runs: pl.runs,
 				perPartRuns: !!pl.perPartRuns,
 				parts: pl.parts,
+				partPieces: prunePartPieces(pl.parts, piecesOf[pl.number]),
 				...carryManuals(
 					manualFor(pl.number, pl.parts, { runs: pl.runs, perPartRuns: !!pl.perPartRuns })
 				),
@@ -597,6 +620,7 @@ export function writePlan(
 				arrangement: { ...pl, v: version }
 			})
 			.run();
+	reattachCustom();
 	tx.update(builds).set({ plateLayout: ARRANGED_LAYOUT }).where(eq(builds.id, buildId)).run();
 	return plan.result.plates.length;
 }
@@ -627,7 +651,7 @@ export function autoRearrange(
 	if (view.started.started) return false;
 	const plan = planArrangement(view, footprints, layoutHint, undefined, loadKitSource(tx, view));
 	if (!plan) return false;
-	writePlan(tx, buildId, plan);
+	writePlan(tx, buildId, plan, undefined, { parts: view.parts, footprints });
 	return true;
 }
 
@@ -636,7 +660,11 @@ export const REARRANGE_KINDS = new Set([
 	'design.update',
 	'design.apply',
 	'build.variant',
-	'build.printer'
+	'build.printer',
+	'part.skip',
+	'part.restore',
+	'custom.add',
+	'custom.remove'
 ]);
 
 /** Advice appended to oversize warnings when the kit has other (printer-specific) layouts. */

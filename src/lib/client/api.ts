@@ -16,6 +16,7 @@ import type { BuildPhase, BuildView, PartStatus, PrintRunInput } from '#lib/doma
 import type { ThreeMfPlate, ThreeMfSummary } from '#lib/domain/threemf.ts';
 import type { PartSnapshot } from '#lib/domain/logrun.ts';
 import { clearPrivateCaches } from './private-caches.ts';
+import { prepareThreeMfBody } from './threemf-slim.ts';
 
 /**
  * A failed API call. `message` is the server's `error` text (so `catch (e) { e.message }` keeps
@@ -100,6 +101,20 @@ export const moveBuild = (id: string, organizationId: string) =>
 /** Choose a variant option (group key, option key) for a build. */
 export const setVariant = (id: string, group: string, option: string) =>
 	call('PATCH', `${b(id)}/variants`, { group, option });
+
+/** Mark parts "Not printing" (`skip: true`) or bring them back (`false`). */
+export const skipPartsApi = (id: string, slugs: string[], skip: boolean) =>
+	call('POST', `${b(id)}/parts/skip`, { slugs, skip });
+
+/**
+ * Set which pieces of a part are on which plate (`assignment`: plate number to piece indexes, over
+ * every plate holding the part), or `null` to clear it (the whole part on every plate again).
+ */
+export const setPartPiecesApi = (
+	id: string,
+	slug: string,
+	assignment: Record<number, number[]> | null
+) => call('POST', `${b(id)}/plates/pieces`, { slug, assignment });
 
 export const setPartStatus = (id: string, slug: string, status: PartStatus, printedOn?: string) =>
 	call('POST', `${b(id)}/parts/${encodeURIComponent(slug)}/status`, {
@@ -375,38 +390,24 @@ export interface UploadResult {
 	suggestions: UploadSuggestionsDto;
 }
 
-/** Streams the file to the server (raw body, so large files and progress work). */
-export function uploadThreeMf(
+/**
+ * Streams the file to the server (raw body, so large files and progress work). A file over the
+ * server's limit is first slimmed and measured on this device (`prepareThreeMfBody`, `onReading`
+ * reports that phase); only the slim file is sent, with the original name.
+ */
+export async function uploadThreeMf(
 	buildId: string,
 	file: File,
-	onProgress?: (fraction: number) => void
+	onProgress?: (fraction: number) => void,
+	onReading?: (fraction: number) => void
 ): Promise<UploadResult> {
-	return new Promise((resolve, reject) => {
-		const xhr = new XMLHttpRequest();
-		xhr.open('POST', `${b(buildId)}/plates/upload?name=${encodeURIComponent(file.name)}`);
-		xhr.setRequestHeader('content-type', 'application/octet-stream');
-		xhr.upload.onprogress = (e) => {
-			if (e.lengthComputable) onProgress?.(e.loaded / e.total);
-		};
-		xhr.onerror = () => reject(new Error('Upload failed. Check the connection and try again.'));
-		xhr.onload = () => {
-			let data: Record<string, unknown> = {};
-			try {
-				data = JSON.parse(xhr.responseText);
-			} catch {
-				/* non-JSON error body */
-			}
-			if (xhr.status >= 200 && xhr.status < 300) resolve(data as unknown as UploadResult);
-			else
-				reject(
-					new Error(
-						xhr.status === 413
-							? ((data.error as string) ?? 'The file is too large for this server')
-							: ((data.error as string) ?? `Upload failed (${xhr.status})`)
-					)
-				);
-		};
-		xhr.send(file);
+	const body = await prepareThreeMfBody(file, { measure: true, onReading });
+	return sendRaw<UploadResult>({
+		url: `${b(buildId)}/plates/upload?name=${encodeURIComponent(file.name)}`,
+		body,
+		contentType: 'application/octet-stream',
+		onProgress,
+		tooLarge: 'The file is too large for this server'
 	});
 }
 export const applyPlateUpload = (
@@ -425,6 +426,11 @@ export const applyPlateUpload = (
 		arrange?: boolean;
 		/** Object keys whose twins are not added: the object stays on the one part it is mapped to. */
 		single?: Record<string, boolean>;
+		/**
+		 * "plates" mode: plate number -> part slug -> piece indexes (into the part's components) for a part that
+		 * sits on two or more of the new plates. Every piece on exactly one plate (400 with the reason otherwise).
+		 */
+		partPieces?: Record<number, Record<string, number[]>>;
 	}
 ) =>
 	call<{
@@ -436,10 +442,236 @@ export const applyPlateUpload = (
 		arranged: boolean;
 		twinPlates: { plate: number; parts: string[]; runsPerPart: number; totalRuns: number }[];
 		warnings: string[];
+		/** Plates of custom parts written at their file number ('plates') or updated in place ('template'). */
+		customPlates: number;
+		/** 'template': uploaded plates that took their own file plate's time and grams. */
+		ownFigurePlates?: number;
 	}>('POST', `${b(buildId)}/plates/upload/${encodeURIComponent(uploadId)}/apply`, body);
 /** Forget the per-part data learned from a sliced file (plates stay). */
 export const forgetPrintTemplate = (buildId: string) =>
 	call<{ removed: number }>('DELETE', `${b(buildId)}/print-template`);
+/** Add a parsed upload as a custom piece (an accessory or beta replacement) instead of replacing the plates. */
+export const addCustomPiece = (
+	buildId: string,
+	uploadId: string,
+	body: {
+		name: string;
+		/** File plate numbers to add (default: all). */
+		plates?: number[];
+		/** Prints per file plate number, 1 to 20. */
+		runs?: Record<string, number>;
+		/** Print time the maker typed, per file plate number, whole seconds (1 to 30 days). */
+		times?: Record<string, number>;
+		/** Grams per print the maker typed, per file plate number. */
+		grams?: Record<string, number>;
+		/** 3MF filament slot (as a string) → build colour key. */
+		filamentMap?: Record<string, string>;
+		/** File slots set to "Not used in this build": their grams are dropped (at least one kept per plate). */
+		ignore?: string[];
+		/** Colour of an unsliced file's part. */
+		role?: string;
+		/** Kit part slugs the piece replaces (they are marked Not printing). */
+		replaces?: string[];
+	}
+) =>
+	call<{ pieceId: string; plates: number[]; skipped: string[] }>(
+		'POST',
+		`${b(buildId)}/plates/upload/${encodeURIComponent(uploadId)}/custom`,
+		body
+	);
+/** Remove a custom piece; `restore` also brings back the kit parts it replaced. */
+export const removeCustomPiece = (buildId: string, pieceId: string, restore = false) =>
+	call<{ restored: string[] }>(
+		'DELETE',
+		`${b(buildId)}/custom-pieces/${encodeURIComponent(pieceId)}${restore ? '?restore=1' : ''}`
+	);
+/** Rename a custom piece of a build (its parts and plates follow). */
+export const renameCustomPiece = (buildId: string, pieceId: string, name: string) =>
+	call<{ name: string }>('PATCH', `${b(buildId)}/custom-pieces/${encodeURIComponent(pieceId)}`, {
+		name
+	});
+/**
+ * Change the color(s) of a custom piece's parts: `roles[partSlug][currentRole] = newRole` (build filament keys;
+ * a multi-color part has one entry per role). Answers the changes made (empty when nothing changed).
+ */
+export const recolorCustomPiece = (
+	buildId: string,
+	pieceId: string,
+	roles: Record<string, Record<string, string>>
+) =>
+	call<{ changes: { part: string; from: string; to: string }[] }>(
+		'PATCH',
+		`${b(buildId)}/custom-pieces/${encodeURIComponent(pieceId)}`,
+		{ roles }
+	);
+/** A saved custom part of a workspace (per-plate summaries; never the file). */
+export interface LibraryPiece {
+	id: string;
+	name: string;
+	fileName: string | null;
+	sliced: boolean;
+	templateId: string | null;
+	replaces: string[];
+	plates: {
+		/** 0-based position, what `updateLibraryPiece` `plates[].index` means. */
+		index: number;
+		name: string;
+		estSeconds: number | null;
+		grams: number | null;
+		role: string;
+		runs: number;
+		/** Grams per print by kit role key (empty when the part has no per-color grams). */
+		filamentGrams: Record<string, number>;
+	}[];
+	isDefault: boolean;
+	/** All prints of all plates. */
+	totalSeconds: number;
+	totalGrams: number;
+}
+/** The workspace's saved custom parts (members). */
+export const listCustomLibrary = (organizationId: string) =>
+	call<{
+		pieces: LibraryPiece[];
+		/** The default kit: for labelling `role` and `replaces` in a form. */
+		template: {
+			templateId: string;
+			name: string;
+			roles: { key: string; name: string; material: string; hex: string }[];
+			parts: { slug: string; name: string; section: string }[];
+		};
+	}>('GET', `/api/custom-library?organizationId=${encodeURIComponent(organizationId)}`);
+/** Save a custom piece of a build for new builds of the workspace (idempotent). */
+export const saveCustomPieceToLibrary = (buildId: string, pieceId: string, isDefault = false) =>
+	call<{ piece: LibraryPiece }>('POST', '/api/custom-library', { buildId, pieceId, isDefault });
+/** Edit a saved part: name, "add to every new build automatically", replaced kit parts, plates. */
+export const updateLibraryPiece = (
+	organizationId: string,
+	id: string,
+	body: {
+		name?: string;
+		isDefault?: boolean;
+		/** Kit part slugs it replaces (of its kit, at most 60); `[]` clears. */
+		replaces?: string[];
+		plates?: {
+			/** 0-based position in the saved part. */
+			index: number;
+			name?: string;
+			/** 1 to 20. */
+			runs?: number;
+			/** Seconds per print (1 to 30 days); `null` clears. */
+			estSeconds?: number | null;
+			/** Grams per print; `null` clears. */
+			grams?: number | null;
+			/** Move a single-color plate to this kit role. */
+			role?: string;
+			/** Re-key colors: { current role: new role } (equal targets merge). Not with `role`. */
+			roles?: Record<string, string>;
+		}[];
+	}
+) =>
+	call<{ piece: LibraryPiece }>('PATCH', `/api/custom-library/${encodeURIComponent(id)}`, {
+		organizationId,
+		...body
+	});
+/** What `inspectCustomPartFile` answers: the numbers and filament slots of a 3MF, nothing else. */
+export interface InspectedFile {
+	fileName: string;
+	sliced: boolean;
+	printer: string | null;
+	warnings: string[];
+	filaments: { slot: string; name?: string; material: string; color: string | null }[];
+	plates: {
+		index: number;
+		name: string;
+		estSeconds: number | null;
+		grams: number | null;
+		runsHint: number;
+		/** Grams per file slot. */
+		filamentGrams: Record<string, number>;
+		filaments: {
+			slot: string;
+			name?: string;
+			material: string;
+			color: string | null;
+			grams: number;
+		}[];
+	}[];
+}
+/**
+ * Reads a 3MF for the add-a-saved-part form; the file is not kept. Raw body, with progress. A file
+ * over the server's limit is slimmed on this device first (only plate totals are needed here, so the
+ * G-code is not measured).
+ */
+export async function inspectCustomPartFile(
+	organizationId: string,
+	file: File,
+	onProgress?: (fraction: number) => void,
+	onReading?: (fraction: number) => void
+): Promise<InspectedFile> {
+	const body = await prepareThreeMfBody(file, { measure: false, onReading });
+	return sendRaw<InspectedFile>({
+		url: `/api/custom-library/inspect?organizationId=${encodeURIComponent(organizationId)}&name=${encodeURIComponent(file.name)}`,
+		body,
+		contentType: 'application/octet-stream',
+		onProgress,
+		tooLarge: 'The file is too large for this server'
+	});
+}
+/** What a saved part is made of, by hand: see `POST /api/custom-library`. */
+export interface NewLibraryPiece {
+	name: string;
+	fileName?: string | null;
+	sliced?: boolean;
+	isDefault?: boolean;
+	/** Default: the built-in kit (`CustomLibraryList.template.templateId`). */
+	templateId?: string | null;
+	/** Part slugs of the kit it replaces (at most 60). */
+	replaces?: string[];
+	plates: {
+		name?: string;
+		/** Seconds per print, 1 to 30 days. */
+		estSeconds?: number | null;
+		/** Grams per print, above 0, at most 20000. */
+		grams?: number | null;
+		/** A filament role key of the kit. */
+		role: string;
+		/** 1 to 20. */
+		runs?: number;
+		/** Grams per role key; scaled to `grams` when both are given. */
+		filamentGrams?: Record<string, number>;
+	}[];
+}
+/** Create a saved part without a build (editors). */
+export const createLibraryPiece = (organizationId: string, input: NewLibraryPiece) =>
+	call<{ piece: LibraryPiece }>('POST', '/api/custom-library', { organizationId, ...input });
+/** Overwrite a saved part from a build's linked custom piece as it is now (editors). */
+export const refreshLibraryPiece = (
+	organizationId: string,
+	id: string,
+	buildId: string,
+	pieceId: string
+) =>
+	call<{ piece: LibraryPiece }>('POST', `/api/custom-library/${encodeURIComponent(id)}/refresh`, {
+		organizationId,
+		buildId,
+		pieceId
+	});
+/** Delete a saved part; builds keep the pieces they already have. */
+export const deleteLibraryPiece = (organizationId: string, id: string) =>
+	call(
+		'DELETE',
+		`/api/custom-library/${encodeURIComponent(id)}?organizationId=${encodeURIComponent(organizationId)}`
+	);
+/**
+ * Add a saved part to a build. `replaces` (kit part slugs of the build) replaces the saved part's own list for
+ * this add (`[]` skips nothing); leave it out for the saved settings. `already: true` when the build has it.
+ */
+export const applyLibraryPiece = (buildId: string, libraryId: string, replaces?: string[]) =>
+	call<{ pieceId: string; plates: number[]; skipped: string[] } | { already: true }>(
+		'POST',
+		`${b(buildId)}/custom-pieces`,
+		replaces ? { libraryId, replaces } : { libraryId }
+	);
 export const discardPlateUpload = (buildId: string, uploadId: string) =>
 	call('DELETE', `${b(buildId)}/plates/upload/${encodeURIComponent(uploadId)}`);
 export const plateThumbnailUrl = (buildId: string, number: number, v = '') =>
@@ -471,37 +703,108 @@ export interface ModelJobInfo {
 const tpl = (id: string) => `/api/templates/${encodeURIComponent(id)}`;
 
 /** Upload a raw file as the request body with upload progress (fetch cannot report it). */
-function uploadFile<T>(
+const uploadFile = <T>(
 	url: string,
 	file: File,
 	contentType: string,
-	onProgress?: (fraction: number) => void
-): Promise<T> {
-	return new Promise((resolve, reject) => {
+	onProgress?: (fraction: number) => void,
+	answer?: { answerMs: number; answerMessage: string }
+) =>
+	sendRaw<T>({
+		url,
+		body: file,
+		contentType,
+		onProgress,
+		...answer,
+		tooLarge: 'The file is too large for the server (see BODY_SIZE_LIMIT in the README)'
+	});
+
+/** No byte sent for this long: the upload is cancelled with a message (a refused body can leave the browser stuck). */
+export const UPLOAD_STALL_MS = 90_000;
+/** After the last byte went out, the server may scan G-code for minutes; give up after this. */
+export const UPLOAD_ANSWER_MS = 6 * 60_000;
+/** The print-geometry import runs inside the request (a large kit takes many minutes), so it may answer late. */
+export const GEOMETRY_IMPORT_ANSWER_MS = 30 * 60_000;
+
+/**
+ * POST a raw body with progress. Never hangs silently: no progress for `UPLOAD_STALL_MS`, no answer
+ * for `UPLOAD_ANSWER_MS` after the last byte, a network error, an abort or a timeout each reject with
+ * a sentence. The server's own message is used for any error response.
+ */
+export function sendRaw<T>(o: {
+	url: string;
+	body: Blob;
+	contentType: string;
+	onProgress?: (fraction: number) => void;
+	/** Message for a 413 without a server message. */
+	tooLarge: string;
+	stallMs?: number;
+	answerMs?: number;
+	/** Sentence for the answer timeout; defaults to the generic one. */
+	answerMessage?: string;
+}): Promise<T> {
+	const stallMs = o.stallMs ?? UPLOAD_STALL_MS;
+	const answerMs = o.answerMs ?? UPLOAD_ANSWER_MS;
+	return new Promise<T>((resolve, reject) => {
 		const xhr = new XMLHttpRequest();
-		xhr.open('POST', url);
-		xhr.setRequestHeader('content-type', contentType);
-		xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
-		xhr.onerror = () => reject(new Error('The upload failed (network error)'));
-		xhr.onload = () => {
-			let data: { error?: string } & Record<string, unknown> = {};
-			try {
-				data = JSON.parse(xhr.responseText);
-			} catch {
-				/* non-JSON body, e.g. a proxy error page */
-			}
-			if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
-			else
-				reject(
-					new Error(
-						data.error ??
-							(xhr.status === 413
-								? 'The file is too large for the server (see BODY_SIZE_LIMIT in the README)'
-								: `Upload failed (${xhr.status})`)
-					)
-				);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let over = false;
+		const finish = (fn: () => void) => {
+			if (over) return;
+			over = true;
+			clearTimeout(timer);
+			fn();
 		};
-		xhr.send(file);
+		const arm = (ms: number, msg: string) => {
+			clearTimeout(timer);
+			timer = setTimeout(() => {
+				finish(() => reject(new Error(msg)));
+				try {
+					xhr.abort();
+				} catch {
+					/* already done */
+				}
+			}, ms);
+		};
+		const armStall = () =>
+			arm(
+				stallMs,
+				`The upload stopped moving: no data went out for ${Math.round(stallMs / 1000)} seconds, so it was cancelled. Check the connection and try again.`
+			);
+		xhr.open('POST', o.url);
+		xhr.setRequestHeader('content-type', o.contentType);
+		xhr.upload.onprogress = (e) => {
+			armStall();
+			if (e.lengthComputable) o.onProgress?.(e.loaded / e.total);
+		};
+		xhr.upload.onload = () =>
+			arm(
+				answerMs,
+				o.answerMessage ?? 'The server took too long to answer. Try again in a few minutes.'
+			);
+		xhr.onerror = () =>
+			finish(() => reject(new Error('Upload failed. Check the connection and try again.')));
+		xhr.onabort = () => finish(() => reject(new Error('The upload was cancelled.')));
+		xhr.ontimeout = () =>
+			finish(() => reject(new Error('The upload timed out. Check the connection and try again.')));
+		xhr.onload = () =>
+			finish(() => {
+				let data: { error?: string } & Record<string, unknown> = {};
+				try {
+					data = JSON.parse(xhr.responseText);
+				} catch {
+					/* non-JSON body, e.g. a proxy error page */
+				}
+				if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
+				else
+					reject(
+						new Error(
+							data.error ?? (xhr.status === 413 ? o.tooLarge : `Upload failed (${xhr.status})`)
+						)
+					);
+			});
+		armStall();
+		xhr.send(o.body);
 	});
 }
 
@@ -586,7 +889,12 @@ export const uploadPrintGeometry = (
 		`${tpl(templateId)}/print-geometry?name=${encodeURIComponent(file.name)}`,
 		file,
 		'application/octet-stream',
-		onProgress
+		onProgress,
+		{
+			answerMs: GEOMETRY_IMPORT_ANSWER_MS,
+			answerMessage:
+				'The server has not answered yet. The import may still be finishing on the server: reload the kit page to check before trying again.'
+		}
 	);
 
 // ---- 3MF export for a slicer
@@ -731,6 +1039,8 @@ export interface OrgSettingsDto {
 	spoolmanAutoDeduct: boolean;
 	/** Who keeps Spoolman's weights up to date: 'app' (this app deducts logged grams) or 'other'. */
 	spoolmanKeptBy: 'app' | 'other';
+	/** Per-printer override by printer id; a printer with no entry follows `spoolmanKeptBy`. */
+	spoolmanKeptByPrinter: Record<string, 'app' | 'other'>;
 	autoLogPrints: boolean;
 }
 
@@ -780,7 +1090,7 @@ export interface CameraInfo {
 	supported: boolean;
 	enabled: boolean;
 	available: boolean;
-	origin: 'custom' | 'default' | 'moonraker' | 'octoprint' | null;
+	origin: 'custom' | 'default' | 'moonraker' | 'octoprint' | 'snapmaker-u1' | null;
 }
 export const printerCameraInfo = (printerId: string) =>
 	call<CameraInfo>('GET', `/api/printers/${encodeURIComponent(printerId)}/camera`);
@@ -836,6 +1146,16 @@ export const getOrgSettings = (org: string) =>
 	);
 export const saveOrgSettings = (org: string, patch: Partial<OrgSettingsDto>) =>
 	call<{ settings: OrgSettingsDto }>('PUT', '/api/spoolman', { ...patch, organizationId: org });
+/** One printer's Spoolman choice ('app' | 'other'; null = same as the workspace). Owners only. */
+export const setPrinterSpoolmanKeptBy = (
+	org: string,
+	printerId: string,
+	value: 'app' | 'other' | null
+) =>
+	call<{ settings: OrgSettingsDto }>('PUT', '/api/spoolman', {
+		organizationId: org,
+		spoolmanKeptByPrinter: { [printerId]: value }
+	});
 export const testSpoolman = (org: string, spoolmanUrl?: string) =>
 	call<{ version: string | null; spoolCount: number }>('POST', '/api/spoolman/test', {
 		organizationId: org,

@@ -63,6 +63,16 @@ export class CameraError extends Error {
 /** Sends the camera-on command for one printer (throttled by the hub); true when it was sent. */
 export type CameraEnabler = () => Promise<boolean>;
 
+/**
+ * A camera that goes to sleep unless it is asked again (Snapmaker U1): `send` is repeated every
+ * `everyMs` while the session is open, `dispose` runs when the session closes.
+ */
+export interface CameraKeepAlive {
+	send: () => Promise<boolean>;
+	everyMs: number;
+	dispose?: () => void;
+}
+
 const needsEnable = (e: unknown): e is CameraError =>
 	e instanceof CameraError && (e.status !== undefined || e.stalled === true);
 
@@ -89,7 +99,8 @@ export async function openUpstream(
 	host: string,
 	signal: AbortSignal,
 	o: Pick<HubOptions, 'connectTimeoutMs' | 'fetchFn'>,
-	allowShareLink = false
+	allowShareLink = false,
+	headers: Record<string, string> = {}
 ): Promise<Response> {
 	const c = checkCameraUrl(url, host);
 	if (!c.ok) throw new CameraError('Camera redirected away from the printer');
@@ -101,7 +112,7 @@ export async function openUpstream(
 			method: 'GET',
 			redirect: 'manual',
 			signal: AbortSignal.any([signal, ctl.signal]),
-			headers: { accept: 'multipart/x-mixed-replace, image/jpeg, */*' },
+			headers: { accept: 'multipart/x-mixed-replace, image/jpeg, */*', ...headers },
 			// Only a source built from an Elegoo OctoEverywhere link may reach a share host.
 			...(allowShareLink ? { allowShareLink: true } : {})
 		} as RequestInit);
@@ -151,6 +162,7 @@ async function readCapped(res: Response, max: number, timeoutMs: number): Promis
 	return Buffer.concat(parts);
 }
 
+const NOT_A_STILL = 'The camera did not send a JPEG image';
 const isMultipart = (ct: string | null) => !!ct && /multipart\/x-mixed-replace/i.test(ct);
 
 /**
@@ -164,8 +176,16 @@ async function grabOnce(source: CameraSource, opts: Partial<HubOptions>): Promis
 		const ctl = new AbortController();
 		const kill = setTimeout(() => ctl.abort(), o.connectTimeoutMs + o.stallTimeoutMs);
 		try {
-			const res = await openUpstream(url, source.host, ctl.signal, o, source.shareLink);
+			const res = await openUpstream(
+				url,
+				source.host,
+				ctl.signal,
+				o,
+				source.shareLink,
+				source.headers
+			);
 			const ct = res.headers.get('content-type');
+			if (source.stills && isMultipart(ct)) throw new CameraError(NOT_A_STILL);
 			if (isMultipart(ct)) {
 				const b = boundaryOf(ct);
 				if (!b) throw new CameraError('Camera stream has no boundary');
@@ -237,7 +257,9 @@ export class CameraSession {
 		private resolver: () => Promise<CameraSource | null>,
 		private opts: HubOptions,
 		private onClosed: () => void = () => {},
-		private enabler?: CameraEnabler
+		private enabler?: CameraEnabler,
+		private keepAliveMs = 0,
+		private dispose: () => void = () => {}
 	) {}
 
 	/** Count a viewer; the upstream connection opens with the first one. Returns release. */
@@ -312,6 +334,11 @@ export class CameraSession {
 		clearTimeout(this.linger);
 		this.abort?.abort();
 		this.abort = null;
+		try {
+			this.dispose();
+		} catch {
+			/* ignore */
+		}
 		this.setStatus('idle');
 		this.latest = null;
 		this.onClosed();
@@ -340,6 +367,12 @@ export class CameraSession {
 	private start() {
 		const ctl = new AbortController();
 		this.abort = ctl;
+		// A camera that sleeps unless asked again: repeat camera-on while the upstream is open.
+		if (this.enabler && this.keepAliveMs > 0) {
+			const enable = this.enabler;
+			const t = setInterval(() => void enable().catch(() => false), this.keepAliveMs);
+			ctl.signal.addEventListener('abort', () => clearInterval(t), { once: true });
+		}
 		void this.loop(ctl.signal);
 	}
 
@@ -401,7 +434,7 @@ export class CameraSession {
 		let last: unknown;
 		for (const url of src.urls) {
 			try {
-				return await this.consume(url, src.host, signal, src.shareLink);
+				return await this.consume(url, src.host, signal, src.shareLink, src);
 			} catch (e) {
 				if (signal.aborted) throw e;
 				last = e;
@@ -410,16 +443,63 @@ export class CameraSession {
 		throw last instanceof CameraError ? last : new CameraError('Could not reach the camera');
 	}
 
+	/**
+	 * A still picture fetched again every `pollMs` (shared by all viewers, only while the session
+	 * is open): JPEG magic bytes required, size capped, unchanged pictures not sent on. A picture
+	 * that has not changed for `stallTimeoutMs` (the camera stopped writing) counts as a stall, so
+	 * the camera-on is repeated and the fetch retried.
+	 */
+	private async pollStills(
+		url: string,
+		host: string,
+		signal: AbortSignal,
+		src: CameraSource,
+		first: Response
+	): Promise<boolean> {
+		let res = first;
+		let prev: Buffer | null = null;
+		let changedAt = Date.now();
+		let frames = 0;
+		for (;;) {
+			const jpg = cleanJpeg(
+				await readCapped(res, this.opts.maxFrameBytes, this.opts.stallTimeoutMs)
+			);
+			if (!jpg) throw new CameraError(NOT_A_STILL);
+			const now = Date.now();
+			if (!prev || !prev.equals(jpg)) {
+				prev = jpg;
+				changedAt = now;
+				frames++;
+				this.publish(jpg);
+			} else if (now - changedAt > this.opts.stallTimeoutMs) {
+				throw new CameraError('Camera stream stopped', { stalled: true });
+			} else if (this.latest) {
+				this.latest.at = now; // same picture: still current for a snapshot, not sent again
+			}
+			await sleep(this.opts.pollMs, signal);
+			if (signal.aborted) return frames > 0;
+			res = await openUpstream(url, host, signal, this.opts, src.shareLink, src.headers);
+		}
+	}
+
 	private async consume(
 		url: string,
 		host: string,
 		signal: AbortSignal,
-		shareLink = false
+		shareLink = false,
+		src?: CameraSource
 	): Promise<boolean> {
 		this.connects++;
-		const res = await openUpstream(url, host, signal, this.opts, shareLink);
+		const res = await openUpstream(url, host, signal, this.opts, shareLink, src?.headers);
 		const ct = res.headers.get('content-type');
 		let frames = 0;
+		if (src?.stills) {
+			if (isMultipart(ct)) {
+				await res.body?.cancel().catch(() => {});
+				throw new CameraError(NOT_A_STILL);
+			}
+			return this.pollStills(url, host, signal, src, res);
+		}
 		if (isMultipart(ct)) {
 			const b = boundaryOf(ct);
 			if (!b) throw new CameraError('Camera stream has no boundary');
@@ -487,11 +567,15 @@ export class CameraHub {
 	 * Wrap a camera-on sender so it runs at most once per `enableThrottleMs` per key (printer),
 	 * across sessions and the settings Test. A throttled call returns false without sending.
 	 */
-	throttledEnabler(key: string, send: () => Promise<boolean>): CameraEnabler {
+	throttledEnabler(
+		key: string,
+		send: () => Promise<boolean>,
+		throttleMs = this.opts.enableThrottleMs
+	): CameraEnabler {
 		return async () => {
 			const now = Date.now();
 			const last = this.lastEnable.get(key);
-			if (last !== undefined && now - last < this.opts.enableThrottleMs) return false;
+			if (last !== undefined && now - last < throttleMs) return false;
 			this.lastEnable.set(key, now);
 			try {
 				return await send();
@@ -501,21 +585,33 @@ export class CameraHub {
 		};
 	}
 
-	/** `send` makes this an Elegoo printer: the session sends camera-on (throttled) when needed. */
+	/**
+	 * `send` makes this an Elegoo printer: the session sends camera-on (throttled) when needed.
+	 * `keepAlive` makes it a printer whose camera sleeps: camera-on goes out before the first
+	 * fetch and every `everyMs` while the session is open (at most one per `everyMs - 1 s`).
+	 */
 	session(
 		printerId: string,
 		resolver: () => Promise<CameraSource | null>,
-		send?: () => Promise<boolean>
+		send?: () => Promise<boolean>,
+		keepAlive?: () => CameraKeepAlive
 	): CameraSession {
 		let s = this.sessions.get(printerId);
 		if (!s) {
+			const ka = !send && keepAlive ? keepAlive() : undefined;
 			const created: CameraSession = new CameraSession(
 				resolver,
 				this.opts,
 				() => {
 					if (this.sessions.get(printerId) === created) this.sessions.delete(printerId);
 				},
-				send ? this.throttledEnabler(printerId, send) : undefined
+				send
+					? this.throttledEnabler(printerId, send)
+					: ka
+						? this.throttledEnabler(printerId, ka.send, Math.max(0, ka.everyMs - 1000))
+						: undefined,
+				ka?.everyMs ?? 0,
+				ka?.dispose
 			);
 			s = created;
 			this.sessions.set(printerId, s);

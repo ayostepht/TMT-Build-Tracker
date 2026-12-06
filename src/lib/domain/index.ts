@@ -18,3 +18,5 @@ export * from './pace.ts';
 export * from './plate-grams.ts';
 export * from './run-choice.ts';
 export * from './stats.ts';
+export * from './custom.ts';
+export * from './plate-pieces.ts';

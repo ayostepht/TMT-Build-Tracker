@@ -8,6 +8,7 @@
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
 	import DesignWorkspace from '#lib/components/build/DesignWorkspace.svelte';
 	import PlatesPanel from '#lib/components/build/PlatesPanel.svelte';
+	import SetupCustomParts from './SetupCustomParts.svelte';
 	import TemplateStep from '#lib/components/build/TemplateStep.svelte';
 	import StartedApplyDialog from '#lib/components/design/share/StartedApplyDialog.svelte';
 	import ExportCard from '#lib/components/ExportCard.svelte';
@@ -77,7 +78,9 @@
 	let busy = $state(false);
 	let error = $state('');
 
+	/** One step change at a time: a second tap while one is in flight would repeat it, not advance. */
 	async function go(to: number | 'done' | 'spoolman') {
+		if (busy) return;
 		error = '';
 		if (
 			to === 'done'
@@ -88,21 +91,27 @@
 				'Choose a MakeGood profile or your printer first: the export needs a bed size and filament slots.';
 			return;
 		}
-		if (typeof to === 'number' && to > (ctx.view.build.setupStep ?? 5)) {
-			try {
-				await setSetupStep(ctx.id, to);
-				await ctx.refresh();
-			} catch (e) {
-				error = e instanceof Error ? e.message : 'Could not save your place';
-				return;
+		busy = true;
+		try {
+			if (typeof to === 'number' && to > (ctx.view.build.setupStep ?? 5)) {
+				try {
+					await setSetupStep(ctx.id, to);
+					await ctx.refresh();
+				} catch (e) {
+					error = e instanceof Error ? e.message : 'Could not save your place';
+					return;
+				}
 			}
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			await goto(`?step=${to}`);
+			window.scrollTo({ top: 0 });
+		} finally {
+			busy = false;
 		}
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		await goto(`?step=${to}`);
-		window.scrollTo({ top: 0 });
 	}
 
 	async function finish(to: 'overview' | 'stay' = 'overview') {
+		if (busy) return;
 		busy = true;
 		try {
 			await setSetupStep(ctx.id, null);
@@ -155,7 +164,11 @@
 	const backTo = $derived<number | 'spoolman'>(
 		step === 4 && spoolmanOn ? 'spoolman' : isSpoolman ? 3 : step - 1
 	);
-	const partNames = $derived(Object.fromEntries(ctx.view.allParts.map((p) => [p.slug, p.name])));
+	const partNames = $derived(
+		Object.fromEntries(
+			[...ctx.view.allParts, ...ctx.view.parts.filter((p) => p.custom)].map((p) => [p.slug, p.name])
+		)
+	);
 </script>
 
 <svelte:head><title>Set up · {ctx.view.build.name} · TMT Build Tracker</title></svelte:head>
@@ -184,7 +197,7 @@
 				<button
 					type="button"
 					class="st {state}"
-					disabled={s.n > reached || (s.n > MAX_WITHOUT_PRINTER && needsPrinter)}
+					disabled={busy || s.n > reached || (s.n > MAX_WITHOUT_PRINTER && needsPrinter)}
 					aria-current={!isDone && s.n === step ? 'step' : undefined}
 					data-testid="setup-step-{s.n}"
 					onclick={() => go(s.n)}
@@ -243,6 +256,7 @@
 				<p class="muted">This kit has no options. Carry on.</p>
 			{/if}
 		</section>
+		<SetupCustomParts saved={data.savedParts} />
 	{:else if isSpoolman}
 		<section class="card" aria-labelledby="sm-h" data-testid="setup-spoolman">
 			<h2 id="sm-h">Spoolman</h2>
@@ -328,8 +342,12 @@
 		{/if}
 		<div class="nav">
 			{#if step > 1}
-				<button type="button" class="btn" data-testid="wizard-back" onclick={() => go(backTo)}
-					>Back</button
+				<button
+					type="button"
+					class="btn"
+					data-testid="wizard-back"
+					disabled={busy}
+					onclick={() => go(backTo)}>Back</button
 				>
 			{/if}
 			<span class="sp"></span>
@@ -338,7 +356,7 @@
 					type="button"
 					class="btn primary"
 					data-testid="wizard-next"
-					disabled={!!blocker || smPending > 0}
+					disabled={!!blocker || smPending > 0 || busy}
 					aria-describedby={blocker ? 'wizard-blocker' : undefined}
 					onclick={() => go(nextTo)}>Continue</button
 				>

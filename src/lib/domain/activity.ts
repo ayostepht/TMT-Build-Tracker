@@ -45,6 +45,9 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 /** How many pieces a payload's `comps` list names (whole numbers only); 0 for none. */
 const pieceCount = (v: unknown): number =>
 	Array.isArray(v) ? v.filter((x) => typeof x === 'number' && Number.isInteger(x)).length : 0;
+/** The strings of a payload list, control characters stripped. */
+const strList = (v: unknown): string[] =>
+	Array.isArray(v) ? v.flatMap((x) => (typeof x === 'string' && clean(x) ? [clean(x)] : [])) : [];
 const pieces = (n: number): string => `${n} piece${n === 1 ? '' : 's'}`;
 
 function list(items: string[]): string {
@@ -133,6 +136,38 @@ function describeMarked(a: ActivityItem, view: Names): string {
 				? `${who} set ${part(p.slug)} to ${to}`
 				: `${who} changed the status of ${part(p.slug)}`;
 		}
+		case 'part.skip':
+		case 'part.restore': {
+			const skip = a.kind === 'part.skip';
+			const pl = obj(p.plate);
+			const n = pl ? num(pl.number) : null;
+			const names = strList(p.names);
+			const what = n !== null ? plateRef(n) : names.length ? list(names) : 'a part';
+			return skip
+				? `${who} marked ${what} as not printing`
+				: `${who} brought ${what} back into the build`;
+		}
+		case 'custom.add': {
+			const plates = Array.isArray(p.plates)
+				? p.plates.filter((x): x is number => typeof x === 'number' && Number.isInteger(x))
+				: [];
+			const replaced = strList(p.replaced);
+			return `${who} added the custom piece "${str(p.name) ?? 'a custom piece'}"${str(p.fileName) ? ` (${str(p.fileName)})` : ''}${plates.length ? ` on ${list(plates.map(plateRef))}` : ''}${replaced.length ? `, replacing ${list(replaced)}` : ''}`;
+		}
+		case 'custom.remove': {
+			const restored = strList(p.restored);
+			return `${who} removed the custom piece "${str(p.name) ?? 'a custom piece'}"${restored.length ? ` and brought back ${list(restored)}` : ''}`;
+		}
+		case 'custom.rename':
+			return `${who} renamed the custom part "${str(p.from) ?? 'a custom part'}" to "${str(p.name) ?? 'a new name'}"`;
+		// `changes`: [{ part: name, from: role key, to: role key }]
+		case 'custom.recolor': {
+			const bits = (Array.isArray(p.changes) ? p.changes : [])
+				.map((x) => obj(x))
+				.filter((x): x is Obj => !!x)
+				.map((x) => `"${str(x.part) ?? 'a part'}" from ${fil(x.from)} to ${fil(x.to)}`);
+			return `${who} changed the color of ${bits.length ? list(bits) : `the custom piece "${str(p.name) ?? 'a custom piece'}"`}`;
+		}
 		case 'part.grams': {
 			const g = num(p.manualGrams);
 			return g !== null
@@ -155,9 +190,23 @@ function describeMarked(a: ActivityItem, view: Names): string {
 				n && Array.isArray(p.slugs) && p.slugs.length === 1
 					? `${pieces(n)} of ${part(p.slugs[0])}`
 					: parts(p.slugs);
+			const pn = num(p.plateNumber);
+			const where = pn !== null && !n ? ` (${plateRef(pn)})` : '';
 			return str(p.printer)
-				? `${who} put ${what} on ${str(p.printer)}`
-				: `${who} put ${what} on the printer`;
+				? `${who} put ${what}${where} on ${str(p.printer)}`
+				: `${who} put ${what}${where} on the printer`;
+		}
+		case 'plate.pieces': {
+			// Which pieces of a part are on which plate: payload `counts` = { plateNumber: pieceCount }.
+			const counts = obj(p.counts);
+			const bits = counts
+				? Object.entries(counts)
+						.filter(([k, v]) => /^\d+$/.test(k) && typeof v === 'number')
+						.map(([k, v]) => `${plateRef(Number(k))} has ${pieces(v as number)}`)
+				: [];
+			return bits.length
+				? `${who} set which pieces of ${part(p.slug)} are on each plate: ${list(bits)}`
+				: `${who} cleared the pieces per plate of ${part(p.slug)}; each plate prints the whole part again`;
 		}
 		case 'printing.stop':
 			return `${who} took ${parts(p.slugs)} off the printer${num(p.unlinkedJobs) ? '; the running print is no longer linked to it' : ''}`;

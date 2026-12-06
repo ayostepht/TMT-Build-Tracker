@@ -305,3 +305,32 @@ test('navigation: Builds menu, back to the build on phones, chapter tabs', async
 	await ct.getByRole('link', { name: 'Members' }).click();
 	await expect(page.getByRole('heading', { name: 'Invite', exact: true })).toBeVisible();
 });
+
+test('double-tapping Continue advances exactly one step', async ({ page }) => {
+	test.setTimeout(90_000);
+	await signUp(page, 'Dora Double', uniqueEmail('dbltap'));
+	await startBuild(page, 'Double tap chair');
+	await page.waitForLoadState('networkidle');
+	await expect(heading(page, 'Choose build template')).toBeVisible();
+	// A slow phone: the step change takes a moment to be saved.
+	let saves = 0;
+	await page.route('**/api/builds/*/setup', async (route) => {
+		if (route.request().method() === 'PATCH') {
+			saves++;
+			await new Promise((r) => setTimeout(r, 800));
+		}
+		await route.continue();
+	});
+	// Two clicks with no wait between them, like a double tap.
+	await page.getByTestId('wizard-next').dblclick();
+	// Busy while the save is in flight.
+	await expect(page.getByTestId('wizard-next')).toBeDisabled();
+	await expect(heading(page, 'Options')).toBeVisible();
+	await expect(page).toHaveURL(/step=2/);
+	await expect(page.getByTestId('wizard-next')).toBeEnabled();
+	// Let any stray second transition land; it must not move us on to step 3.
+	await page.waitForTimeout(1500);
+	await expect(page).toHaveURL(/step=2/);
+	await expect(heading(page, 'Options')).toBeVisible();
+	expect(saves).toBe(1);
+});

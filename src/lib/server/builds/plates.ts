@@ -30,8 +30,12 @@ import {
 	type ObjectMatch
 } from '#lib/domain/plates-match.ts';
 import { planPlateParts, twinGroups } from '#lib/domain/twins.ts';
+import { customMapProblems } from '#lib/domain/custom-map.ts';
+import { checkUploadPieces } from '#lib/domain/upload-pieces.ts';
+import { prunePartPieces, type PiecesProposal } from '#lib/domain/plate-pieces.ts';
 import { toStoredSummary, type StoredSummary, type ThreeMfSummary } from '#lib/domain/threemf.ts';
 import type { BuildView } from '#lib/domain/types.ts';
+import { isCustomPlate, isCustomSource, MAX_RUNS } from '#lib/domain/custom.ts';
 import { deltaE } from '#lib/domain/color.ts';
 import { inactiveSlugs, resolveChoices, validateChoices } from '#lib/domain/variants.ts';
 import type { ArrangedPlate, ArrangementInfo, ArrangeWarning } from '#lib/domain/arrange.ts';
@@ -42,6 +46,7 @@ import { diskHasRoom, uploadsDir } from '../config';
 import { assertRunTotal, assertUploadRoom, parsedUploadBytes } from '../quota';
 import type { Db } from '../db';
 import {
+	buildCustomPieces,
 	buildPlates,
 	builds,
 	buildUploads,
@@ -65,9 +70,19 @@ import {
 	signature,
 	carryManuals,
 	manualTimes,
+	type PlateManuals,
 	writePlan
 } from './arrange-plan';
-import { loadBuildView } from './view';
+import { gramsSourceOf, loadBuildView } from './view';
+import {
+	clearKitThumbs,
+	customThumbRel,
+	CUSTOM_SLUG,
+	detachCustomPlates,
+	removeCustomThumb,
+	takeCustomPlates,
+	type CustomPlateRow
+} from './custom-plates';
 import { clearProfiles, learnFromSummary, storeProfiles } from './part-profiles';
 import { ensureSilhouettes } from '../print-geometry/store';
 
@@ -86,9 +101,8 @@ export const buildThumbRel = (buildId: string, n: number) => `plates/${buildId}/
 export const buildThumbAbs = (buildId: string, n: number) =>
 	join(uploadsDir(), buildThumbRel(buildId, n));
 
-function clearBuildThumbs(buildId: string) {
-	rmSync(join(uploadsDir(), 'plates', buildId), { recursive: true, force: true });
-}
+/** Kit plate thumbnails only: a custom piece's plates (and their thumbnails) survive a plate replacement. */
+const clearBuildThumbs = clearKitThumbs;
 
 // ---- layouts
 
@@ -285,6 +299,7 @@ export function setPlateLayout(
 		const convertRuns = guardPlateReplace(tx, buildId, view, flags);
 		requireConversion(view, convertRuns);
 		const convertedRuns = convertPlateRuns(tx, buildId, view);
+		const reattachCustom = detachCustomPlates(tx, buildId);
 		tx.delete(buildPlates).where(eq(buildPlates.buildId, buildId)).run();
 		for (const p of layout!.plates)
 			tx.insert(buildPlates)
@@ -299,6 +314,7 @@ export function setPlateLayout(
 					source: `layout:${key}`
 				})
 				.run();
+		reattachCustom();
 		tx.update(builds).set({ plateLayout: key }).where(eq(builds.id, buildId)).run();
 		clearBuildThumbs(buildId);
 		result = { plates: layout!.plates.length, convertedRuns };
@@ -343,11 +359,17 @@ export interface UploadSuggestions {
 
 export function suggestUpload(view: BuildView, summary: StoredSummary): UploadSuggestions {
 	const parts = matchParts(view);
-	const matches = matchPlates(summary.plates, parts, summary.filaments);
+	const customParts = view.parts.filter((p) => p.custom);
+	const matches = matchPlates(
+		summary.plates,
+		parts,
+		summary.filaments,
+		customParts.map((p) => ({ slug: p.slug, name: p.name }))
+	);
 	const mapping: Record<string, string | null> = {};
 	for (const [k, m] of Object.entries(matches))
 		mapping[k] = m.slug && m.confidence >= MATCH_THRESHOLD ? m.slug : null;
-	const roleOf = new Map(view.allParts.map((p) => [p.slug, p.role]));
+	const roleOf = new Map([...view.allParts, ...customParts].map((p) => [p.slug, p.role]));
 	const filamentMap: Record<string, string | null> = {};
 	for (const f of summary.filaments) {
 		const tally = new Map<string, number>();
@@ -439,7 +461,7 @@ export function createUpload(
 	return { uploadId: row.id, summary, suggestions: suggestUpload(view, summary) };
 }
 
-function getUpload(db: Db, buildId: string, uploadId: string) {
+export function getUpload(db: Db, buildId: string, uploadId: string) {
 	const u = db
 		.select()
 		.from(buildUploads)
@@ -470,26 +492,77 @@ export function discardUpload(db: Db, buildId: string, userId: string, uploadId:
 	const access = buildAccess(db, buildId, userId);
 	if (!access) throw new ApiError(404, 'Not found');
 	if (!access.canEdit) throw new ApiError(403, 'Your role cannot edit');
-	const u = getUpload(db, buildId, uploadId);
-	if (u.status === 'parsed') {
-		db.update(buildUploads).set({ status: 'discarded' }).where(eq(buildUploads.id, uploadId)).run();
-		rmSync(uploadDir(uploadId), { recursive: true, force: true });
-	}
+	getUpload(db, buildId, uploadId);
+	// The change is conditional on the upload still being `parsed`, and the folder goes only when this call
+	// made it: a late discard (a second tab, a retry) cannot overwrite an `applied` upload or delete the
+	// folder an apply is copying thumbnails from.
+	const done = db
+		.update(buildUploads)
+		.set({ status: 'discarded' })
+		.where(
+			and(
+				eq(buildUploads.id, uploadId),
+				eq(buildUploads.buildId, buildId),
+				eq(buildUploads.status, 'parsed')
+			)
+		)
+		.run();
+	if (done.changes > 0) rmSync(uploadDir(uploadId), { recursive: true, force: true });
 }
 
+/**
+ * The mapping from the body: object key → slug of one of the build's kit parts (any option, as listed in
+ * `view.allParts`) or of one of this build's custom parts (active ones, `view.parts` with `custom`). Anything
+ * else, a custom part of another build included, is a 400: the client's word is never trusted for a slug.
+ */
 function parseMapping(v: unknown, view: BuildView): Record<string, string | null> {
 	if (!isObj(v)) return bad('mapping must be an object');
+	const known = new Set([
+		...view.allParts.map((p) => p.slug),
+		...view.parts.filter((p) => p.custom).map((p) => p.slug)
+	]);
 	const out: Record<string, string | null> = {};
 	for (const [k, s] of Object.entries(v)) {
 		if (s === null || s === '') {
 			out[k] = null;
 			continue;
 		}
-		if (typeof s !== 'string' || !view.allParts.some((p) => p.slug === s))
-			bad('Unknown part in mapping');
+		if (typeof s !== 'string' || !known.has(s)) bad('Unknown part in mapping');
 		out[k] = s as string;
 	}
 	return out;
+}
+
+/**
+ * `partPieces` from the body: plate number -> part slug -> piece indexes (whole numbers). Anything of another
+ * shape is a 400. Whether the lists are right is `checkUploadPieces`'s verdict.
+ */
+function parsePartPiecesBody(v: unknown): PiecesProposal {
+	if (!isObj(v)) return bad('partPieces must be an object');
+	const out: PiecesProposal = {};
+	for (const [plate, per] of Object.entries(v)) {
+		if (!/^\d{1,5}$/.test(plate) || !isObj(per)) bad('partPieces must map plate numbers to parts');
+		const entry: Record<string, number[]> = Object.create(null);
+		for (const [slug, list] of Object.entries(per as Obj)) {
+			if (!Array.isArray(list) || list.length > 200 || !list.every((i) => Number.isInteger(i)))
+				bad('partPieces lists whole piece numbers');
+			entry[slug] = list as number[];
+		}
+		out[+plate] = entry;
+	}
+	return out;
+}
+
+/** The typed time and typed grams of a stored plate (what survives a plate being written again). */
+function manualsOf(o: CustomPlateRow): PlateManuals {
+	const typed = gramsSourceOf(o, undefined, false) === 'user' && (o.slicerGrams ?? 0) > 0;
+	return {
+		manualEstSeconds: o.manualEstSeconds ?? null,
+		manualEstSource: o.manualEstSeconds ? (o.manualEstSource ?? 'user') : null,
+		typedGrams: typed
+			? { slicerGrams: o.slicerGrams, slicerByPart: o.slicerByPart, slicerGramsSource: 'user' }
+			: undefined
+	};
 }
 
 export interface ApplyResult {
@@ -505,6 +578,10 @@ export interface ApplyResult {
 	twinPlates: { plate: number; parts: string[]; runsPerPart: number; totalRuns: number }[];
 	/** Things to look at after applying (runs that do not divide between twins, mixed plates). */
 	warnings: string[];
+	/** Plates of custom parts: written at their file number ("plates") or updated in place ("template"). */
+	customPlates: number;
+	/** "template" mode: uploaded plates that took their own file plate's time and grams (same number, parts, runs). */
+	ownFigurePlates?: number;
 }
 
 export function applyUpload(
@@ -526,229 +603,493 @@ export function applyUpload(
 		learned: 0,
 		arranged: false,
 		twinPlates: [],
-		warnings: []
+		warnings: [],
+		customPlates: 0
 	};
-	mutateBuild(db, buildId, userId, (tx, view) => {
-		const up = getUpload(tx, buildId, uploadId);
-		if (up.status !== 'parsed')
-			throw new ApiError(409, 'This upload was already applied or discarded');
-		const summary = up.summary as unknown as StoredSummary;
-		const mapping = parseMapping(b.mapping, view);
+	// File work for custom plates (thumbnail copies and deletions) and the removal of the upload's folder
+	// (where those thumbnails are copied from) runs once the transaction has committed, never inside it:
+	// a rollback then leaves the files and the upload exactly as they were.
+	const customFiles: (() => void)[] = [];
+	let removeUploadDir = false;
+	// set as the callback's last statement: the transaction's own work is done (it may still fail to commit)
+	let callbackDone = false;
+	try {
+		mutateBuild(db, buildId, userId, (tx, view) => {
+			const up = getUpload(tx, buildId, uploadId);
+			if (up.status !== 'parsed')
+				throw new ApiError(409, 'This upload was already applied or discarded');
+			const summary = up.summary as unknown as StoredSummary;
+			const mapping = parseMapping(b.mapping, view);
 
-		const filamentMap: Record<string, string> = {};
-		if (b.filamentMap !== undefined) {
-			if (!isObj(b.filamentMap)) bad('filamentMap must be an object');
-			for (const [idx, role] of Object.entries(b.filamentMap as Obj)) {
-				if (role === null || role === '') continue;
-				if (typeof role !== 'string' || !view.filaments.some((f) => f.key === role))
-					bad('Unknown filament in filamentMap');
-				filamentMap[idx] = role as string;
+			// own keys only: slot ids come from the file and may be `constructor` or `__proto__`
+			const filamentMap: Record<string, string> = Object.create(null);
+			if (b.filamentMap !== undefined) {
+				if (!isObj(b.filamentMap)) bad('filamentMap must be an object');
+				for (const [idx, role] of Object.entries(b.filamentMap as Obj)) {
+					if (role === null || role === '') continue;
+					if (typeof role !== 'string' || !view.filaments.some((f) => f.key === role))
+						bad('Unknown filament in filamentMap');
+					filamentMap[idx] = role as string;
+				}
 			}
-		}
-		let choices = view.variantChoices;
-		if (mode === 'plates' && b.variantChoices !== undefined) {
-			if (!isObj(b.variantChoices)) bad('variantChoices must be an object');
-			const err = validateChoices(view.variantGroups, b.variantChoices as Obj);
-			if (err) bad(err);
-			choices = resolveChoices(view.variantGroups, {
-				...view.variantChoices,
-				...(b.variantChoices as Record<string, string>)
-			});
-		}
-
-		// Objects whose twins the user chose not to add (`single`: object keys).
-		const single: Record<string, boolean> = {};
-		if (b.single !== undefined) {
-			if (!isObj(b.single)) bad('single must be an object');
-			for (const [k, v] of Object.entries(b.single as Obj)) if (v === true) single[k] = true;
-		}
-		const groups = twinGroups(matchParts(view));
-		const inactive = inactiveSlugs(view.variantGroups, choices);
-		const rows = summary.plates
-			.map((pl) => {
-				const plan = planPlateParts({
-					plateIndex: pl.index,
-					objects: pl.objects,
-					mapping,
-					single,
-					groups,
-					isActive: (s) => !inactive.has(s),
-					runsHint: pl.runsHint
+			let choices = view.variantChoices;
+			if (mode === 'plates' && b.variantChoices !== undefined) {
+				if (!isObj(b.variantChoices)) bad('variantChoices must be an object');
+				const err = validateChoices(view.variantGroups, b.variantChoices as Obj);
+				if (err) bad(err);
+				choices = resolveChoices(view.variantGroups, {
+					...view.variantChoices,
+					...(b.variantChoices as Record<string, string>)
 				});
-				const fg: Record<string, number> = {};
-				for (const [idx, g] of Object.entries(pl.filamentGrams)) {
-					const role = filamentMap[idx];
-					if (role && g > 0) fg[role] = Math.round(((fg[role] ?? 0) + g) * 100) / 100;
-				}
-				return { pl, plan, slugs: plan.parts, fg };
-			})
-			.filter((r) => r.slugs.length > 0);
-		if (!rows.length) bad('Map at least one object to a part first');
+			}
 
-		// What the file teaches about each part (both modes).
-		const learnedProfiles = learnFromSummary(tx, {
-			templateId: view.build.templateId,
-			summary,
-			mapping,
-			filamentMap,
-			allParts: view.allParts,
-			fileName: up.fileName,
-			uploadId
-		});
-		const storeLearned = () =>
-			learnedProfiles.length
-				? storeProfiles(tx, buildId, learnedProfiles, {
-						source: `upload:${uploadId}`,
-						fileName: up.fileName,
-						plates: summary.plates.length,
-						printer: summary.printer
-					})
-				: 0;
-		const finishUpload = () => {
-			tx.update(buildUploads)
-				.set({
-					status: 'applied',
-					summary: { ...(up.summary as Obj), mapping, filamentMap, variantChoices: choices }
+			// Objects whose twins the user chose not to add (`single`: object keys).
+			const single: Record<string, boolean> = {};
+			if (b.single !== undefined) {
+				if (!isObj(b.single)) bad('single must be an object');
+				for (const [k, v] of Object.entries(b.single as Obj)) if (v === true) single[k] = true;
+			}
+			const groups = twinGroups(matchParts(view));
+			const inactive = inactiveSlugs(view.variantGroups, choices);
+			const rows = summary.plates
+				.map((pl) => {
+					const plan = planPlateParts({
+						plateIndex: pl.index,
+						objects: pl.objects,
+						mapping,
+						single,
+						groups,
+						isActive: (s) => !inactive.has(s),
+						runsHint: pl.runsHint
+					});
+					const fg: Record<string, number> = {};
+					// grams of filaments left on "Not tracked" (a support filament, say): not in this build
+					let untracked = 0;
+					for (const [idx, g] of Object.entries(pl.filamentGrams)) {
+						const role = filamentMap[idx];
+						if (role && g > 0)
+							fg[role] = Math.round(((Object.hasOwn(fg, role) ? fg[role] : 0) + g) * 100) / 100;
+						else if (g > 0) untracked += g;
+					}
+					// the plate's weight without them; with every filament untracked the file's total stands
+					const total =
+						pl.grams && untracked > 0 && Object.keys(fg).length
+							? Math.max(Math.round((pl.grams - untracked) * 100) / 100, 0) ||
+								Math.round(Object.values(fg).reduce((a, c) => a + c, 0) * 100) / 100
+							: pl.grams;
+					return { pl, plan, slugs: plan.parts, fg, total };
 				})
-				.where(eq(buildUploads.id, uploadId))
-				.run();
-			rmSync(uploadDir(uploadId), { recursive: true, force: true });
-		};
+				.filter((r) => r.slugs.length > 0);
+			if (!rows.length) bad('Map at least one object to a part first');
 
-		if (mode === 'template') {
-			if (!summary.sliced || !learnedProfiles.length)
-				bad(
-					'This file has no print times or grams for the mapped parts, so there is nothing to learn. Slice it first, or use its plates.'
+			// Plates of custom parts: one plate per custom part, never mixed with kit parts (see `custom-map.ts`).
+			const customParts = new Map(view.parts.filter((p) => p.custom).map((p) => [p.slug, p]));
+			const isCustomRow = (r: (typeof rows)[number]) =>
+				r.slugs.length === 1 && customParts.has(r.slugs[0]);
+			const problems = customMapProblems(
+				rows.map((r) => ({ index: r.pl.index, parts: r.slugs })),
+				new Map([...customParts].map(([slug, p]) => [slug, p.name]))
+			);
+			for (const [plate, why] of problems) bad(`Plate ${plate}: ${why}`);
+			const customRows = rows.filter(isCustomRow);
+			// Pieces per plate ("Use these plates" only). A client that sends `partPieces` (the upload review always
+			// does) must list every piece of a part that sits on two or more plates exactly once; one that sends
+			// nothing keeps the whole-part behaviour. Custom plates and multi-run plates never take a list.
+			let piecesByPlate: PiecesProposal = {};
+			if (mode === 'plates' && b.partPieces !== undefined) {
+				const check = checkUploadPieces(
+					view.allParts,
+					rows
+						.filter((r) => !isCustomRow(r))
+						.map((r) => ({
+							number: r.pl.index,
+							parts: r.slugs,
+							runs: r.plan.runs,
+							perPartRuns: r.plan.perPartRuns
+						})),
+					parsePartPiecesBody(b.partPieces)
 				);
-			let arranged = false;
-			let convertedRuns = 0;
-			if (b.arrange === true) {
-				if (!view.printer) bad('Choose a printer first to arrange plates');
-				requireConversion(view, guardPlateReplace(tx, buildId, view, flags));
+				if (!check.ok) bad(check.messages.join('. '));
+				piecesByPlate = check.assignment;
 			}
-			const learned = storeLearned();
-			if (b.arrange === true) {
-				// re-read the view so the arrangement sees the new data
-				const fresh = loadBuildView(tx, buildId, userId)!;
-				const plan = planForBuild(
-					tx,
-					fresh,
-					loadFootprints(tx, fresh.build.templateId),
-					layoutHintFor(tx, fresh.build.templateId)
-				);
-				if (plan) {
-					convertedRuns = convertPlateRuns(tx, buildId, fresh);
-					clearBuildThumbs(buildId);
-					writePlan(tx, buildId, plan);
-					arranged = true;
+			const kitMapping = Object.fromEntries(
+				Object.entries(mapping).map(([k, v]) => [k, v && customParts.has(v) ? null : v])
+			);
+
+			// What the file teaches about each part (both modes).
+			const learnedProfiles = learnFromSummary(tx, {
+				templateId: view.build.templateId,
+				summary,
+				mapping: kitMapping,
+				filamentMap,
+				allParts: view.allParts,
+				fileName: up.fileName,
+				uploadId
+			});
+			const storeLearned = () =>
+				learnedProfiles.length
+					? storeProfiles(tx, buildId, learnedProfiles, {
+							source: `upload:${uploadId}`,
+							fileName: up.fileName,
+							plates: summary.plates.length,
+							printer: summary.printer
+						})
+					: 0;
+			const finishUpload = () => {
+				// conditional on the upload still being `parsed`: a discard that landed after this transaction
+				// read the row must not be overwritten (the transaction rolls back with the 409)
+				const done = tx
+					.update(buildUploads)
+					.set({
+						status: 'applied',
+						summary: { ...(up.summary as Obj), mapping, filamentMap, variantChoices: choices }
+					})
+					.where(and(eq(buildUploads.id, uploadId), eq(buildUploads.status, 'parsed')))
+					.run();
+				if (done.changes === 0)
+					throw new ApiError(409, 'This upload was already applied or discarded');
+				removeUploadDir = true;
+			};
+
+			if (mode === 'template') {
+				if (!summary.sliced || (!learnedProfiles.length && !customRows.length))
+					bad(
+						'This file has no print times or grams for the mapped parts, so there is nothing to learn. Slice it first, or use its plates.'
+					);
+				let arranged = false;
+				let convertedRuns = 0;
+				if (b.arrange === true) {
+					if (!view.printer) bad('Choose a printer first to arrange plates');
+					requireConversion(view, guardPlateReplace(tx, buildId, view, flags));
 				}
+				const learned = storeLearned();
+				// A file plate mapped to a custom part updates that part's plate in place (before any re-arrange
+				// picks the custom plates up again): time, grams and picture, not its number, name or runs.
+				let customUpdated = 0;
+				for (const r of customRows) {
+					const slug = r.slugs[0];
+					const pieceId = customParts.get(slug)!.custom!.pieceId;
+					const old = tx
+						.select()
+						.from(buildPlates)
+						.where(
+							and(eq(buildPlates.buildId, buildId), eq(buildPlates.source, `custom:${pieceId}`))
+						)
+						.all()
+						.find((x) => x.parts[0] === slug);
+					if (!old) continue;
+					const typed = manualsOf(old).typedGrams;
+					const rel = customThumbRel(buildId, slug);
+					const src = uploadThumbPath(uploadId, r.pl.index);
+					const hasThumb = r.pl.hasThumbnail && existsSync(src);
+					tx.update(buildPlates)
+						.set({
+							...(r.pl.estSeconds ? { estSeconds: r.pl.estSeconds } : {}),
+							...(typed || !r.total
+								? {}
+								: {
+										slicerGrams: r.total,
+										slicerByPart: {},
+										slicerGramsSource: 'file' as const,
+										filamentGrams: Object.keys(r.fg).length ? r.fg : old.filamentGrams
+									}),
+							...(hasThumb ? { thumbnailPath: rel } : {})
+						})
+						.where(and(eq(buildPlates.buildId, buildId), eq(buildPlates.number, old.number)))
+						.run();
+					if (hasThumb)
+						customFiles.push(() => {
+							const dest = join(uploadsDir(), rel);
+							mkdirSync(dirname(dest), { recursive: true });
+							cpSync(src, dest);
+						});
+					tx.update(buildCustomPieces)
+						.set({ sliced: true })
+						.where(eq(buildCustomPieces.id, pieceId))
+						.run();
+					customUpdated++;
+				}
+				// An uploaded plate (an earlier "Use these plates", often of an unsliced file) that is the same plate
+				// as a file plate (same number, same parts, same runs) takes that file plate's own time and grams, so
+				// two plates of one part do not share the learned total evenly. Typed grams and manual times stay.
+				let ownFigurePlates = 0;
+				if (b.arrange !== true) {
+					const mine = tx.select().from(buildPlates).where(eq(buildPlates.buildId, buildId)).all();
+					const setKey = (parts: string[]) => [...parts].sort().join(',');
+					for (const r of rows) {
+						if (isCustomRow(r)) continue;
+						const { pl, plan, slugs, fg, total } = r;
+						const old = mine.find(
+							(x) =>
+								x.number === pl.index &&
+								!!x.source?.startsWith('upload:') &&
+								setKey(x.parts) === setKey(slugs) &&
+								x.runs === plan.runs &&
+								!!x.perPartRuns === plan.perPartRuns
+						);
+						if (!old) continue;
+						const typed = manualsOf(old).typedGrams;
+						const grams = !typed && !!total;
+						if (!(pl.estSeconds && pl.estSeconds > 0) && !grams) continue;
+						tx.update(buildPlates)
+							.set({
+								...(pl.estSeconds && pl.estSeconds > 0 ? { estSeconds: pl.estSeconds } : {}),
+								...(grams
+									? {
+											slicerGrams: total,
+											slicerByPart: plan.perPartRuns
+												? Object.fromEntries(slugs.map((s) => [s, total as number]))
+												: {},
+											slicerGramsSource: 'file' as const,
+											filamentGrams: plan.perPartRuns ? {} : fg
+										}
+									: {})
+							})
+							.where(and(eq(buildPlates.buildId, buildId), eq(buildPlates.number, old.number)))
+							.run();
+						ownFigurePlates++;
+					}
+				}
+				if (b.arrange === true) {
+					// re-read the view so the arrangement sees the new data
+					const fresh = loadBuildView(tx, buildId, userId)!;
+					const plan = planForBuild(
+						tx,
+						fresh,
+						loadFootprints(tx, fresh.build.templateId),
+						layoutHintFor(tx, fresh.build.templateId)
+					);
+					if (plan) {
+						convertedRuns = convertPlateRuns(tx, buildId, fresh);
+						clearBuildThumbs(buildId);
+						writePlan(tx, buildId, plan, undefined, {
+							parts: fresh.parts,
+							footprints: loadFootprints(tx, fresh.build.templateId)
+						});
+						arranged = true;
+					}
+				}
+				finishUpload();
+				result = {
+					plates: 0,
+					skipped: 0,
+					convertedRuns,
+					mode,
+					learned,
+					arranged,
+					twinPlates: [],
+					warnings: [],
+					customPlates: customUpdated,
+					ownFigurePlates
+				};
+				callbackDone = true;
+				return {
+					kind: 'plates.template',
+					payload: {
+						uploadId,
+						fileName: up.fileName,
+						parts: learned,
+						method: learnedProfiles.every((l) => l.method === 'exact') ? 'exact' : 'volume-split',
+						arranged,
+						convertedRuns,
+						customPlates: customUpdated
+					}
+				};
 			}
+			// "Use these plates" with only custom parts mapped would delete every kit plate and put nothing in
+			// their place: refuse, and point at the mode that only updates the custom parts.
+			if (customRows.length === rows.length && view.plates.some((p) => !isCustomPlate(p)))
+				bad(
+					'Only custom parts are mapped. "Use these plates" would remove the kit\'s plates; map at least one kit part too, or choose "Keep my plates, only learn times and grams" to update the custom parts.'
+				);
+			const convertRuns = guardPlateReplace(tx, buildId, view, flags);
+			requireConversion(view, convertRuns);
+
+			const convertedRuns = convertPlateRuns(tx, buildId, view);
+			const manualFor = manualTimes(
+				tx,
+				buildId,
+				rows
+					.filter((r) => !isCustomRow(r))
+					.map(({ pl, slugs }) => ({ number: pl.index, parts: slugs }))
+			);
+			// Custom plates come out first: a custom part named by a file plate is written again at that plate's
+			// number (below), the others go back after the highest number.
+			const custom = takeCustomPlates(tx, buildId);
+			tx.delete(buildPlates).where(eq(buildPlates.buildId, buildId)).run();
+			clearBuildThumbs(buildId);
+			const twinPlates: ApplyResult['twinPlates'] = [];
+			const warnings: string[] = [];
+			const replaced = new Set<string>();
+			for (const { pl, plan, slugs, fg, total } of rows) {
+				if (plan.perPartRuns)
+					twinPlates.push({
+						plate: pl.index,
+						parts: plan.parts,
+						runsPerPart: plan.runs,
+						totalRuns: plan.totalRuns
+					});
+				if (plan.warning) warnings.push(`Plate ${pl.index} (${pl.name}): ${plan.warning}`);
+				const src = uploadThumbPath(uploadId, pl.index);
+				const hasThumb = pl.hasThumbnail && existsSync(src);
+				if (customParts.has(slugs[0]) && slugs.length === 1) {
+					// A custom part's plate: the file's numbers at the file's plate number, same part, same piece.
+					const slug = slugs[0];
+					const pieceId = customParts.get(slug)!.custom!.pieceId;
+					const old = custom.taken.get(slug);
+					const manual = old
+						? manualsOf(old)
+						: ({ manualEstSeconds: null, manualEstSource: null } as PlateManuals);
+					const rel = customThumbRel(buildId, slug);
+					// grams typed on the old plate win over the file's, with their colors as they were
+					const typed = manual.typedGrams;
+					const keptColors =
+						old && Object.keys(old.filamentGrams ?? {}).length ? old.filamentGrams : null;
+					const typedTotal = typed?.slicerGrams ?? 0;
+					const sumFg = Object.values(fg).reduce((a, c) => a + c, 0);
+					const colors = typed
+						? (keptColors ??
+							(sumFg > 0 && typedTotal > 0
+								? Object.fromEntries(
+										Object.entries(fg).map(([k, g]) => [
+											k,
+											Math.round((g * typedTotal * 100) / sumFg) / 100
+										])
+									)
+								: fg))
+						: fg;
+					tx.insert(buildPlates)
+						.values({
+							buildId,
+							number: pl.index,
+							name: pl.name,
+							estSeconds: pl.estSeconds,
+							// the file's "x4" hint is the maker's file, not a typed number: capped like a typed one
+							runs: Math.min(plan.runs, MAX_RUNS),
+							perPartRuns: false,
+							parts: [slug],
+							...carryManuals(manual),
+							...(typed
+								? {}
+								: {
+										slicerGrams: total,
+										slicerByPart: {},
+										slicerGramsSource: total ? ('file' as const) : null
+									}),
+							thumbnailPath: hasThumb ? rel : null,
+							filamentGrams: colors,
+							source: `custom:${pieceId}`
+						})
+						.run();
+					if (summary.sliced)
+						tx.update(buildCustomPieces)
+							.set({ sliced: true })
+							.where(eq(buildCustomPieces.id, pieceId))
+							.run();
+					replaced.add(slug);
+					customFiles.push(() => {
+						if (hasThumb) {
+							const dest = join(uploadsDir(), rel);
+							mkdirSync(dirname(dest), { recursive: true });
+							cpSync(src, dest);
+						} else removeCustomThumb(buildId, slug);
+					});
+					continue;
+				}
+				let thumb: string | null = null;
+				if (hasThumb) {
+					const dest = buildThumbAbs(buildId, pl.index);
+					mkdirSync(dirname(dest), { recursive: true });
+					cpSync(src, dest);
+					thumb = buildThumbRel(buildId, pl.index);
+				}
+				const manual = manualFor(pl.index, slugs);
+				// grams the maker typed on the same plate win over the file's (shown as "overrides file")
+				const carried = !!manual.typedGrams;
+				tx.insert(buildPlates)
+					.values({
+						buildId,
+						number: pl.index,
+						name: pl.name,
+						estSeconds: pl.estSeconds,
+						runs: plan.runs,
+						perPartRuns: plan.perPartRuns,
+						parts: slugs,
+						partPieces: prunePartPieces(slugs, piecesByPlate[pl.index]),
+						...carryManuals(manual),
+						...(carried
+							? {}
+							: {
+									slicerGrams: total,
+									// twins: each part's grams per run are the plate's; accounting counts them under the part's own role
+									slicerByPart:
+										plan.perPartRuns && total
+											? Object.fromEntries(slugs.map((s) => [s, total as number]))
+											: {},
+									slicerGramsSource: total ? ('file' as const) : null
+								}),
+						thumbnailPath: thumb,
+						filamentGrams: plan.perPartRuns ? {} : fg,
+						source: `upload:${uploadId}`
+					})
+					.run();
+			}
+			custom.reattach(replaced);
+			tx.update(builds)
+				.set({ plateLayout: 'upload', variantChoices: choices })
+				.where(eq(builds.id, buildId))
+				.run();
+			const learned = storeLearned();
 			finishUpload();
 			result = {
-				plates: 0,
-				skipped: 0,
+				plates: rows.length,
+				skipped: summary.plates.length - rows.length,
 				convertedRuns,
 				mode,
 				learned,
-				arranged,
-				twinPlates: [],
-				warnings: []
+				arranged: false,
+				twinPlates,
+				warnings,
+				customPlates: customRows.length
 			};
+			callbackDone = true;
 			return {
-				kind: 'plates.template',
-				payload: {
-					uploadId,
-					fileName: up.fileName,
-					parts: learned,
-					method: learnedProfiles.every((l) => l.method === 'exact') ? 'exact' : 'volume-split',
-					arranged,
-					convertedRuns
-				}
+				kind: 'plates.upload',
+				payload: { uploadId, fileName: up.fileName, ...result, sliced: summary.sliced }
 			};
-		}
-		const convertRuns = guardPlateReplace(tx, buildId, view, flags);
-		requireConversion(view, convertRuns);
-
-		const convertedRuns = convertPlateRuns(tx, buildId, view);
-		const manualFor = manualTimes(
-			tx,
-			buildId,
-			rows.map(({ pl, slugs }) => ({ number: pl.index, parts: slugs }))
-		);
-		tx.delete(buildPlates).where(eq(buildPlates.buildId, buildId)).run();
-		clearBuildThumbs(buildId);
-		const twinPlates: ApplyResult['twinPlates'] = [];
-		const warnings: string[] = [];
-		for (const { pl, plan, slugs, fg } of rows) {
-			if (plan.perPartRuns)
-				twinPlates.push({
-					plate: pl.index,
-					parts: plan.parts,
-					runsPerPart: plan.runs,
-					totalRuns: plan.totalRuns
-				});
-			if (plan.warning) warnings.push(`Plate ${pl.index} (${pl.name}): ${plan.warning}`);
-			let thumb: string | null = null;
-			const src = uploadThumbPath(uploadId, pl.index);
-			if (pl.hasThumbnail && existsSync(src)) {
-				const dest = buildThumbAbs(buildId, pl.index);
-				mkdirSync(dirname(dest), { recursive: true });
-				cpSync(src, dest);
-				thumb = buildThumbRel(buildId, pl.index);
+		});
+	} finally {
+		// The files follow the commit, whatever comes after it (the SSE publish can throw), and never a rollback.
+		// `callbackDone` says the callback reached its end; the upload row being `applied` says the commit
+		// happened (a failure between the callback and the commit rolls that status back).
+		// Nothing thrown here may escape: it would replace the error of `mutateBuild` (or turn a committed
+		// apply into a failure), so the whole body is guarded and only logged.
+		try {
+			if (callbackDone && uploadApplied(db, uploadId)) {
+				// A failed copy is logged and skipped (the plate row stays, its picture is missing), as for the
+				// kit thumbnails; the upload folder goes last because the copies read from it.
+				for (const f of customFiles) {
+					try {
+						f();
+					} catch (e) {
+						console.error('[tmt] custom plate thumbnail not written', e);
+					}
+				}
+				if (removeUploadDir) rmSync(uploadDir(uploadId), { recursive: true, force: true });
 			}
-			const manual = manualFor(pl.index, slugs);
-			// grams the maker typed on the same plate win over the file's (shown as "overrides file")
-			const carried = !!manual.typedGrams;
-			tx.insert(buildPlates)
-				.values({
-					buildId,
-					number: pl.index,
-					name: pl.name,
-					estSeconds: pl.estSeconds,
-					runs: plan.runs,
-					perPartRuns: plan.perPartRuns,
-					parts: slugs,
-					...carryManuals(manual),
-					...(carried
-						? {}
-						: {
-								slicerGrams: pl.grams,
-								// twins: each part's grams per run are the plate's; accounting counts them under the part's own role
-								slicerByPart:
-									plan.perPartRuns && pl.grams
-										? Object.fromEntries(slugs.map((s) => [s, pl.grams as number]))
-										: {},
-								slicerGramsSource: pl.grams ? ('file' as const) : null
-							}),
-					thumbnailPath: thumb,
-					filamentGrams: plan.perPartRuns ? {} : fg,
-					source: `upload:${uploadId}`
-				})
-				.run();
+		} catch (e) {
+			console.error('[tmt] upload files not cleaned up after the apply', e);
 		}
-		tx.update(builds)
-			.set({ plateLayout: 'upload', variantChoices: choices })
-			.where(eq(builds.id, buildId))
-			.run();
-		const learned = storeLearned();
-		finishUpload();
-		result = {
-			plates: rows.length,
-			skipped: summary.plates.length - rows.length,
-			convertedRuns,
-			mode,
-			learned,
-			arranged: false,
-			twinPlates,
-			warnings
-		};
-		return {
-			kind: 'plates.upload',
-			payload: { uploadId, fileName: up.fileName, ...result, sliced: summary.sliced }
-		};
-	});
+	}
 	return result;
 }
+
+const uploadApplied = (db: Db, uploadId: string): boolean =>
+	db
+		.select({ s: buildUploads.status })
+		.from(buildUploads)
+		.where(eq(buildUploads.id, uploadId))
+		.get()?.s === 'applied';
 
 /** "Remove" on the Files tab: forget what the build learned from a sliced file. Plates stay as they are. */
 export function forgetPrintTemplate(db: Db, buildId: string, userId: string): number {
@@ -769,11 +1110,20 @@ export function plateThumbnailFile(
 ): string | null {
 	if (!buildAccess(db, buildId, userId)) throw new ApiError(404, 'Not found');
 	const row = db
-		.select({ p: buildPlates.thumbnailPath })
+		.select({ p: buildPlates.thumbnailPath, source: buildPlates.source, parts: buildPlates.parts })
 		.from(buildPlates)
 		.where(and(eq(buildPlates.buildId, buildId), eq(buildPlates.number, number)))
 		.get();
-	if (!row?.p || row.p !== buildThumbRel(buildId, number)) return null;
+	// The path is recomputed from the plate's own number (kit plates) or custom part slug (custom plates),
+	// never served as stored.
+	const slug = row && isCustomSource(row.source) ? row.parts[0] : undefined;
+	const expected =
+		slug !== undefined
+			? CUSTOM_SLUG.test(slug)
+				? customThumbRel(buildId, slug)
+				: null
+			: buildThumbRel(buildId, number);
+	if (!row?.p || !expected || row.p !== expected) return null;
 	const abs = join(uploadsDir(), row.p);
 	return existsSync(abs) ? abs : null;
 }
@@ -800,17 +1150,13 @@ export function arrangeForPrinter(
 	let result = { plates: 0, convertedRuns: 0, warnings: [] as ArrangeWarning[] };
 	mutateBuild(db, buildId, userId, (tx, view) => {
 		if (!view.printer) bad('Choose a printer first');
-		const plan = planForBuild(
-			tx,
-			view,
-			loadFootprints(tx, view.build.templateId),
-			layoutHintFor(tx, view.build.templateId)
-		)!;
+		const footprints = loadFootprints(tx, view.build.templateId);
+		const plan = planForBuild(tx, view, footprints, layoutHintFor(tx, view.build.templateId))!;
 		const convertRuns = guardPlateReplace(tx, buildId, view, flags);
 		requireConversion(view, convertRuns);
 		const convertedRuns = convertPlateRuns(tx, buildId, view);
 		clearBuildThumbs(buildId);
-		const plates = writePlan(tx, buildId, plan);
+		const plates = writePlan(tx, buildId, plan, undefined, { parts: view.parts, footprints });
 		result = { plates, convertedRuns, warnings: plan.result.warnings };
 		return {
 			kind: 'plates.arrange',
