@@ -1,5 +1,5 @@
 {
 	"permissions": {
-		"allow": ["mcp__claude-code-remote__send_message"]
+		"allow": ["mcp__claude-code-remote__send_message", "Bash(npm run lint)"]
 	}
 }

@@ -272,6 +272,10 @@ Route each to the agent named in brackets.
   the other's status not updated", "n of y pieces with y = the pieces on that plate"). Earlier
   the same day: #151 lists the part under each plate (`groupParts` one-to-many; only the first
   row carries `#part-<slug>`) and #155 gives each uploaded plate its own file time and grams.
+  **Now printing** (#160): the card of such a part is the plate a live linked job names
+  (`BuildView.liveJobPlates`), else the first plate (a manual start included), and `NowCard`
+  shows a running linked job whose plate has no card on the first card holding its parts;
+  unit tests in `now-split-plate.test.ts`.
   **Pieces per plate** (migration `0007_plate_part_pieces`, additive; the 0.10.0 fixture was
   regenerated with it because 0.10.0 was not tagged yet): `build_plates.part_pieces` maps a
   part slug to the component indexes on that plate; an absent slug means the whole part.
@@ -290,7 +294,8 @@ Route each to the agent named in brackets.
   a plate default to its unticked pieces; a second plate of the same part on another printer
   is refused (409) in this version. Maintainer's decisions: no backfill and no rewriting of
   old logs (undo and log again); every piece on exactly one plate. E2E:
-  `upload-pieces.spec.ts`, `print-split-plate-pieces.spec.ts`. **Still open:** `stats.ts`
+  `upload-pieces.spec.ts`, `print-split-plate-pieces.spec.ts`. **Still open:** a live linked job whose plate holds no Printing part has no card, and
+  no e2e spec covers a job on the second plate of a split part; `stats.ts`
   (plate lookup for progress) and the "Not printing" undo toast use a split part's first
   plate; a job on a plate with a split part plus other parts shows no piece list
   (`printer_jobs.comps` holds one part's pieces); multi-run and twin plates do not record
