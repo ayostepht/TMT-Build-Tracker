@@ -309,6 +309,42 @@ describe('camera through an OctoEverywhere link (Klipper, OctoPrint)', () => {
 		});
 	});
 
+	it('Klipper (COSMOS behind a link): the relay-relative webcam paths are kept, other hosts and the stream port form are not', async () => {
+		const stream = '/octoeverywhere-service/localaddress/?address=%3A8080%2Fstream&r=0';
+		const snap = '/octoeverywhere-service/localaddress/?address=%3A8080%2Fsnapshot&r=0';
+		const { fetchFn } = fetchRecorder({
+			result: {
+				webcams: [
+					{
+						enabled: true,
+						stream_url: stream,
+						snapshot_url: snap
+					}
+				]
+			}
+		});
+		const s = await resolveCameraSource(t({}), { fetchFn });
+		expect(s).toEqual({
+			urls: [`${LINK}${stream}`, `${LINK}${snap}`],
+			origin: 'moonraker',
+			host: HOST,
+			shareLink: true
+		});
+		// an absolute LAN address, or a port on the link host, never survives a link
+		const bad = fetchRecorder({
+			result: {
+				webcams: [
+					{
+						enabled: true,
+						stream_url: 'http://192.168.0.9:8080/stream',
+						snapshot_url: ':8080/snapshot'
+					}
+				]
+			}
+		});
+		expect(await resolveCameraSource(t({}), { fetchFn: bad.fetchFn })).toBeNull();
+	});
+
 	it('OctoPrint: webcam settings through the link, key sent, a custom address ignored', async () => {
 		const { calls, fetchFn } = fetchRecorder({
 			webcam: { webcamEnabled: true, streamUrl: '/webcam/?action=stream' }

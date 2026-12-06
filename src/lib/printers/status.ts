@@ -1,4 +1,5 @@
 /** Printer integration types shared by server and browser. No Node imports. */
+import { PROFILE_LABEL } from './moonraker-profile.ts';
 
 export const PRINTER_KINDS = [
 	'elegoo-sdcp',
@@ -135,12 +136,13 @@ export interface PrinterStatus {
 	raw?: Record<string, unknown>;
 }
 
-/** Printer type for a card: "Klipper (Moonraker)", or "Snapmaker U1" for a printer with that profile. */
+/** Printer type for a card: "Klipper (Moonraker)", or the profile's name ("Snapmaker U1", "Centauri Carbon (COSMOS)"). */
 export function printerTypeLabel(p: {
 	kind: PrinterKind;
 	identifiers?: Record<string, string>;
 }): string {
-	if (p.kind === 'moonraker' && p.identifiers?.profile === 'snapmaker-u1') return 'Snapmaker U1';
+	const named = p.kind === 'moonraker' ? PROFILE_LABEL[p.identifiers?.profile ?? ''] : undefined;
+	if (named) return named;
 	return PRINTER_KIND_INFO[p.kind].label;
 }
 

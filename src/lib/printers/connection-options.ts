@@ -4,7 +4,7 @@
  * real hardware. Browser-safe, no Node imports. The server filters nothing out: it reports
  * `available` per mode (`connectionOptionsFor`) and enforces the same rule on every route.
  */
-import { PROFILE_CATALOG_ID, SNAPMAKER_U1 } from './moonraker-profile.ts';
+import { CENTAURI_COSMOS, PROFILE_CATALOG_ID, SNAPMAKER_U1 } from './moonraker-profile.ts';
 import type { PrinterKind } from './status.ts';
 
 export type ConnectionKey =
@@ -14,6 +14,7 @@ export type ConnectionKey =
 	| 'octoeverywhere-octoprint'
 	| 'klipper-lan'
 	| 'snapmaker-u1-lan'
+	| 'centauri-cosmos-lan'
 	| 'octoprint-lan'
 	| 'bambu-lan'
 	| 'manual';
@@ -185,6 +186,20 @@ export const CONNECTION_OPTIONS: readonly ConnectionOption[] = [
 		camera: true,
 		hosted: false,
 		verifiedOnHardware: true
+	},
+	{
+		key: 'centauri-cosmos-lan',
+		label: 'Centauri Carbon (COSMOS)',
+		kind: 'moonraker',
+		via: 'lan',
+		group: 'lan',
+		// COSMOS needs no API key on the LAN; the field stays optional in case one is set.
+		fields: [name, address, port('Port (default: 80, then 7125)'), apiKey(false), model],
+		profile: CENTAURI_COSMOS,
+		defaultCatalogId: PROFILE_CATALOG_ID[CENTAURI_COSMOS],
+		camera: true,
+		hosted: false,
+		verifiedOnHardware: false
 	},
 	{
 		key: 'octoprint-lan',

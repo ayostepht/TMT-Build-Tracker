@@ -249,12 +249,13 @@ describe('Snapmaker U1 adapter', () => {
 		await until(() => seen.find((x) => x.state === 'printing'));
 	});
 
-	it('a generic Klipper printer sends exactly the old subscribe and no list', async () => {
+	it('a generic Klipper printer subscribes exactly as before, first, and only then asks for the list', async () => {
 		const m = await mock({});
 		collect(adapters.moonraker(cfg(m.ws.port)));
 		await until(() => m.subscribes.length);
-		expect(m.methods).toEqual(['printer.objects.subscribe']);
+		expect(m.methods).toEqual(['printer.objects.subscribe', 'printer.objects.list']);
 		expect('extruder1' in m.subscribes[0]).toBe(false);
+		expect(m.subscribes).toHaveLength(1); // nothing extra listed: no second subscribe
 	});
 
 	it('with no port it falls back from a dead first port to the second', async () => {

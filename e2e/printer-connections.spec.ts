@@ -34,6 +34,7 @@ test('connection options, a manual printer, and link printers of every type', as
 		'octoeverywhere-octoprint',
 		'klipper-lan',
 		'snapmaker-u1-lan',
+		'centauri-cosmos-lan',
 		'octoprint-lan',
 		'bambu-lan',
 		'manual'
