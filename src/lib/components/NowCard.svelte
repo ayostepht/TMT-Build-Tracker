@@ -50,8 +50,8 @@
 		pstore.jobs.filter(
 			(j) =>
 				j.buildId === ctx.id &&
-				j.plateNumber === item.plate &&
-				(j.status === 'printing' || j.status === 'paused')
+				(j.status === 'printing' || j.status === 'paused') &&
+				(j.plateNumber === item.plate || orphan(j))
 		)
 	);
 
