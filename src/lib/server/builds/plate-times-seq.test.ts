@@ -180,7 +180,7 @@ describe('an unsliced project applied as plates, then the sliced file as print t
 		expect(view(id).plates.every((p) => p.estSource === 'slicer')).toBe(true);
 	});
 
-	it('a twin (per-part-run) plate shows the learned time of one print, and the total stays right', async () => {
+	it('a twin (per-part-run) plate shows the file time of one print, and the total stays right', async () => {
 		const id = createBuild(
 			db,
 			{ organizationId: 'org1', templateId, designId: null, name: 'B' },
@@ -216,7 +216,7 @@ describe('the same sequence with the sliced file sent through the browser slim p
 		expect(names).toContain('Metadata/slice_info.config');
 	});
 
-	it("every plate takes its learned time and the total is the file's, as with the full file", async () => {
+	it("every plate shows its own file time and the total is the file's, as with the full file", async () => {
 		const full = createBuildArgs();
 		const a = createBuild(db, full, 'owner');
 		await unslicedThenTemplate(a);
@@ -231,7 +231,7 @@ describe('the same sequence with the sliced file sent through the browser slim p
 		expect(timeStats(vb).learned).toBe(false);
 	});
 
-	it('a twin plate keeps its learned time of one print on the slim path too', async () => {
+	it('a twin plate shows the file time of one print on the slim path too', async () => {
 		const id = createBuild(db, createBuildArgs(), 'owner');
 		await unslicedThenTemplate(id, true, slimmed);
 		const rim = view(id).plates.find((p) => p.number === 1)!;

@@ -559,7 +559,7 @@ export interface ApplyResult {
 	/** Plates of custom parts: written at their file number ("plates") or updated in place ("template"). */
 	customPlates: number;
 	/** "template" mode: uploaded plates that took their own file plate's time and grams (same number, parts, runs). */
-	ownFigurePlates: number;
+	ownFigurePlates?: number;
 }
 
 export function applyUpload(
@@ -582,8 +582,7 @@ export function applyUpload(
 		arranged: false,
 		twinPlates: [],
 		warnings: [],
-		customPlates: 0,
-		ownFigurePlates: 0
+		customPlates: 0
 	};
 	// File work for custom plates (thumbnail copies and deletions) and the removal of the upload's folder
 	// (where those thumbnails are copied from) runs once the transaction has committed, never inside it:
@@ -1005,8 +1004,7 @@ export function applyUpload(
 				arranged: false,
 				twinPlates,
 				warnings,
-				customPlates: customRows.length,
-				ownFigurePlates: 0
+				customPlates: customRows.length
 			};
 			callbackDone = true;
 			return {
