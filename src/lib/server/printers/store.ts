@@ -322,6 +322,25 @@ export function connectionTypeChanged(
 	return (typed || null) !== moonrakerProfile(kind, stored.secrets);
 }
 
+/**
+ * A type change between two link-capable types (Elegoo link to Klipper link) reuses the printer's
+ * stored OctoEverywhere link unless a new one is typed: the link names the printer, not its type.
+ * Nothing else of the old connection is carried, and a carried link is never combined with a LAN
+ * address: a real host typed in the request, or an explicit empty link, means "no link".
+ */
+export function carriedLink(
+	stored: { kind: PrinterKind; secrets: Secrets },
+	kind: PrinterKind,
+	supplied: Secrets | undefined,
+	host: string | undefined
+): Secrets {
+	if (kind === 'manual' || !supportsShareLink(kind)) return {};
+	if (supplied?.[SHARE_LINK_KEY] !== undefined) return {};
+	if (host !== undefined && host !== SHARE_LINK_HOST_PLACEHOLDER) return {};
+	const link = shareLinkFor(stored.kind, stored.secrets);
+	return link ? { [SHARE_LINK_KEY]: link.origin } : {};
+}
+
 /** Hosted site: the refusal for everything that is not a link printer or a manual one. */
 function refuseInPublicMode(): void {
 	if (isPublicMode()) throw new ApiError(403, PUBLIC_MODE_MESSAGE);
@@ -457,14 +476,18 @@ export function updatePrinter(db: Db, id: string, orgId: string, body: unknown):
 		kind,
 		p.secrets
 	);
-	// Hosted: a type change that names neither a link nor an address is a link printer that forgot
-	// its link (the stored one belongs to the old type): say so rather than "not available here".
+	const carried = typeChanged
+		? carriedLink({ kind: cur.kind as PrinterKind, secrets: curSecrets }, kind, p.secrets, p.host)
+		: {};
+	// Hosted: a type change that names neither a link nor an address and has no stored link to
+	// reuse: say so rather than "not available here".
 	if (
 		typeChanged &&
 		isPublicMode() &&
 		kind !== 'manual' &&
+		!carried[SHARE_LINK_KEY] &&
 		p.secrets?.[SHARE_LINK_KEY] === undefined &&
-		p.host === undefined
+		(p.host === undefined || p.host === SHARE_LINK_HOST_PLACEHOLDER)
 	)
 		bad('Enter the OctoEverywhere shared link again to change the connection type.');
 	const manual = kind === 'manual';
@@ -476,7 +499,7 @@ export function updatePrinter(db: Db, id: string, orgId: string, body: unknown):
 	const secrets = mergeSecrets(
 		kind,
 		typeChanged
-			? {}
+			? carried
 			: secretsForDestination(
 					kind,
 					{ host: cur.host, port: cur.port, secrets: curSecrets },
@@ -581,7 +604,14 @@ export function configFromInput(db: Db, orgId: string, body: unknown): PrinterCo
 					{ host: p.host!, port },
 					p.secrets
 				)
-			: {};
+			: stored
+				? carriedLink(
+						{ kind: stored.kind as PrinterKind, secrets: decryptSecrets(stored.secretEnc) },
+						kind,
+						p.secrets,
+						p.host
+					)
+				: {};
 	const secrets = mergeSecrets(kind, keep, p.secrets);
 	const linked = !!secrets[SHARE_LINK_KEY];
 	if (!linked && (p.host === SHARE_LINK_HOST_PLACEHOLDER || p.host === MANUAL_HOST_PLACEHOLDER))

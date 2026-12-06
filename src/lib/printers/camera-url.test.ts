@@ -73,6 +73,9 @@ describe('same-host guard', () => {
 			'http://printer.lan:8080/stream'
 		);
 		expect(r(':8080/stream', 'fe80::1', 'http://[fe80::1]/')).toBe('http://[fe80::1]:8080/stream');
+		// a protocol-relative tail must not move the host
+		expect(r(':80//evil/x')).toBeUndefined();
+		expect(r(':8080//evil.test/x')).toBeUndefined();
 		for (const bad of [':0/stream', ':65536/stream']) expect(r(bad)).toBeUndefined();
 		// never on a share link: the link host takes the default port only
 		expect(

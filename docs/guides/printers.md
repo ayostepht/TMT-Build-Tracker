@@ -143,7 +143,11 @@ Choose **Not connected** under **Add a printer** when the printer has no connect
 
 ## Changing a printer's connection type
 
-A printer keeps its name, print history, plate links and Spoolman choice when its connection changes, for example after you flash a Centauri Carbon with COSMOS. On the **Integrations** page choose **Edit** on the printer, then **Change connection type…**, pick the new type (for example **Centauri Carbon (COSMOS)**, or **OctoEverywhere link (Klipper)** for a link) and enter the connection details again: the old address, port, API key, link, camera address and last status are not carried over, because they belonged to the old connection. Nothing changes until you press **Save**; **Keep the current type** undoes the choice. On a hosted site only OctoEverywhere links can be chosen, and the usual limit on links per workspace applies.
+A printer keeps its name, print history, plate links and Spoolman choice when its connection changes, for example after you flash a Centauri Carbon with COSMOS. On the **Integrations** page choose **Edit** on the printer, then **Change connection type…**, pick the new type (for example **Centauri Carbon (COSMOS)**, or **OctoEverywhere link (Klipper)**) and enter the connection details again: the old address, port, API key, camera address and last status are not carried over, because they belonged to the old connection. Nothing changes until you press **Save**; **Keep the current type** undoes the choice.
+
+- **Between OctoEverywhere link types** (for example Elegoo to Klipper to OctoPrint) the saved shared link is reused unless you paste a new one; it is never shown again. Everything else is entered again. A link is never reused for an address on your network: going from a link to a network option needs an address, and going from a network option to a link needs a link.
+- **Not connected** is on the list in both directions. Switching a printer to it removes its connection details and the app stops contacting it; switching a not-connected printer to a connection asks for that connection's details.
+- On a hosted site only OctoEverywhere links and Not connected can be chosen, and the usual limits on links and on not-connected printers per workspace apply (the printer itself is not counted twice).
 
 ## Spoolman and automatic logging
 

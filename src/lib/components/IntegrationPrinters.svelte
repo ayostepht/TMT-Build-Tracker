@@ -184,9 +184,7 @@
 			org={orgId}
 			printer={mode.printer}
 			option={mode.option}
-			switchChoices={mode.printer.connection === 'manual'
-				? []
-				: options.filter((o) => o.available && o.via !== 'manual')}
+			switchChoices={options.filter((o) => o.available)}
 			ondone={done}
 			oncancel={() => (mode = { m: 'list' })}
 		/>

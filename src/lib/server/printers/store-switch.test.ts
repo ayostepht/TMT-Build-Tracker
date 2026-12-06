@@ -196,9 +196,9 @@ describe('switching a printer to another connection type', () => {
 			kind: 'moonraker',
 			secrets: { shareLink: LINK }
 		});
-		expect(() => updatePrinter(db, row.id, 'o', { kind: 'moonraker', secrets: COSMOS })).toThrow(
-			/printer address/
-		);
+		expect(() =>
+			updatePrinter(db, row.id, 'o', { kind: 'moonraker', secrets: { ...COSMOS, shareLink: '' } })
+		).toThrow(/printer address/);
 		const next = updatePrinter(db, row.id, 'o', {
 			kind: 'moonraker',
 			host: '10.0.0.24',
@@ -206,6 +206,81 @@ describe('switching a printer to another connection type', () => {
 		});
 		expect(next.host).toBe('10.0.0.24');
 		expect(secretsOf(next)).toEqual(COSMOS);
+	});
+
+	it('a connected printer becomes not connected and back, keeping its row and history', () => {
+		const db = setup();
+		const row = createPrinter(db, 'o', 'u1', elegoo());
+		db.insert(printerJobs)
+			.values({ printerId: row.id, plateNumber: 1, fileName: 'p1.gcode', status: 'done' })
+			.run();
+		const man = updatePrinter(db, row.id, 'o', { kind: 'manual' });
+		expect(man).toMatchObject({
+			id: row.id,
+			name: 'Shop Centauri',
+			kind: 'manual',
+			port: null,
+			cameraUrl: null,
+			cameraEnabled: false,
+			catalogId: 'elegoo-centauri-carbon',
+			lastStatus: null
+		});
+		expect(secretsOf(man)).toEqual({});
+		// leaving it needs an address (or link)
+		expect(() => updatePrinter(db, row.id, 'o', { kind: 'moonraker', secrets: COSMOS })).toThrow(
+			/printer address/
+		);
+		const back = updatePrinter(db, row.id, 'o', {
+			kind: 'moonraker',
+			host: '10.0.0.20',
+			cameraEnabled: true,
+			secrets: COSMOS
+		});
+		expect(back).toMatchObject({
+			id: row.id,
+			kind: 'moonraker',
+			host: '10.0.0.20',
+			cameraEnabled: true
+		});
+		expect(
+			db.select().from(printerJobs).where(eq(printerJobs.printerId, row.id)).all()
+		).toHaveLength(1);
+	});
+
+	it('a link printer switched to Not connected loses its link', () => {
+		const db = setup();
+		const row = createPrinter(db, 'o', 'u1', {
+			name: 'L',
+			kind: 'octoprint',
+			secrets: { shareLink: LINK, apiKey: 'K' }
+		});
+		const man = updatePrinter(db, row.id, 'o', { kind: 'manual' });
+		expect(secretsOf(man)).toEqual({});
+		expect(man.host).not.toBe('octoeverywhere');
+	});
+
+	it('a connection test of a link printer switched to another link type reuses the stored link only', () => {
+		const db = setup();
+		const row = createPrinter(db, 'o', 'u1', {
+			name: 'L',
+			kind: 'elegoo-sdcp',
+			secrets: { shareLink: LINK }
+		});
+		const cfg = configFromInput(db, 'o', {
+			id: row.id,
+			kind: 'moonraker',
+			host: 'octoeverywhere',
+			secrets: {}
+		});
+		expect(cfg.secrets).toEqual({ shareLink: LINK });
+		const lan = configFromInput(db, 'o', {
+			id: row.id,
+			kind: 'moonraker',
+			host: '10.0.0.30',
+			secrets: {}
+		});
+		expect(lan.secrets).toEqual({});
+		expect(lan.host).toBe('10.0.0.30');
 	});
 
 	it('the supervisor reconnects with the new adapter and the old one is closed', () => {
@@ -270,19 +345,58 @@ describe('hosted site (TMT_MODE=public)', () => {
 		);
 	});
 
-	it('Elegoo link to Klipper link: the link is entered again, then it works and still counts once', () => {
+	it('Elegoo link to Klipper link to OctoPrint link: the stored link is reused, nothing else is, and the cap does not count it twice', () => {
 		const db = hosted();
 		vi.stubEnv('QUOTA_LINK_PRINTERS_PER_WORKSPACE', '1');
 		const row = linkPrinter(db);
-		expect(() => updatePrinter(db, row.id, 'o', { kind: 'moonraker' })).toThrow(
+		const k = updatePrinter(db, row.id, 'o', { kind: 'moonraker', host: 'octoeverywhere' });
+		expect(k).toMatchObject({ id: row.id, kind: 'moonraker', host: 'octoeverywhere', port: null });
+		expect(secretsOf(k)).toEqual({ shareLink: LINK });
+		const o = updatePrinter(db, row.id, 'o', { kind: 'octoprint', secrets: { apiKey: 'K' } });
+		expect(secretsOf(o)).toEqual({ shareLink: LINK, apiKey: 'K' });
+		// a typed link replaces it; an empty one is "no link" and a hosted site refuses the rest
+		const n = updatePrinter(db, row.id, 'o', { kind: 'moonraker', secrets: { shareLink: LINK2 } });
+		expect(secretsOf(n)).toEqual({ shareLink: LINK2 });
+		expect(() =>
+			updatePrinter(db, row.id, 'o', { kind: 'octoprint', secrets: { shareLink: '' } })
+		).toThrow(ApiError);
+	});
+
+	it('the stored link is never reused for a LAN address, from LAN or from not connected', () => {
+		const db = hosted();
+		const row = linkPrinter(db);
+		expect(() => updatePrinter(db, row.id, 'o', { kind: 'moonraker', host: '10.0.0.24' })).toThrow(
+			ApiError
+		); // hosted refuses the LAN printer, the link is not turned into a LAN one
+		const man = createPrinter(db, 'o', 'u1', { name: 'M', kind: 'manual' });
+		expect(() => updatePrinter(db, man.id, 'o', { kind: 'moonraker' })).toThrow(
 			/shared link again/
 		);
-		const next = updatePrinter(db, row.id, 'o', {
-			kind: 'moonraker',
-			secrets: { shareLink: LINK2 }
+	});
+
+	it('switching to and from not connected obeys the manual cap without counting the printer itself', () => {
+		const db = hosted();
+		vi.stubEnv('QUOTA_MANUAL_PRINTERS_PER_WORKSPACE', '1');
+		const l = linkPrinter(db);
+		const toManual = updatePrinter(db, l.id, 'o', { kind: 'manual' });
+		expect(toManual).toMatchObject({ id: l.id, kind: 'manual', port: null, lastStatus: null });
+		expect(secretsOf(toManual)).toEqual({});
+		// the one slot is taken by itself: another printer cannot join it
+		const l2 = linkPrinter(db, 'octoprint', LINK2);
+		let err: unknown;
+		try {
+			updatePrinter(db, l2.id, 'o', { kind: 'manual' });
+		} catch (e) {
+			err = e;
+		}
+		expect(err).toBeInstanceOf(QuotaError);
+		// and back to a link: needs a link, and its own slot is freed
+		const back = updatePrinter(db, l.id, 'o', {
+			kind: 'elegoo-sdcp',
+			secrets: { shareLink: LINK }
 		});
-		expect(next).toMatchObject({ id: row.id, kind: 'moonraker', host: 'octoeverywhere' });
-		expect(secretsOf(next)).toEqual({ shareLink: LINK2 });
+		expect(back).toMatchObject({ id: l.id, kind: 'elegoo-sdcp', cameraUrl: null });
+		expect(updatePrinter(db, l2.id, 'o', { kind: 'manual' }).kind).toBe('manual');
 	});
 
 	it('the link cap holds when a not-connected printer is switched to a link', () => {

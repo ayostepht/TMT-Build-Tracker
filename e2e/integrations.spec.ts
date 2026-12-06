@@ -424,6 +424,80 @@ test('an Elegoo printer is switched to Centauri Carbon (COSMOS) and keeps its ro
 	await expect(page.getByLabel('Model (optional)').locator('option:checked')).toHaveText(
 		'Centauri Carbon'
 	);
+	// "Not connected" is offered too: details dropped, the row kept; and back to a connection.
+	await page.getByTestId('pf-switch-start').click();
+	await expect(page.getByTestId('pf-switch-type').locator('option')).toContainText([
+		'Elegoo on your network',
+		'Not connected'
+	]);
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'Not connected' });
+	await expect(page.getByTestId('pf-switch-text')).toContainText('will no longer be contacted');
+	await expect(page.getByTestId('pf-host')).toHaveCount(0);
+	if (shots) {
+		await page.screenshot({ path: `${shots}/switch-not-connected-390-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.screenshot({ path: `${shots}/switch-not-connected-1440-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 390, height: 844 });
+	}
+	await page.getByTestId('pf-save').click();
+	await expect(page.getByTestId('printer-form')).toHaveCount(0);
+	await expect(row.getByTestId('row-connection')).toHaveText('Not connected');
+	expect((await list()).id).toBe(before.id);
+	await row.getByTestId('edit-printer').click();
+	await page.getByTestId('pf-switch-start').click();
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'Centauri Carbon (COSMOS)' });
+	await page.getByTestId('pf-host').fill('127.0.0.1');
+	await page.getByTestId('pf-enabled').uncheck();
+	await page.getByTestId('pf-save').click();
+	await expect(row.getByTestId('row-connection')).toHaveText(
+		'Centauri Carbon (COSMOS) · on your network'
+	);
+	expect((await list()).id).toBe(before.id);
+});
+
+test('an OctoEverywhere link printer switches to another link type and reuses its saved link', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	const shots = process.env.TMT_SHOT_DIR;
+	await page.setViewportSize({ width: 390, height: 844 });
+	const { chapterUrl } = await ownerWithBuild(page, 'ig-linkswitch');
+	await gotoIntegrations(page, chapterUrl);
+	await page.getByTestId('add-printer').click();
+	await page.getByTestId('option-octoeverywhere').click();
+	await page.getByTestId('pf-link-type').selectOption({ label: 'Elegoo' });
+	await page.getByLabel('Name', { exact: true }).fill('Link Centauri');
+	await page.getByTestId('pf-shareLink').fill(LINK);
+	await page.getByTestId('pf-enabled').uncheck(); // never dialled
+	await page.getByTestId('pf-save').click();
+	const row = page.getByTestId('printer-row').filter({ hasText: 'Link Centauri' });
+	await expect(row.getByTestId('row-connection')).toHaveText('Elegoo · OctoEverywhere link');
+
+	await row.getByTestId('edit-printer').click();
+	await page.getByTestId('pf-switch-start').click();
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'OctoEverywhere link (Klipper)' });
+	await expect(page.getByTestId('pf-switch-text')).toContainText(
+		'the saved OctoEverywhere link is reused unless you paste a new one'
+	);
+	await expect(page.getByTestId('pf-shareLink')).toHaveAttribute(
+		'placeholder',
+		/Saved link is reused/
+	);
+	await expect(page.getByTestId('pf-shareLink')).not.toHaveAttribute('required', '');
+	if (shots) {
+		await page.screenshot({ path: `${shots}/switch-link-390-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.screenshot({ path: `${shots}/switch-link-1440-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 390, height: 844 });
+	}
+	await page.getByTestId('pf-save').click();
+	await expect(page.getByTestId('printer-form')).toHaveCount(0);
+	await expect(row.getByTestId('row-connection')).toHaveText('Klipper · OctoEverywhere link');
+	// the link was kept (the form still says "Saved"), and never sent back
+	await row.getByTestId('edit-printer').click();
+	await expect(page.getByTestId('pf-shareLink')).toHaveAttribute('placeholder', /Saved/);
+	await expect(page.getByTestId('pf-shareLink')).toHaveValue('');
+	expect(await page.content()).not.toContain('e2eintegr');
 	await page.getByTestId('printer-form').getByRole('button', { name: 'Cancel' }).click();
 });
 
