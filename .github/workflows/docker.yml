@@ -85,6 +85,9 @@ jobs:
       image_inputs: ${{ steps.detect.outputs.image_inputs }}
       # 'true' when the e2e shards are due for this run, 'false' when not; empty if this job failed.
       e2e_wanted: ${{ steps.detect.outputs.e2e_wanted }}
+      # 'true' only for a push to edge whose tree was proven to have passed all e2e shards on its
+      # pull request (see edge_push_proven); 'false' everywhere else, empty if this job failed.
+      edge_proven: ${{ steps.detect.outputs.edge_proven }}
     steps:
       # For a pull request this is the merge commit; depth 2 brings its first parent (the base tip).
       - uses: actions/checkout@v7
@@ -103,9 +106,11 @@ jobs:
         run: |
           # Proof that the commit pushed to edge was already tested: it is the merge commit of a
           # pull request into edge whose head has the same tree as this commit (the pull request
-          # was up to date when merged, whatever the merge method), and all four `e2e-shard (N/4)`
+          # was up to date when merged, whatever the merge method), that head contains the edge tip
+          # before the merge (pull request runs test the head merged with the base, so the tested
+          # tree is only the pushed tree when nothing was missing from the head), and all four `e2e-shard (N/4)`
           # check runs from GitHub Actions on that head ended in success (the latest run per
-          # name). Reads the API and compares tree ids only; never runs anything from the pull
+          # name, and no run of that name still queued or in progress). Reads the API and compares tree ids only; never runs anything from the pull
           # request. Any failure or doubt returns non-zero (the caller then runs the shards).
           # The shard job names are fixed by the `name:` of the `e2e-shard` job (shard number and /4); renaming
           # the job breaks this proof (safely: the shards just run on every edge push).
@@ -122,9 +127,13 @@ jobs:
             head_sha=$(jq -er --arg sha "$SHA" '[.[] | select(.base.ref == "edge" and .merged_at != null and .merge_commit_sha == $sha)] | select(length == 1) | .[0].head.sha' <<<"$pulls") || exit 1
             head_tree=$(gh api "repos/${REPO}/commits/${head_sha}" --jq .commit.tree.sha) || exit 1
             [ -n "$head_tree" ] && [ "$head_tree" = "$local_tree" ] || exit 1
+            # The head must contain the edge tip the pull request was merged onto (first parent).
+            base_sha=$(git rev-parse "${SHA}^1") || exit 1
+            behind=$(gh api "repos/${REPO}/compare/${base_sha}...${head_sha}" --jq .behind_by) || exit 1
+            [ "$behind" = 0 ] || exit 1
             gh api --paginate "repos/${REPO}/commits/${head_sha}/check-runs?per_page=100" --jq '.check_runs[]' \
               | jq -es 'map(select(.app.slug == "github-actions")) as $runs
-                  | all(range(1; 5); . as $n | ($runs | map(select(.name == "e2e-shard (\($n)/4)")) | sort_by(.started_at) | last) as $r | $r != null and $r.conclusion == "success")' \
+                  | all(range(1; 5); . as $n | ($runs | map(select(.name == "e2e-shard (\($n)/4)")) | sort_by(.started_at) | last) as $r | $r != null and $r.conclusion == "success" and ($runs | map(select(.name == "e2e-shard (\($n)/4)" and .conclusion == null)) | length == 0))' \
               | grep -qx true || exit 1
           )
           docs_only=false
@@ -159,6 +168,7 @@ jobs:
           # pull request already ran them on the same tree). Otherwise on tags, manual runs and
           # CI_FULL=true.
           e2e_wanted=false
+          edge_proven=false
           if [ "$docs_only" = true ]; then
             :
           elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/edge ]; then
@@ -166,6 +176,7 @@ jobs:
               :
             elif edge_push_proven; then
               echo "The pull request that produced this commit passed all four e2e shards on the same tree."
+              edge_proven=true
             else
               echo "Could not prove that this tree already passed e2e; running the shards."
               e2e_wanted=true
@@ -177,6 +188,7 @@ jobs:
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "image_inputs=$image_inputs" >> "$GITHUB_OUTPUT"
           echo "e2e_wanted=$e2e_wanted" >> "$GITHUB_OUTPUT"
+          echo "edge_proven=$edge_proven" >> "$GITHUB_OUTPUT"
 
   test:
     needs: changes
@@ -339,18 +351,18 @@ jobs:
     # Never on pull requests. Needs `test` green. Where e2e is due, every shard must be green: an
     # explicit result check, because a skipped, failed or cancelled shard job must never let it
     # run (and `!cancelled()` is needed so the job is evaluated at all when the shards are
-    # skipped). The one exception is a push to edge in CI_FULL mode where `changes` proved the
-    # tree already passed the shards on its pull request (e2e_wanted == 'false'); if the proof
-    # fails the shards run and must succeed like everywhere else. CI_FULL unset keeps edge pushes
-    # at `test` only. Tags, main and manual runs keep the gate: shards must have succeeded (so
-    # with CI_FULL unset a push to main skips it).
+    # skipped). The one exception is a push to edge whose tree `changes` proved to have passed
+    # the shards on its pull request (edge_proven == 'true', which needs CI_FULL=true); if the
+    # proof fails the shards run and must succeed like everywhere else. CI_FULL unset keeps edge
+    # pushes at `test` only (no proof, shards skipped, no image). Tags, main and manual runs keep
+    # the gate: shards must have succeeded (so with CI_FULL unset a push to main skips it).
     needs: [changes, test, e2e-shard]
     if: >-
       ${{ !cancelled()
       && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
       && needs.changes.result == 'success'
       && needs.test.result == 'success'
-      && ((github.event_name == 'push' && github.ref == 'refs/heads/edge' && vars.CI_FULL == 'true' && needs.changes.outputs.e2e_wanted == 'false' && needs.e2e-shard.result == 'skipped')
+      && ((github.event_name == 'push' && github.ref == 'refs/heads/edge' && needs.changes.outputs.edge_proven == 'true' && needs.e2e-shard.result == 'skipped')
       || needs.e2e-shard.result == 'success') }}
     runs-on: ubuntu-latest
     # A normal build takes under 5 minutes. The arm64 half runs under QEMU and has hung until the
