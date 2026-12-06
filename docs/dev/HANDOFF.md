@@ -17,6 +17,22 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
+- **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
+  plates; the Print tab by plate showed it under one plate only and the other plate was
+  missing. Fix on branch `claude/peaceful-cray-2i980s` (grouping, `PartRow`, the Print page,
+  unit tests and `e2e/print-split-part.spec.ts`; no migration), open as #151 into `edge`;
+  the verifier gate passed. Left: merge when CI is green; deploy to the test copy (the
+  maintainer said yes, 2026-12-06; from the Unraid session); port to the hosted edition (the
+  maintainer said yes; same bug there; this cloud session could not attach that repository,
+  the diff of #151 is the whole port). Next, approved by the maintainer: each uploaded plate
+  shows its own sliced time and grams. "Keep my plates" only learns a total per part, and the
+  view divides it evenly over the part's plates; the change writes the file plate's own
+  figures onto the matching uploaded plate (same number and parts; typed values win) in
+  `server/builds/plates.ts` [plates-3mf], and stops the part's grams counting on both plates
+  when neither has figures, in `domain/accounting.ts` [build-state]; no migration; the
+  maintainer re-uploads the sliced file once afterwards. On hold (maintainer, 2026-12-06):
+  plates recording which pieces of a part they carry (design in STATUS "A part on several
+  plates").
 - **Centauri Carbon on COSMOS (2026-12-06). Merged: #150** (a9683df, into `edge`; no
   migration). The maintainer flashed their CC1 with COSMOS (Klipper + Moonraker on port 80;
   the old Elegoo entries no longer connect) and asked what the app can gain, hosted edition

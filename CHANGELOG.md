@@ -26,6 +26,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Fixed
 
+- **Print tab: a part split over two plates shows under both.** With the list grouped by plate, a part whose pieces are on more than one plate (for example Harness and Straps sliced onto two plates) was listed under only one of them and the other plate was missing from the list. It is now listed under every plate that holds it, and the plate badge on its row names that plate. The part's status, weight and piece count are still those of the whole part.
 - **Klipper cameras written as `:8080/stream`.** A webcam address that Moonraker reports in the port-relative form now resolves to the printer's own address on that port, instead of being read as a path.
 - **Names and numbers read from an uploaded file are checked.** Plate, object and filament names are cleared of control and invisible characters and capped in length; a print time or weight outside a sane range is ignored instead of stored; and a file whose plates carry fractional, very large or repeated numbers is refused with a sentence instead of a server error. Discarding an upload can no longer undo one that was just applied.
 - **Setup wizard: a quick double tap no longer repeats a step.** Tapping Continue or Back twice in a row could send the same step change twice and leave you on the step you were on. The buttons are now disabled until the step change has finished.
