@@ -276,9 +276,13 @@ Route each to the agent named in brackets.
   (typed grams and manual times win; skipped with "Re-arrange my plates now"); a plate whose
   number or parts changed since its upload does not match and keeps the learned share. A
   part on k plates that take their grams from the part sums counts `total / k` on each, and
-  a plate-less part run counts in the lowest plate's unit only. Still open: `now.ts`
-  `plateOf`, `stats-core.ts` and `view.ts` (skipped parts) use the first plate for such a
-  part; a plate with typed or file grams next to a figure-less plate of the same part still
+  a plate-less part run counts in the lowest plate's unit only. The Now printing card of such a part is the plate a live linked job names
+  (`BuildView.liveJobPlates`; maintainer's report 2026-12-06: the CC1's live block was missing
+  from the card), else the first plate (a manual start included), and `NowCard` shows a running
+  linked job whose plate has no card on the first card holding its parts. Still open: a live
+  linked job whose plate holds no Printing part has no card; no e2e spec covers a job on the
+  second plate (unit tests in `now-split-plate.test.ts`); `stats-core.ts` and `view.ts`
+  (skipped parts) use the first plate for such a part; a plate with typed or file grams next to a figure-less plate of the same part still
   lets the figure-less one count the part in full; plates do not record which pieces they
   carry, so there is no "n of 9 pieces on this plate" and the status stays per part (a run
   on one plate marks the whole part). The hosted edition needs both changes ported.
