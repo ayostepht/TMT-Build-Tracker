@@ -7,7 +7,11 @@ import {
 	type PrinterPublic,
 	type PrinterStatus
 } from '#lib/printers/status.ts';
-import { MOONRAKER_PROFILE_KEY, MOONRAKER_PROFILES } from '#lib/printers/moonraker-profile.ts';
+import {
+	MOONRAKER_PROFILE_KEY,
+	MOONRAKER_PROFILES,
+	moonrakerProfile
+} from '#lib/printers/moonraker-profile.ts';
 import { catalogPrinter } from '#lib/printers/catalog.ts';
 import { cleanHost } from '#lib/printers/address.ts';
 import { cameraSupported, checkCameraUrl } from '#lib/printers/camera-url.ts';
@@ -300,6 +304,24 @@ export function secretsForDestination(
 		: stored.secrets;
 }
 
+/**
+ * True when an edit changes what kind of connection the printer is: another printer type, or
+ * another Moonraker profile (Klipper to Centauri Carbon COSMOS). Such an edit is a fresh
+ * connection for the same printer row: nothing stored about the old connection (keys, port,
+ * custom camera address, last status) is carried over. A profile counts as changed only when the
+ * edit names one (an edit that does not mention it leaves the stored profile alone).
+ */
+export function connectionTypeChanged(
+	stored: { kind: PrinterKind; secrets: Secrets },
+	kind: PrinterKind,
+	supplied: Secrets | undefined
+): boolean {
+	if (kind !== stored.kind) return true;
+	const typed = supplied?.[MOONRAKER_PROFILE_KEY];
+	if (kind !== 'moonraker' || typed === undefined) return false;
+	return (typed || null) !== moonrakerProfile(kind, stored.secrets);
+}
+
 /** Hosted site: the refusal for everything that is not a link printer or a manual one. */
 function refuseInPublicMode(): void {
 	if (isPublicMode()) throw new ApiError(403, PUBLIC_MODE_MESSAGE);
@@ -427,19 +449,37 @@ export function updatePrinter(db: Db, id: string, orgId: string, body: unknown):
 	if (!cur) throw new ApiError(404, 'Not found');
 	const p = parsePrinterInput(body, true, cur.kind as PrinterKind);
 	const kind = p.kind ?? (cur.kind as PrinterKind);
+	const curSecrets = decryptSecrets(cur.secretEnc);
 	const kindChanged = kind !== cur.kind;
+	// Another printer type or Moonraker profile: a fresh connection for the same printer row.
+	const typeChanged = connectionTypeChanged(
+		{ kind: cur.kind as PrinterKind, secrets: curSecrets },
+		kind,
+		p.secrets
+	);
+	// Hosted: a type change that names neither a link nor an address is a link printer that forgot
+	// its link (the stored one belongs to the old type): say so rather than "not available here".
+	if (
+		typeChanged &&
+		isPublicMode() &&
+		kind !== 'manual' &&
+		p.secrets?.[SHARE_LINK_KEY] === undefined &&
+		p.host === undefined
+	)
+		bad('Enter the OctoEverywhere shared link again to change the connection type.');
 	const manual = kind === 'manual';
 	// Leaving manual: its placeholder is not an address, so one must be typed (or a link).
 	const curHost = cur.host === MANUAL_HOST_PLACEHOLDER && !manual ? '' : cur.host;
 	const host = manual ? MANUAL_HOST_PLACEHOLDER : (p.host ?? curHost);
-	const port = manual ? null : p.port !== undefined ? p.port : cur.port;
+	// A stored port (SDCP's 3030) means nothing to another connection type: only a typed one is kept.
+	const port = manual ? null : p.port !== undefined ? p.port : typeChanged ? null : cur.port;
 	const secrets = mergeSecrets(
 		kind,
-		kindChanged
+		typeChanged
 			? {}
 			: secretsForDestination(
 					kind,
-					{ host: cur.host, port: cur.port, secrets: decryptSecrets(cur.secretEnc) },
+					{ host: cur.host, port: cur.port, secrets: curSecrets },
 					{ host, port },
 					p.secrets
 				),
@@ -454,7 +494,9 @@ export function updatePrinter(db: Db, id: string, orgId: string, body: unknown):
 			? null
 			: p.cameraUrl !== undefined
 				? p.cameraUrl
-				: cur.cameraUrl;
+				: typeChanged
+					? null // the old connection's custom address does not carry over
+					: cur.cameraUrl;
 	checkCamera(cameraUrl, host, kind);
 	const set: Partial<typeof printers.$inferInsert> = {
 		secretEnc: Object.keys(secrets).length ? encryptSecrets(secrets) : null
@@ -463,13 +505,19 @@ export function updatePrinter(db: Db, id: string, orgId: string, body: unknown):
 	if (p.kind !== undefined) set.kind = p.kind;
 	if (p.host !== undefined || manual || kindChanged) set.host = host;
 	if (linked) set.host = SHARE_LINK_HOST_PLACEHOLDER; // the link is the destination
-	if (p.port !== undefined || manual) set.port = port;
+	if (p.port !== undefined || manual || typeChanged) set.port = port;
 	if (p.catalogId !== undefined) set.catalogId = p.catalogId;
 	if (p.enabled !== undefined) set.enabled = p.enabled;
 	if (p.cameraUrl !== undefined) set.cameraUrl = p.cameraUrl;
+	else if (typeChanged) set.cameraUrl = null;
 	if (p.cameraEnabled !== undefined) set.cameraEnabled = p.cameraEnabled;
 	if (kind === 'bambu-lan' || linked || manual) set.cameraUrl = null;
 	if (manual) set.cameraEnabled = false;
+	if (typeChanged) {
+		// What the old connection last reported says nothing about the new one.
+		set.lastStatus = null;
+		set.lastSeenAt = null;
+	}
 	return db.transaction((tx) => {
 		// A printer that becomes (or stays) a link printer counts against the hosted cap, except
 		// when this edit only tidies it (pause, rename) or it was one already.
@@ -517,9 +565,16 @@ export function configFromInput(db: Db, orgId: string, body: unknown): PrinterCo
 			port: null,
 			secrets: {}
 		};
-	const port = p.port !== undefined ? p.port : (stored?.port ?? null);
+	const typeChanged =
+		!!stored &&
+		connectionTypeChanged(
+			{ kind: stored.kind as PrinterKind, secrets: decryptSecrets(stored.secretEnc) },
+			kind,
+			p.secrets
+		);
+	const port = p.port !== undefined ? p.port : typeChanged ? null : (stored?.port ?? null);
 	const keep =
-		stored && stored.kind === kind
+		stored && !typeChanged
 			? secretsForDestination(
 					kind,
 					{ host: stored.host, port: stored.port, secrets: decryptSecrets(stored.secretEnc) },

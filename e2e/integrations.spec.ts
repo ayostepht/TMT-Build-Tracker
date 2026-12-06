@@ -15,6 +15,7 @@ const CARDS = [
 	'elegoo-lan',
 	'klipper-lan',
 	'snapmaker-u1-lan',
+	'centauri-cosmos-lan',
 	'octoprint-lan',
 	'bambu-lan',
 	'octoeverywhere',
@@ -51,12 +52,17 @@ test('the chooser renders every option from the options endpoint with its two la
 	for (const id of CARDS) await expect(page.getByTestId(`option-${id}`)).toBeVisible();
 	await expect(chooser.locator('button[data-testid^="option-"]')).toHaveCount(CARDS.length);
 
-	// One quiet "Experimental" tag, exactly on the three LAN options that are not verified.
+	// One quiet "Experimental" tag, exactly on the four LAN options that are not verified.
 	const experimental = opts.connectionOptions
 		.filter((o) => o.group === 'lan' && !o.verifiedOnHardware)
 		.map((o) => o.key);
-	expect(experimental.sort()).toEqual(['bambu-lan', 'klipper-lan', 'octoprint-lan']);
-	await expect(chooser.getByTestId('experimental-tag')).toHaveCount(3);
+	expect(experimental.sort()).toEqual([
+		'bambu-lan',
+		'centauri-cosmos-lan',
+		'klipper-lan',
+		'octoprint-lan'
+	]);
+	await expect(chooser.getByTestId('experimental-tag')).toHaveCount(4);
 	// The Snapmaker U1 has been run on a real printer: no tag.
 	await expect(
 		page.getByTestId('option-snapmaker-u1-lan').getByTestId('experimental-tag')
@@ -334,6 +340,91 @@ test('a link printer of each type and a manual printer are created through the U
 	await page.getByTestId('remove-printer').first().click();
 	await page.getByTestId('ask-confirm').click();
 	await expect(rows).toHaveCount(3);
+});
+
+test('an Elegoo printer is switched to Centauri Carbon (COSMOS) and keeps its row', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	const shots = process.env.TMT_SHOT_DIR;
+	await page.setViewportSize({ width: 390, height: 844 });
+	const { chapterUrl } = await ownerWithBuild(page, 'ig-switch');
+	await gotoIntegrations(page, chapterUrl);
+	await page.getByTestId('add-printer').click();
+	await page.getByTestId('option-elegoo-lan').click();
+	await page.getByLabel('Name', { exact: true }).fill('Shop Centauri');
+	await page.getByTestId('pf-host').fill('127.0.0.1');
+	await page.getByTestId('pf-port').fill('3030');
+	await page.getByLabel('Model (optional)').selectOption({ label: 'Centauri Carbon' });
+	await page.getByTestId('pf-enabled').uncheck(); // saved paused: never dialled
+	await page.getByTestId('pf-save').click();
+	const row = page.getByTestId('printer-row').filter({ hasText: 'Shop Centauri' });
+	await expect(row.getByTestId('row-connection')).toHaveText('Elegoo · on your network');
+	const orgs = (await (await page.request.get('/api/auth/organization/list')).json()) as {
+		id: string;
+	}[];
+	type Listed = { id: string; name: string; port: number | null; identifiers: object };
+	const list = async () => {
+		for (const o of orgs) {
+			const j = (await (await page.request.get(`/api/printers?org=${o.id}`)).json()) as {
+				printers?: Listed[];
+			};
+			const p = j.printers?.find((x) => x.name === 'Shop Centauri');
+			if (p) return p;
+		}
+		throw new Error('printer not listed');
+	};
+	const before = await list();
+	expect(before.port).toBe(3030);
+
+	// The type can only change on purpose: a button first, then a list, then a plain warning.
+	await row.getByTestId('edit-printer').click();
+	await expect(page.getByTestId('pf-switch-type')).toHaveCount(0);
+	await expect(page.getByTestId('pf-type-now')).toHaveText('Elegoo · on your network');
+	await page.getByTestId('pf-switch-start').click();
+	await expect(page.getByTestId('pf-switch-note')).toHaveCount(0);
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'Centauri Carbon (COSMOS)' });
+	await expect(page.getByTestId('pf-switch-note')).toContainText(
+		'Enter the connection details again'
+	);
+	await expect(page.getByTestId('pf-switch-note')).toContainText(
+		'keeps its name, print history, plate links and Spoolman choice'
+	);
+	await expect(page.getByTestId('pf-switch-experimental')).toBeVisible();
+	await expect(page.getByTestId('pf-steps')).toContainText('COSMOS');
+	await expect(page.getByTestId('pf-port')).toHaveValue(''); // the SDCP port is not carried over
+	await expect(page.getByTestId('pf-port')).toHaveAttribute('placeholder', '7125');
+	await expect(page.getByTestId('pf-mainboardId')).toHaveCount(0);
+	await expect(page.getByTestId('pf-discover')).toHaveCount(0);
+	if (shots) {
+		await page.screenshot({ path: `${shots}/edit-switch-390-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.screenshot({ path: `${shots}/edit-switch-1440-light.png`, fullPage: true });
+		await page.setViewportSize({ width: 390, height: 844 });
+	}
+	// Undo, then do it for real.
+	await page.getByTestId('pf-switch-undo').click();
+	await expect(page.getByTestId('pf-type-now')).toHaveText('Elegoo · on your network');
+	await expect(page.getByTestId('pf-port')).toHaveValue('3030');
+	await page.getByTestId('pf-switch-start').click();
+	await page.getByTestId('pf-switch-type').selectOption({ label: 'Centauri Carbon (COSMOS)' });
+	await page.getByTestId('pf-save').click();
+	await expect(page.getByTestId('printer-form')).toHaveCount(0);
+	await expect(row.getByTestId('row-connection')).toHaveText(
+		'Centauri Carbon (COSMOS) · on your network'
+	);
+	const after = await list();
+	expect(after.id).toBe(before.id);
+	expect(after.port).toBeNull();
+	expect(after.identifiers).toEqual({ profile: 'centauri-carbon-cosmos' });
+	await row.getByTestId('edit-printer').click();
+	await expect(page.getByTestId('pf-type-now')).toHaveText(
+		'Centauri Carbon (COSMOS) · on your network'
+	);
+	await expect(page.getByLabel('Model (optional)').locator('option:checked')).toHaveText(
+		'Centauri Carbon'
+	);
+	await page.getByTestId('printer-form').getByRole('button', { name: 'Cancel' }).click();
 });
 
 test('a Snapmaker U1 is added, listed and edited as the U1, not as generic Klipper', async ({

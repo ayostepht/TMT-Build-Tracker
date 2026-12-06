@@ -143,6 +143,7 @@
 							<li>
 								<button
 									class="ig-row-btn"
+									class:ig-tagged={e.experimental}
 									type="button"
 									disabled={!e.available}
 									data-testid="option-{e.id}"
@@ -183,6 +184,9 @@
 			org={orgId}
 			printer={mode.printer}
 			option={mode.option}
+			switchChoices={mode.printer.connection === 'manual'
+				? []
+				: options.filter((o) => o.available && o.via !== 'manual')}
 			ondone={done}
 			oncancel={() => (mode = { m: 'list' })}
 		/>
@@ -355,6 +359,14 @@
 		grid-column: 1 / -1;
 		font-size: var(--fs-sm);
 		color: var(--bad);
+	}
+	/* Phone: a tagged row puts its tag beside the description, so a long title keeps the full line. */
+	@media (max-width: 760px) {
+		.ig-row-btn.ig-tagged {
+			grid-template-areas:
+				'name name chev'
+				'desc tag chev';
+		}
 	}
 	@media (min-width: 761px) {
 		.ig-row-btn {

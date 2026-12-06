@@ -92,6 +92,17 @@ export const SETUP_TEXT: Record<ConnectionKey, SetupText> = {
 		],
 		anchor: 'snapmaker-u1'
 	},
+	'centauri-cosmos-lan': {
+		description: 'Live status and camera',
+		steps: [
+			'This is for a Centauri Carbon (first generation) that has been flashed with COSMOS, OpenCentauri’s open firmware. Follow OpenCentauri’s own instructions to flash it. A printer on Elegoo’s stock firmware uses “Elegoo on your network” instead.',
+			'Find the printer’s IP address on its screen or in your router’s list of devices. It keeps the address it had before the flash.',
+			'Enter the address below. Leave the port empty (the app tries 80, then 7125) and leave the API key empty: COSMOS needs none on your network.',
+			'Press Test connection, then Add printer. The app only reads status; it never starts, stops or moves the printer. The camera shows automatically.',
+			'Slice your plates with the COSMOS profile for OrcaSlicer (OpenCentauri provides it), not with Elegoo’s stock profile.'
+		],
+		anchor: 'centauri-carbon-with-cosmos'
+	},
 	'octoprint-lan': {
 		description: 'Live status and camera',
 		steps: [

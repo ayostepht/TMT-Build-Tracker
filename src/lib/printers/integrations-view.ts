@@ -124,8 +124,10 @@ export function connectionLabel(
 	if (p.connection === 'manual') return 'Not connected';
 	const type =
 		p.connection === 'lan' &&
-		printerTypeLabel({ kind: p.kind, identifiers: p.identifiers }) === 'Snapmaker U1'
-			? 'Snapmaker U1'
+		moonrakerProfile(p.kind, {
+			[MOONRAKER_PROFILE_KEY]: p.identifiers?.[MOONRAKER_PROFILE_KEY] ?? ''
+		})
+			? printerTypeLabel({ kind: p.kind, identifiers: p.identifiers })
 			: (TYPE_WORD[p.kind] ?? PRINTER_KIND_INFO[p.kind].label);
 	return p.connection === 'link' ? `${type} · OctoEverywhere link` : `${type} · on your network`;
 }

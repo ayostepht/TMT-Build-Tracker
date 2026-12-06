@@ -60,6 +60,25 @@ describe('connection options', () => {
 		expect(connectionOptionsFor(false).every((o) => o.available)).toBe(true);
 	});
 
+	it('Centauri Carbon (COSMOS): a Klipper-kind LAN option with its profile, experimental, not hosted', () => {
+		const o = CONNECTION_OPTIONS.find((x) => x.key === 'centauri-cosmos-lan')!;
+		expect(o).toMatchObject({
+			label: 'Centauri Carbon (COSMOS)',
+			kind: 'moonraker',
+			via: 'lan',
+			group: 'lan',
+			hosted: false,
+			verifiedOnHardware: false,
+			camera: true,
+			profile: 'centauri-carbon-cosmos',
+			defaultCatalogId: 'elegoo-centauri-carbon'
+		});
+		expect(catalogPrinter(o.defaultCatalogId!)).toBeTruthy();
+		expect(o.fields.map((f) => f.key)).toEqual(['name', 'host', 'port', 'apiKey', 'catalogId']);
+		expect(o.fields.find((f) => f.key === 'apiKey')?.required).toBe(false);
+		expect(connectionOptionsFor(true).find((x) => x.key === o.key)!.available).toBe(false);
+	});
+
 	it('Snapmaker U1: a Klipper-kind LAN option with its profile and model, verified, not hosted', () => {
 		const o = CONNECTION_OPTIONS.find((x) => x.key === 'snapmaker-u1-lan')!;
 		expect(o).toMatchObject({

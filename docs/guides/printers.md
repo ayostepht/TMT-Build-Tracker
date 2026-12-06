@@ -15,6 +15,7 @@ OctoEverywhere and OctoPrint are different things with similar names. OctoEveryw
 ## What works how well
 
 - **In regular use on a real printer:** Elegoo on your network, Elegoo through an OctoEverywhere link (Centauri Carbon), and the Snapmaker U1 on your network (stock firmware: status, a print linked to its plate, and the built-in camera).
+- **Experimental, seen on a real printer only with read-only requests so far:** the Centauri Carbon running COSMOS (see below).
 - **Not yet run against real printers by the project:** Klipper (Moonraker), OctoPrint and Bambu Lab LAN mode on the network, and Klipper and OctoPrint through an OctoEverywhere link.
 - **Not yet confirmed:** whether an OctoEverywhere link carries everything Klipper and OctoPrint need (Moonraker's WebSocket, OctoPrint's status requests and the camera) is expected from OctoEverywhere's documentation but has not been checked.
 
@@ -82,7 +83,7 @@ Not yet run against a real printer by the project. You need Klipper with OctoEve
 
 ## Snapmaker U1
 
-Not yet run end to end against a real printer by the project. The U1's own Moonraker was checked on a stock U1 with read-only requests: it answers on ports 80 and 7125 without a key, reports its four nozzles and which one is active, reports no layer numbers and publishes no webcam. Choose **Snapmaker U1** under **Add a printer** (on your network; it does not work on a hosted site).
+Run end to end on a real stock U1 by the project (status, a print linked to its plate, time left and the camera). The U1's own Moonraker answers on ports 80 and 7125 without a key, reports its four nozzles and which one is active, reports no layer numbers and publishes no webcam. Choose **Snapmaker U1** under **Add a printer** (on your network; it does not work on a hosted site).
 
 1. Stock firmware works: nothing needs to be installed on the printer. The printer and the computer that runs this app must be on the same network.
 2. Find the printer's IP address on its touchscreen (network or Wi-Fi settings) or in your router's list of devices.
@@ -102,6 +103,21 @@ The progress percentage is worked out by the app from the slicer's time estimate
 **What you don't get:** an OctoEverywhere link, so a hosted site cannot connect a stock U1 (or show its camera): OctoEverywhere needs a program installed on the printer, which a stock U1 does not have. You can still add it there as **Not connected**.
 
 **If it does not connect:** a 401 (unauthorized) means this app's machine is outside the printer's trusted home-network ranges. Create an API key in the printer's web interface and enter it in the form. If the address is right and nothing answers, see [Troubleshooting](troubleshooting.md). Please tell us how it went in the [issue tracker](https://github.com/ayostepht/TMT-Build-Tracker/issues).
+
+## Centauri Carbon with COSMOS
+
+**Experimental.** For an Elegoo Centauri Carbon (first generation) that you flashed with COSMOS, OpenCentauri's open firmware (Klipper with Moonraker). COSMOS replaces Elegoo's protocol, so the **Elegoo on your network** option no longer works on it: use **Centauri Carbon (COSMOS)** under **Add a printer** (on your network; it does not work on a hosted site). The project has read the printer's Moonraker with read-only requests; the option has not been run end to end yet, so please tell us how it went in the [issue tracker](https://github.com/ayostepht/TMT-Build-Tracker/issues).
+
+1. Flash COSMOS by following OpenCentauri's own instructions. The printer keeps its network address.
+2. Find the printer's IP address on its screen or in your router's list of devices.
+3. Enter the name and address. Leave the port empty (the app tries 80, then 7125: COSMOS serves Moonraker on port 80) and leave the API key empty: COSMOS needs none on your own network. The model is preselected.
+4. Press **Test connection**, then **Add printer**.
+
+**What you get:** state, file name, progress, the current layer and the layer total, time left (from the slicer's estimate), bed, nozzle and chamber temperatures, and the camera. The camera is COSMOS's always-on video stream (about 864 x 480): the app takes its address from the webcam list the printer reports (the printer's own address on another port, usually 8080), so there is no camera address to type and nothing is sent to switch it on.
+
+**Slicing:** slice your plates with the COSMOS profile for OrcaSlicer (OpenCentauri provides it), not with Elegoo's stock profile. Layers and progress on the card depend on that profile.
+
+**Already added the printer as Elegoo?** You do not need to remove it: see [Changing a printer's connection type](#changing-a-printers-connection-type).
 
 ## OctoPrint
 
@@ -124,6 +140,10 @@ Notes: the printer uses a self-signed certificate, so the app does not verify it
 ## A printer that is not connected
 
 Choose **Not connected** under **Add a printer** when the printer has no connection the app can use, or you simply want to log prints by hand. Give it a name and, if you like, its model. The app never contacts it: there is no address, key or camera and no live status. You still pick it when you start a plate (**Where is it printing?**) and when you log a print. It works on a hosted site and on your own server. A hosted site may limit how many of these a workspace can have.
+
+## Changing a printer's connection type
+
+A printer keeps its name, print history, plate links and Spoolman choice when its connection changes, for example after you flash a Centauri Carbon with COSMOS. On the **Integrations** page choose **Edit** on the printer, then **Change connection type…**, pick the new type (for example **Centauri Carbon (COSMOS)**, or **OctoEverywhere link (Klipper)** for a link) and enter the connection details again: the old address, port, API key, link, camera address and last status are not carried over, because they belonged to the old connection. Nothing changes until you press **Save**; **Keep the current type** undoes the choice. On a hosted site only OctoEverywhere links can be chosen, and the usual limit on links per workspace applies.
 
 ## Spoolman and automatic logging
 

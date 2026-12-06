@@ -168,7 +168,7 @@ describe('moonraker adapter', () => {
 		});
 		const d = await until(() => seen.find((s) => s.state === 'done'));
 		expect(d.progress).toBe(100);
-		expect(subs).toEqual(['printer.objects.subscribe']);
+		expect(subs).toEqual(['printer.objects.subscribe', 'printer.objects.list']);
 	});
 	it('merges partial updates deeply', () => {
 		expect(mergeStatus({ a: { b: 1, c: 2 } }, { a: { c: 3 }, d: 4 })).toEqual({
