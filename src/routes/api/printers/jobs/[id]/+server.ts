@@ -34,7 +34,8 @@ export const POST: RequestHandler = (event) =>
 					body.buildId,
 					body.plateNumber,
 					body.partSlugs,
-					body.comps
+					body.comps,
+					body.count
 				);
 				return {};
 			}
