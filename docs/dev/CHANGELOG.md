@@ -7,6 +7,14 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r77** (published `sha-8f205aa` = `edge` 8f205aa = #167 "Print any number of tires per print;
+  show and change a plate's number of prints", digest `sha256:4ac4ee464ba4…76158dff91`,
+  2026-12-06): tires in any batch ("How many tires in this print?"), "Print N times · x of N
+  done" and "Number of prints…" per plate. No migration (journal stays at 8). Live: health ok,
+  integrity and FK ok, sign-in page and `get-session` answer on both addresses. The maintainer
+  tested it: works, except logging a plate from the main page still logs the whole plate with
+  no count to choose (follow-up sent to the #167 session). Rollback: stop, re-tag `r76` as
+  `test` (backup `tmt-backup-pre-r77.db`).
 - **r76** (published `sha-06a0317` = `edge` 06a0317 = #162 "A part split over several plates is
   tracked plate by plate", digest `sha256:598b935630fa…37181f9defbd`, 2026-12-06; the 0.10.0
   app code, `edge` adds docs only after it): brings #156 (deps), #158 (0.10.0 release prep),

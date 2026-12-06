@@ -3,8 +3,8 @@
 _Last updated: 2026-12-06 (0.10.0 is the published release: tag `v0.10.0` on `main` 085b841,
 image run 47676543213 passed on its first attempt, and `latest`, `0.10.0` and `0.10` share one
 digest, `sha256:2295f5…`, amd64 and arm64, checked anonymously 2026-12-06; item 0 below describes
-0.10.0 and the release routine; `edge` is the default branch; the test copy is on r76 =
-`edge` 06a0317, the 0.10.0 app code, with migration 0007, since 2026-12-06)._
+0.10.0 and the release routine; `edge` is the default branch; the test copy is on r77 =
+`edge` 8f205aa, the 0.10.0 app code plus #167, since 2026-12-06)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -26,8 +26,8 @@ done. Keep it under ~150 lines.
    custom parts (#126 and neighbours), "Not printing", Snapmaker U1 (#143, #148), Centauri
    Carbon on COSMOS and connection-type change (#150, #154), Spoolman per printer (#144),
    upload fixes (#129 to #136), a part on several plates (#151, #155, #160, #162),
-   dependency updates (#137, #156). The test copy runs r76 = `edge` 06a0317 (the 0.10.0 app code; migration 0007 rehearsed
-   on a copy of the real database, 2026-12-06). Earlier: 0.9.4 (2026-11-22, `main` c6350d9, migration 0004), 0.9.3 (2026-11-19,
+   dependency updates (#137, #156). The test copy runs r77 = `edge` 8f205aa (the 0.10.0 app code plus #167; migration 0007
+   rehearsed on a copy of the real database for r76, 2026-12-06). Earlier: 0.9.4 (2026-11-22, `main` c6350d9, migration 0004), 0.9.3 (2026-11-19,
    `main` a64fa26, migration 0003), 0.9.2 (2026-11-16, `main` 48c9649, migrations 0001/0002).
    **Release routine (learned 2026-11-13):** release PR into `edge` (version, CHANGELOG,
    `fixtures/v<next>/`) → Actions "Promote edge to main" from `edge` → it pushes
@@ -294,7 +294,7 @@ Route each to the agent named in brackets.
   tab heading shows "Print N times · x of N done" (the maintainer's "0/1 printed" on a "(PRINT X2)"
   plate counted parts; the run hint was never lost). E2E: `tire-counts.spec.ts`. Security review: no
   High or Medium. **Open:** one piece print per part at a time; if a kit pack stops describing the
-  tires as one footprint piece with copies the tires fall back to no pieces; an arranged or
+  tires as one footprint piece with copies the tires fall back to no pieces; logging a plate from the main page still logs the whole plate with no count to choose (maintainer on r77, 2026-12-06; sent to the #167 session); an arranged or
   perPartRuns copies plate keeps its stored count; toggling the count drifts per-print figures by
   rounding (about 0.01 g or 1 s per change); the Files tab "Change" button and the twin/arranged
   refusals have no e2e; every plate mounts its own closed `plate-runs-sheet` dialog (mount on open
