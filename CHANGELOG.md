@@ -16,6 +16,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 - **A printer never shows two running jobs.** If a database already held two live jobs for one printer, the next status from the printer now ends the older ones (as cancelled) and keeps the newest. A late status from a printer connection that was replaced (for example after switching its connection type) is ignored. No database migration.
 - **The tires count 16 on every install.** With the MakeGood kit pack installed, the tires showed 8 pieces (one plate's worth) and the plate read "0/1 printed", although the plate is printed twice. The tires now have all 16 pieces whatever plate layout the build uses, the plate's heading counts pieces ("0/16 pieces · 2 printing"), and the part's grams match its plate. Tires already marked as printing or logged keep their place.
+- **The tires learn the same from your sliced file on every install.** With the MakeGood kit pack installed, uploading a sliced file with the tires used to record them as 2 copies of half the time and grams each; the print template now records one set of 16 with the whole time and grams, as on an install without the kit pack.
 - **Ticking two pieces quickly no longer loses one.** On a part made of several pieces (Harness and Straps, for example), ticking two pieces one right after the other could drop the first tick. Each tick is now saved on its own, also when two people tick pieces of the same part at the same time, and the piece count updates straight away.
 
 ## [0.10.0] - 2026-12-06
