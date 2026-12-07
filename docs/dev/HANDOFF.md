@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-_Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
+_Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
 `docs/dev/STATUS.md`._
 
 ## Rules in force right now
@@ -23,9 +23,10 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   e2e and builds the image after `test` only when the `changes` job proves it: the commit is
   the merge of a pull request into `edge`, same tree as that pull request's head, the head held
   the previous `edge` tip, all four shard runs green there. Anything else runs the shards
-  first. Verifier gate and two security reviews (no High or Medium). Check on the first
-  `edge` pushes that the proof holds (run log of `changes`: "passed all four e2e shards on the
-  same tree") and note the measured time from pull request to image in STATUS. A docs commit
+  first. Verifier gate and two security reviews (no High or Medium). The proof held on the
+  first two code merges (#169, #172): pull request checks about 12 minutes, image 6 minutes
+  after the merge (it was about 42 and 40). A newer push to `edge` cancels the image run of
+  the one before, so an in-between commit may have no `sha-` image (ea58915 has none). A docs commit
   to `edge` still puts open pull requests behind (strict protection): hold docs until code
   pull requests in flight have merged. Follow-up, not started: build the arm64 image on a
   native runner. For the maintainer to decide (GitHub settings, asked 2026-12-06, no answer
@@ -37,12 +38,13 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   piece ticks are sent one at a time (`comp: { index, on }`, merged by `mergePieceTick` in
   `domain/piece-ticks.ts`; `comps` stays for older clients), so two quick taps no longer lose
   one. **Follow-up from the #167 session**, branch `claude/tire-count-job-link-179659724410236`,
-  pull request into `edge` open or merged, see GitHub; no migration: (1) linking, confirming,
+  merged as #172 (b827774, into `edge`; no migration; not on the test copy yet, it would be
+  r78): (1) linking, confirming,
   starting or logging the tires plate from the Overview asks how many tires, and the Now card
   shows "n of 16 pieces" with Change…; (2) the tires count 16 on kit-pack installs (the
   geometry stores one print's worth, 8; the total is copies × the kit's own run count), the
   part's grams match the plate, and the plate heading counts pieces. Details and open points in
-  STATUS "Tires in any batch". Left after it merges: deploy to the test copy on the
+  STATUS "Tires in any batch". Left: deploy to the test copy on the
   maintainer's OK and their check that the build shows 16 with its Printing tires intact; the
   arranger and `pieceVolumes` still read 8 [plates-3mf]; store `runs` in the footprint
   [plates-3mf]; whether two tire prints at once are wanted (refused today); Help page text; the
@@ -66,8 +68,11 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   its #57).
 - **Sessions may message each other without a prompt (maintainer, 2026-12-06).**
   `.claude/settings.json` allows `mcp__claude-code-remote__send_message` (and `npm run lint`)
-  for sessions started after it reached `edge`. This session coordinates the release; the
-  fix sessions bring it questions.
+  for sessions started after it reached `edge`. On 2026-12-06 one session coordinated (merge
+  order, releases, CI, these docs) and the fix sessions (tires, lost ticks, the hosted port,
+  the Unraid session that deploys and relays the maintainer's tests) reported to it and asked
+  before merging; the maintainer set that up in-session. A new orchestrator session should
+  ask the maintainer whether it takes that role before directing other sessions.
 - **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
   plates. **Merged: #151** (c44c520, into `edge`; no migration): the Print tab by plate lists
   the part under every plate that holds it. On the test copy since r75. Left for #151: the port to the hosted
@@ -323,8 +328,17 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   reading of sliced 3MF files over the upload limit with a stall watchdog on uploads (its
   #50): here the limit is 1024 MB, so only the size pre-check and the no-stall handling
   would matter. Offer it to the maintainer.
-- **Next step:** the main-page quantity fix for #167 (see "Tires in any batch" above), then
-  deploy it. Still to try from r76 on the test copy (`edge` 06a0317, deployed 2026-12-06): upload their sliced file once more and check plates 15 and 24 (#155), assign
+- **Next step (2026-12-07): nothing is in flight.** Every code pull request of 2026-12-06 is
+  merged and no pull request is open. `edge` is b827774 (#167, #168, #169, #172 after release
+  0.10.0); its image is `edge` / `sha-b827774`. The maintainer deploys it to the test copy as
+  r78 and checks: the tires show 16 pieces with the two Printing tires intact, 1,333 g on the
+  Tires part, a count question when a job is linked from the Overview, two quick piece ticks
+  both stick. Then, on the maintainer's word only: a 0.10.1 release for people on `latest`
+  (offered 2026-12-07, no answer yet; release routine in STATUS item 0, new fixture folder
+  only if a migration was added, none so far), the hosted ports of #167, #168 and #172, the
+  `edge` protection settings and the native arm64 runner (both under "CI is faster"). Open
+  work with no owner yet is listed under "Tires in any batch", "Found while porting" and
+  "Release 0.10.0" above. Still to try from r76 on the test copy (`edge` 06a0317, deployed 2026-12-06): upload their sliced file once more and check plates 15 and 24 (#155), assign
   pieces per plate for Harness and Straps with "Pieces on this plate…" (#162); also switch the old CC1 entry to "Centauri Carbon (COSMOS)", Test connection, the
   camera tile and a linked print (see "Centauri Carbon on COSMOS" above); per-printer Spoolman
   with their real Spoolman (see "Spoolman per printer" above). Also still open from r70 (`edge` f9b7cc1): mapping an upload plate to a custom part (#136), the upload review default and
@@ -340,7 +354,8 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   50 (the suite takes 31–35 min; it hit the old 35 minute limit on 8a62302). Pull requests
   that change image inputs run `image-check` (both platforms, no push). First `edge` run
   with it (48c1f8f) passed on the first attempt. If `image` still fails or times out, use
-  "Re-run failed jobs". Not checked: an arm64 container on real hardware.
+  "Re-run failed jobs". Not checked: an arm64 container on real hardware. Since #169 the
+  e2e figures here are out of date: four shards, 25 minutes each at most (see "CI is faster").
 - Dependabot: `@dependabot` commands posted through the GitHub tool arrive scrambled; use
   "Update branch" on its pull requests instead. Cloud sessions can't push tags.
 
