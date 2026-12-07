@@ -5,6 +5,10 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Rules in force right now
 
+- **Merge freeze (2026-12-07):** #186 (`edge` aee17dd, the tires fix the maintainer asked
+  for) is deployed to the test copy on its own. Nothing merges into `edge`, docs included,
+  until the maintainer has tested that build on the test copy and said it is verified
+  (`CLAUDE.md`, "The Unraid session"). Remove this line when they have.
 - **Merging** (maintainer, 2026-11-16): the orchestrator may merge its own pull requests
   into `edge` once the routine was followed and CI is green. Promotions to `main` and tags
   follow STATUS item 0's release routine; cloud sessions can't push tags, so the maintainer
@@ -106,18 +110,26 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
     eslint skip `.claude/worktrees/`. Found, not fixed: the app has no shutdown handler, so
     open live-update or camera streams can outlast Docker's 10 s stop grace (a slower stop;
     a small follow-up, not urgent).
-- **In flight: tires in the arranger on kit-pack installs** (maintainer, 2026-12-07: "this
-  needs to be fixed"). Session "Self-hosted: tire totals in the arranger and stored runs in
-  the footprint", branch `fix/tires-arranger-kit-total`, no pull request yet. Today the
-  automatic arranger, and a kit layout whose tires plate prints once, plan one plate of 8
-  tires with 901 g and one print (a seed install plans two plates of 8 at 450.5 g); the count
-  question still offers 16. Chosen: planner version 4 passes the kit total to the arranger,
-  and `builds/plates.ts` compares stored v3 plans against the v3 planner, so no existing
-  build is flagged or rewritten. The maintainer has not yet confirmed that choice: no merge
-  before they have, and before the coordinator's "go".
-- **Hosted edition:** its #64 (port of #167 and #172, no migration) is green and has its
-  "go"; its live site is still on the image before #58, so #58 to #61 (migration `0004`) and
-  #64 wait for the maintainer's OK to pull.
+- **Merged 2026-12-07: #186** (aee17dd, image `sha-aee17dd`, no migration; "deploy" for the
+  test copy requested from the Unraid session, on its own, see the freeze above): planner
+  version 4 plans a one-piece part without a quantity for its kit total (`kitTotalsOf` in
+  `arrange-plan.ts`), so a kit-pack install plans two plates of 8 tires at 450.5 g where it
+  planned one plate of 8 at 901 g and "1 print". The maintainer chose this over flagging
+  stored plans: a stored version 2, version 3 or version-less arrangement is compared with
+  the planner that wrote it and is never flagged or rewritten. An existing build gets the
+  corrected tires plates through "Re-arrange plates" on the Files tab (a started build
+  confirms first; refused while a printer job is live); an unstarted build also re-arranges
+  at its next colour, variant, printer or skip change. Also in it: `PrintFootprint.runs?`
+  typed, one `kitRunsOf` in `builds/kit-runs.ts`. Checks for the maintainer: on a kit-pack
+  build, "Re-arrange plates" gives two tires plates of 8; an untouched existing build shows
+  no "out of date" notice. Open: whether old builds should get a hint pointing at
+  "Re-arrange plates" (none today, by design); the second tires plate packs freely (the
+  author's grouping is dropped when 16 are expanded); the 21-plate reference on the real kit
+  files was not re-run (no `KITPACK_DIR` in cloud sessions); the hosted edition needs the
+  version bump and the stored-version compare ported together.
+- **Hosted edition:** its #64 (port of #167 and #172, no migration) merged as fa6c6b8; its
+  live site is still on the image before #58, so #58 to #61 (migration `0004`) and #64 wait
+  for the maintainer's OK to pull.
 - **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
   plates. **Merged: #151** (c44c520, into `edge`; no migration): the Print tab by plate lists
   the part under every plate that holds it. On the test copy since r75. Left for #151: the port to the hosted
