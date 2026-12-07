@@ -73,18 +73,15 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   before merging; the maintainer set that up in-session. It is now a rule: `CLAUDE.md` "Several sessions:
   one coordinator, facilitators per task" (maintainer, 2026-12-07: the coordinator may start
   facilitator sessions itself; `.claude/settings.json` allows the session tools it needs).
-  **A coordinator is active (2026-12-07):** the session titled "Coordinator review and
-  facilitator work", named by the maintainer. Maintainer's rules of 2026-12-07, all in
+  **A coordinator is active (2026-12-07, evening):** the session titled "Repository handoff
+  coordination", named by the maintainer; it did not take the trust card, so its
+  facilitators message it and check-ins wake it. The one before it ("Coordinator review and
+  facilitator work") is idle. Maintainer's rules of 2026-12-07, all in
   `CLAUDE.md` "The Unraid session": cloud sessions no longer message the always-on Unraid
   session and never ask for the trust card; the coordinator writes HELLO, DEPLOY and READY
   blocks that the maintainer pastes there, and the Unraid session answers with a REPORT
   block; a pasted DEPLOY for `edge` to the test copy needs no further OK; deploys are
-  batched; a deploy made on its own freezes merges until the maintainer has tested it. The
-  present coordinator took the trust card before this rule, so its facilitators' messages to
-  it are refused and it reads their reports in their transcripts (`list_events`, kind
-  `result`); **the next coordinator is a new session that does not take the card**, so its
-  facilitators can message it.
-- **Merged 2026-12-07, facilitator pull requests (no migration in any; `edge` de4897d, image
+  batched; a deploy made on its own freezes merges until the maintainer has tested it. - **Merged 2026-12-07, facilitator pull requests (no migration in any; `edge` de4897d, image
   `sha-de4897d`; on the test copy as r79 since 2026-12-07 03:03 UTC, one batched deploy; the maintainer's signed-in checks of #180, #182 and #183 are not reported yet):**
   - **#180** (0245293): `storeExtractedParts` stores `runs` in the footprint from the plate's
     "(PRINT X2)" hint; the print template learns the tires as one set of 16 on every install
@@ -146,26 +143,20 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   (d233726: a whole-plate print log records the pieces it newly ticked, so deleting or
   failing the log, or a hand To print, clears exactly those) and #77 (b941c02: "Keep my
   plates" can record which pieces of a part sit on which plate, after the maker confirms
-  the list in the upload review). No migration in any. **The live site runs `main` 1aff4b3** (sixteenth deploy, 16:59 UTC, image `sha-1aff4b3`; everything through #77 confirmed by the maintainer signed in); nothing waits to be pulled. No pull request is open there and
-  no facilitator is running. #67, #68, #72 and #77 apply to the self-hosted edition and are
-  not ported; the hosted edition still needs #183, #186, #190 and #192 from here, and a
-  one-live-job guard of its own.
-- **The coordinator session cannot be woken by scheduled check-ins** either: since it took
-  the trust card, every check-in aimed at it fails with "access denied" (seven failed on
-  2026-12-07; facilitators' own check-ins run). It wakes only on the maintainer's messages,
-  the Unraid session's messages and GitHub events on pull requests it subscribed to. Another
-  reason for the next coordinator to be a new session without the card.
+  the list in the upload review). No migration in any. **The live site runs `main` 1aff4b3** (sixteenth deploy, 16:59 UTC, image `sha-1aff4b3`; everything through #77 confirmed by the maintainer signed in); merged the same evening and waiting to be pulled (no migration): its #81 (3561b24, the
+  port of #183 from here) and #82 (a52426a, the port of #190 and #192), image
+  `sha-a52426a`. No pull request is open there and no facilitator is running. #67, #68, #72
+  and #77 apply to the self-hosted edition and are not ported; the hosted edition still
+  needs #186 from here and a one-live-job guard of its own.
 
 ## Next step
 
-1. **A new coordinator session** (maintainer's plan, 2026-12-07): started fresh, named by the
-   maintainer, it does not take the trust card and writes a HELLO block for the Unraid
-   session in its first reply. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`),
+1. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`),
    verified by the maintainer; nothing waits for a deploy; no merge freeze; no pull request
    is open here.
-2. Hosted: nothing waits to be pulled or merged.
-3. Ports, each its own pull request and facilitator: to the hosted edition #183, #186 (version
-   bump and stored-version compare together), #190 and #192; from it, its #67, #68, #72 and #77.
+2. Hosted: `sha-a52426a` (its #81 and #82) waits to be pulled, on the maintainer's OK.
+3. Ports, each its own pull request and facilitator: to the hosted edition #186 (version
+   bump and stored-version compare together); from it, its #67, #68, #72 and #77.
 4. `docs/architecture.md` has no entries yet for #180 to #183, #186, #190 and #192; the
    function and file names are in State above.
 5. Small, not started: a shutdown handler (#181's finding); the "Not printing (N)" list
