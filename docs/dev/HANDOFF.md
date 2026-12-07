@@ -5,10 +5,6 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Rules in force right now
 
-- **Merge freeze (2026-12-07):** #186 (`edge` aee17dd, the tires fix the maintainer asked
-  for) is deployed to the test copy on its own. Nothing merges into `edge`, docs included,
-  until the maintainer has tested that build on the test copy and said it is verified
-  (`CLAUDE.md`, "The Unraid session"). Remove this line when they have.
 - **Merging** (maintainer, 2026-11-16): the orchestrator may merge its own pull requests
   into `edge` once the routine was followed and CI is green. Promotions to `main` and tags
   follow STATUS item 0's release routine; cloud sessions can't push tags, so the maintainer
@@ -111,7 +107,7 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
     open live-update or camera streams can outlast Docker's 10 s stop grace (a slower stop;
     a small follow-up, not urgent).
 - **Merged 2026-12-07: #186** (aee17dd, image `sha-aee17dd`, no migration; on the test copy as r80 since
-  2026-12-07 03:56 UTC, deployed on its own, see the freeze above): planner
+  2026-12-07 03:56 UTC, deployed on its own; the maintainer tested r79 and r80 signed in the same day and confirmed the tires plates, the unchanged existing build, the print template's 16 tires, the Help sections and one live job per printer, so the merge freeze is lifted; the job-only Now printing card of #183 is still to be tried): planner
   version 4 plans a one-piece part without a quantity for its kit total (`kitTotalsOf` in
   `arrange-plan.ts`), so a kit-pack install plans two plates of 8 tires at 450.5 g where it
   planned one plate of 8 at 901 g and "1 print". The maintainer chose this over flagging
