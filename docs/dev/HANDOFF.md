@@ -23,9 +23,10 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   e2e and builds the image after `test` only when the `changes` job proves it: the commit is
   the merge of a pull request into `edge`, same tree as that pull request's head, the head held
   the previous `edge` tip, all four shard runs green there. Anything else runs the shards
-  first. Verifier gate and two security reviews (no High or Medium). Check on the first
-  `edge` pushes that the proof holds (run log of `changes`: "passed all four e2e shards on the
-  same tree") and note the measured time from pull request to image in STATUS. A docs commit
+  first. Verifier gate and two security reviews (no High or Medium). The proof held on the
+  first two code merges (#169, #172): pull request checks about 12 minutes, image 6 minutes
+  after the merge (it was about 42 and 40). A newer push to `edge` cancels the image run of
+  the one before, so an in-between commit may have no `sha-` image (ea58915 has none). A docs commit
   to `edge` still puts open pull requests behind (strict protection): hold docs until code
   pull requests in flight have merged. Follow-up, not started: build the arm64 image on a
   native runner. For the maintainer to decide (GitHub settings, asked 2026-12-06, no answer
@@ -37,12 +38,13 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   piece ticks are sent one at a time (`comp: { index, on }`, merged by `mergePieceTick` in
   `domain/piece-ticks.ts`; `comps` stays for older clients), so two quick taps no longer lose
   one. **Follow-up from the #167 session**, branch `claude/tire-count-job-link-179659724410236`,
-  pull request into `edge` open or merged, see GitHub; no migration: (1) linking, confirming,
+  merged as #172 (b827774, into `edge`; no migration; not on the test copy yet, it would be
+  r78): (1) linking, confirming,
   starting or logging the tires plate from the Overview asks how many tires, and the Now card
   shows "n of 16 pieces" with Change…; (2) the tires count 16 on kit-pack installs (the
   geometry stores one print's worth, 8; the total is copies × the kit's own run count), the
   part's grams match the plate, and the plate heading counts pieces. Details and open points in
-  STATUS "Tires in any batch". Left after it merges: deploy to the test copy on the
+  STATUS "Tires in any batch". Left: deploy to the test copy on the
   maintainer's OK and their check that the build shows 16 with its Printing tires intact; the
   arranger and `pieceVolumes` still read 8 [plates-3mf]; store `runs` in the footprint
   [plates-3mf]; whether two tire prints at once are wanted (refused today); Help page text; the

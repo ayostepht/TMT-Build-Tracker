@@ -506,8 +506,9 @@ Route each to the agent named in brackets.
   before). The job named `e2e` is the summary and the required check. The shard job name is
   part of the proof that lets a push to `edge` skip e2e: renaming it makes every `edge` push
   run the shards (safe, slower). The specs passed split in four without changes (392 passed,
-  0 failed, 0 retried). To do: confirm the proof on the first `edge` pushes and note the
-  measured time from pull request to image; native arm64 runner for the image build.
+  0 failed, 0 retried). Measured on #169 and #172: pull request checks about 12 min, image 6
+  min after the merge, the proof held both times. To do: native arm64 runner for the image
+  build.
 - **r48 checks** (2026-11-12, copy of live data, simulated printer; shots in
   `data/r48-check/shots/` on Unraid). Failed [build-state]: Printed → the log sheet
   prefills "Filament used (g)" with the slicer's fractional grams (e.g. 162.52) but the
