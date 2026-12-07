@@ -87,7 +87,7 @@ Add the `OIDC_*` variables only if you use single sign-on (see [Single sign-on](
 | `TMT_PRINTERS` (advanced)                             | no       | on                                    | `off` disables the background printer connections.                                                                                                                                                            |
 | `KITPACK_DOWNLOAD` (advanced)                         | no       | on                                    | `off` never downloads a kit pack (the one inside the image is used regardless).                                                                                                                               |
 
-Empty optional variables are harmless: they behave as if unset. The template has no `TZ` setting because the app does not read one. Not set by the template either, because the image already has them: `DATABASE_URL=/data/tmt.db`, `PORT=3000`, `HOST=0.0.0.0`, `BODY_SIZE_LIMIT=1100M`, `KITPACK_DIR=/app/kitpacks`. For every other variable see the [environment reference](environment.md).
+Empty optional variables are harmless: they behave as if unset. The template has no `TZ` setting because the app does not read one. Not set by the template either, because the image already has them: `DATABASE_URL=/data/tmt.db`, `PORT=3000`, `HOST=0.0.0.0`, `BODY_SIZE_LIMIT=1100M`, `KEEP_ALIVE_TIMEOUT=130`, `KITPACK_DIR=/app/kitpacks`. For every other variable see the [environment reference](environment.md).
 
 ## 4. First start
 

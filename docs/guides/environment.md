@@ -1,6 +1,6 @@
 # Environment reference
 
-Every setting is an environment variable on the container (`-e`, `--env-file`, the `environment:` block of Compose, or a Variable in the Unraid template). Empty optional variables behave as if unset. The image already sets `NODE_ENV=production`, `BODY_SIZE_LIMIT=1100M`, `PORT=3000`, `HOST=0.0.0.0`, `DATABASE_URL=/data/tmt.db` and `KITPACK_DIR=/app/kitpacks`.
+Every setting is an environment variable on the container (`-e`, `--env-file`, the `environment:` block of Compose, or a Variable in the Unraid template). Empty optional variables behave as if unset. The image already sets `NODE_ENV=production`, `BODY_SIZE_LIMIT=1100M`, `KEEP_ALIVE_TIMEOUT=130`, `PORT=3000`, `HOST=0.0.0.0`, `DATABASE_URL=/data/tmt.db` and `KITPACK_DIR=/app/kitpacks`.
 
 `docker-compose.example.yml` and `.env.example` list the same variables as commented examples.
 
@@ -48,6 +48,16 @@ There is no email verification and no password reset email: the app sends no ema
 | `MAX_3MF_MB`      | Largest 3MF in MB the Files tab and the kit drop zone accept (default `1024`, `256` when `TMT_MODE=public`; a project sliced with G-code for every plate is several hundred MB). It is streamed to disk, parsed (only the small `Metadata/` entries are read, never the G-code) and deleted. Needs `BODY_SIZE_LIMIT` at least as large. |
 
 On top of `BODY_SIZE_LIMIT` the app caps each route on its own: 1 MB for JSON and form posts, 9 MB for photos, 3 MB for guide pages, 2 MB for design snapshots, 200 MB for STEP zips and `MAX_3MF_MB` plus 1 MB for 3MF files, answered with 413 even for chunked bodies. Uploads are sent as the raw file body (not multipart), so the server streams them to disk instead of holding hundreds of MB in memory. A reverse proxy needs `client_max_body_size 1100m;` (Nginx) or the equivalent, see [Reverse proxy](reverse-proxy.md).
+
+## Connection timeouts
+
+| Variable             | Description                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `KEEP_ALIVE_TIMEOUT` | Seconds the server keeps an idle connection open (whole number). The image sets `130`; Node closes the connection about a second after the value. Node's own default is 5, so if you run the app another way (`npm start`), set it yourself when a reverse proxy is in front. `0` means never close, which is not recommended (idle connections then stay open until the client closes them); an empty value means Node's default. |
+
+A reverse proxy reuses its connections to the app. If the app closes an idle connection just as the proxy sends a request over it, the visitor gets a 502 that goes away on reload. The app therefore has to keep idle connections open longer than the proxy does. The proxies' defaults for idle connections to the app are 60 seconds for Nginx (and so Nginx Proxy Manager, which may not reuse upstream connections at all), 90 seconds for Traefik (`forwardingTimeouts.idleConnTimeout`) and for cloudflared (`keepAliveTimeout`), and 120 seconds for Caddy (`keepalive` in `reverse_proxy`). `130` is above all of them. Only idle connections are kept; they cost almost nothing, and the server closes them at once when the container stops.
+
+Raise `KEEP_ALIVE_TIMEOUT` if you raised your proxy's idle timeout towards the app above 120 seconds; keep it at least 10 seconds above the proxy's value. On a home network, with the browser straight to the container, it makes no difference. If the app's port is reachable from the internet without a proxy, each client can hold an idle connection for about two minutes instead of a few seconds: put a [reverse proxy](reverse-proxy.md) in front (recommended anyway) or set a low value such as `5`. `HEADERS_TIMEOUT` is not set and rarely needs to be.
 
 ## Limits
 
