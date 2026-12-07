@@ -232,6 +232,12 @@ coordinator in-session, and `docs/dev/HANDOFF.md` records that one is active.
   the maintainer" keep needing the maintainer's own OK, and a "ready" note for them is
   information, not a go-ahead. Only an `edge` commit that went through the routine and whose
   image CI published is deployed this way.
+- **Batch deploys** (maintainer, 2026-12-07): when several pull requests will merge in quick
+  succession, the coordinator waits for the last of the group and sends one "deploy" for the
+  resulting `edge` commit, listing every pull request in it and the checks for each, instead
+  of one per merge. Deploy an in-between commit on its own only when the maintainer is
+  waiting for that fix, or when it carries a migration that is better rehearsed and tested
+  alone.
 - Facilitators do not message the Unraid session; what they need deployed or tested goes
   through the coordinator. A session working alone (no coordinator) talks to it directly, by
   the same rules.
