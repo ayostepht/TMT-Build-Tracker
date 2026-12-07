@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { BuildKind } from '#lib/domain/types.ts';
+import { isFinishedBuild } from '#lib/domain/finished.ts';
 import { inactiveSlugs } from '#lib/domain/variants.ts';
 import type { Db } from '../db';
 import { activity, buildFilaments, buildParts, builds, templates } from '../db/schema';
@@ -14,6 +15,8 @@ export interface BuildRow {
 	total: number;
 	printed: number;
 	progress: number;
+	/** Handed off and nothing left to print (`isFinishedBuild`). */
+	finished: boolean;
 	/** Creation time, ms. */
 	created: number;
 }
@@ -66,14 +69,14 @@ export function buildRows(db: Db, orgIds: string[], kind: BuildKind = 'build'): 
 				created: createdAt.getTime(),
 				total,
 				printed,
-				progress: total ? Math.round((printed / total) * 100) : 0
+				progress: total ? Math.round((printed / total) * 100) : 0,
+				finished: isFinishedBuild({ phase: b.phase, printed, total })
 			};
 		});
 }
 
-/** The builds touched most recently (last activity, else creation) across the given workspaces. */
-export function recentBuilds(db: Db, orgIds: string[], limit = 6): BuildRow[] {
-	const rows = buildRows(db, orgIds);
+/** `rows` ordered by last activity (else creation), newest first. */
+function byRecent(db: Db, rows: BuildRow[]): BuildRow[] {
 	if (rows.length <= 1) return rows;
 	const last = new Map(
 		db
@@ -91,9 +94,37 @@ export function recentBuilds(db: Db, orgIds: string[], limit = 6): BuildRow[] {
 			.map((r) => [r.id, Number(r.at)])
 	);
 	// `rows` is newest-created first; a stable sort keeps that order for builds without activity.
-	return [...rows]
-		.sort((a, b) => (last.get(b.id) ?? b.created) - (last.get(a.id) ?? a.created))
-		.slice(0, limit);
+	return [...rows].sort((a, b) => (last.get(b.id) ?? b.created) - (last.get(a.id) ?? a.created));
+}
+
+/**
+ * The builds touched most recently (last activity, else creation) across the given workspaces.
+ * `activeOnly` leaves finished builds out before the limit applies.
+ */
+export function recentBuilds(
+	db: Db,
+	orgIds: string[],
+	limit = 6,
+	opts: { activeOnly?: boolean } = {}
+): BuildRow[] {
+	const rows = buildRows(db, orgIds);
+	return byRecent(db, opts.activeOnly ? rows.filter((r) => !r.finished) : rows).slice(0, limit);
+}
+
+/** The nav's Builds menu: recent unfinished builds, and whether the user has any build at all. */
+export function menuBuilds(
+	db: Db,
+	orgIds: string[],
+	limit = 6
+): { recent: BuildRow[]; hasBuilds: boolean } {
+	const rows = buildRows(db, orgIds);
+	return {
+		recent: byRecent(
+			db,
+			rows.filter((r) => !r.finished)
+		).slice(0, limit),
+		hasBuilds: rows.length > 0
+	};
 }
 
 export interface DraftRow {
