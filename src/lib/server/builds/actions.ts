@@ -64,6 +64,7 @@ import { parsePrinter } from '#lib/printers/printer.ts';
 import { isPersonalOrg } from '../teams';
 import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
+import { REOPEN_PHASE, shouldReopen } from '#lib/domain/finished.ts';
 import { mergePieceTick } from '#lib/domain/piece-ticks.ts';
 import { isObj, type Obj } from '#lib/domain/guards.ts';
 import { MAX_PRINT_SECONDS, sanePrintSeconds } from '#lib/domain/format.ts';
@@ -195,14 +196,36 @@ export function mutateBuild(
 			throw new ApiError(400, 'Drafts have no build tracking. Make it a build first.');
 		if (o.patches?.length) applyPatches(tx, buildId, o.patches, now);
 		if (REARRANGE_KINDS.has(o.kind)) autoRearrangeBuild(tx, buildId, userId);
+		const reopened = reopenFinished(tx, buildId, userId, view);
 		tx.insert(activity)
-			.values({ buildId, userId, kind: o.kind, payload: o.payload ?? {}, at: now })
+			.values({
+				buildId,
+				userId,
+				kind: o.kind,
+				payload: reopened ? { ...(o.payload ?? {}), reopened: true } : (o.payload ?? {}),
+				at: now
+			})
 			.run();
 		pruneActivity(tx, buildId);
 		return o;
 	});
 	if (out.skip) return;
 	publish(db, buildId, userId, out.kind, now);
+}
+
+/**
+ * A `done` build that has something to print again after this mutation goes back to `printing`
+ * (`shouldReopen`). Runs inside the mutation's transaction, after patches and re-arranging, for
+ * every build mutation (user and system). The handoff record is left alone. The caller adds
+ * `reopened: true` to the activity payload so the same row tells it. Only a finished build is
+ * reloaded, so every other mutation pays nothing.
+ */
+function reopenFinished(tx: Db, buildId: string, viewAs: string, before: BuildView): boolean {
+	if (before.build.phase !== 'done') return false;
+	const after = loadBuildView(tx, buildId, viewAs);
+	if (!after || !shouldReopen(before, after)) return false;
+	tx.update(builds).set({ phase: REOPEN_PHASE }).where(eq(builds.id, buildId)).run();
+	return true;
 }
 
 function publish(db: Db, buildId: string, userId: string, kind: string, now: Date): void {
@@ -1596,12 +1619,13 @@ export function mutateBuildSystem(
 			throw new ApiError(400, 'Drafts have no build tracking. Make it a build first.');
 		if (o.patches?.length) applyPatches(tx, buildId, o.patches, now);
 		if (REARRANGE_KINDS.has(o.kind)) autoRearrangeBuild(tx, buildId, viewAs);
+		const reopened = reopenFinished(tx, buildId, viewAs, view);
 		tx.insert(activity)
 			.values({
 				buildId,
 				userId: null,
 				kind: o.kind,
-				payload: { ...(o.payload ?? {}), by },
+				payload: { ...(o.payload ?? {}), ...(reopened ? { reopened: true } : {}), by },
 				at: now
 			})
 			.run();
