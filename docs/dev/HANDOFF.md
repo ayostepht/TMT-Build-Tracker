@@ -73,10 +73,11 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   before merging; the maintainer set that up in-session. It is now a rule: `CLAUDE.md` "Several sessions:
   one coordinator, facilitators per task" (maintainer, 2026-12-07: the coordinator may start
   facilitator sessions itself; `.claude/settings.json` allows the session tools it needs).
-  **A coordinator is active (2026-12-07, evening):** the session titled "Repository handoff
-  coordination", named by the maintainer; it did not take the trust card, so its
-  facilitators message it and check-ins wake it. The one before it ("Coordinator review and
-  facilitator work") is idle. Maintainer's rules of 2026-12-07, all in
+  **No coordinator is active (since 2026-12-07, evening).** The last one, the session titled
+  "Repository handoff coordination", closed its work on the maintainer's word; both of its
+  facilitator sessions are finished. It had not taken the trust card, so its facilitators
+  could message it and check-ins woke it. The next coordinator is a new session that the
+  maintainer names; it does not take the card and writes a HELLO block first. Maintainer's rules of 2026-12-07, all in
   `CLAUDE.md` "The Unraid session": cloud sessions no longer message the always-on Unraid
   session and never ask for the trust card; the coordinator writes HELLO, DEPLOY and READY
   blocks that the maintainer pastes there, and the Unraid session answers with a REPORT
@@ -151,23 +152,29 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   confirmed by the maintainer signed in);
   nothing waits to be pulled. No pull request is open there and no facilitator is running. #67, #68, #72
   and #77 apply to the self-hosted edition and are not ported; the hosted edition still
-  needs #186 from here and a one-live-job guard of its own.
+  needs #186 from here and a one-live-job guard of its own. The maintainer said no to
+  starting the #186 port on 2026-12-07: it waits for their word.
 
 ## Next step
 
-1. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`),
+1. **A new coordinator session**, named by the maintainer: it reads this file and the
+   hosted repository's handoff, does not take the trust card and writes a HELLO block for
+   the Unraid session in its first reply. No facilitator is running and nothing is in
+   flight in either repository.
+2. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`),
    verified by the maintainer; nothing waits for a deploy; no merge freeze; no pull request
    is open here.
-2. Hosted: nothing waits to be pulled or merged; its #81 and #82 are confirmed by the
+3. Hosted: nothing waits to be pulled or merged; its #81 and #82 are confirmed by the
    maintainer.
-3. Ports, each its own pull request and facilitator: to the hosted edition #186 (version
-   bump and stored-version compare together); from it, its #67, #68, #72 and #77.
-4. `docs/architecture.md` has no entries yet for #180 to #183, #186, #190 and #192; the
-   function and file names are in State above.
-5. Small, not started: a shutdown handler (#181's finding); the "Not printing (N)" list
+4. Ports, each its own pull request and facilitator: to the hosted edition #186 (version
+   bump and stored-version compare together; not before the maintainer says so); from it, its #67, #68, #72 and #77.
+5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 since
+   2026-12-07, written from the State notes above, not from a read of the code: the owning
+   agents correct them when they next touch those areas.
+6. Small, not started: a shutdown handler (#181's finding); the "Not printing (N)" list
    names only the first plate of a split part; the maintainer has not yet tried the job-only
    Now printing card of #183.
-6. For the maintainer's own word: a 0.10.1 release, `edge` protection settings, a native
+7. For the maintainer's own word: a 0.10.1 release, `edge` protection settings, a native
    arm64 runner.
 
 ## Notes for the next orchestrator and its agents
@@ -177,6 +184,21 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - E2E: take the lock from `docs/dev/dev-environments.md`, `--reporter=line`. Builds in a
   shared worktree collide too: tell parallel agents to rerun on a build collision.
 - Repeated identical handback messages from agents are duplicates; ignore them.
+- A cloud session may push only to its own `claude/…` branch. After a squash merge that
+  branch is stale: in the hosted repository it stays on the remote, so start again from the
+  base branch and merge the remote branch in before pushing (no force-push); here it is
+  deleted on merge and a plain push works.
+- Prettier for docs without `node_modules`: the repository config loads
+  `prettier-plugin-svelte`, so run the pinned prettier with a config that only holds the
+  options (`useTabs`, `singleQuote`, `trailingComma: 'none'`, `printWidth: 100`).
+- The hosted repository has no `.claude/settings.json`, so a facilitator started there is
+  asked before it may message another session (one such message was refused on
+  2026-12-07 and the coordinator read the report in the transcript). The same allow list as
+  here would fix it; it is a config file, so it needs the maintainer's yes.
+- A facilitator in the hosted repository reads this repository's commits by attaching it
+  read-only (`add_repo`); put the commit ids of what is ported in its brief.
+- The maintainer plans a new environment that is not a cloud one (2026-12-07). Until it is
+  described in `docs/dev/dev-environments.md`, "New machine" there is the checklist.
 
 ## Follow-ups
 
