@@ -147,7 +147,8 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   the list in the upload review). No migration in any. Merged the same evening, no migration: its #81 (3561b24, the port of #183
   from here) and #82 (a52426a, the port of #190 and #192). **The live site runs `main`
   bdd09d9** (seventeenth deploy, 21:45 UTC, image `sha-bdd09d9`; everything through #77
-  confirmed by the maintainer signed in, the checks of #81 and #82 not reported yet);
+  and #81 and #82
+  confirmed by the maintainer signed in);
   nothing waits to be pulled. No pull request is open there and no facilitator is running. #67, #68, #72
   and #77 apply to the self-hosted edition and are not ported; the hosted edition still
   needs #186 from here and a one-live-job guard of its own.
@@ -157,8 +158,8 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`),
    verified by the maintainer; nothing waits for a deploy; no merge freeze; no pull request
    is open here.
-2. Hosted: nothing waits to be pulled; the maintainer's signed-in checks of its #81 and #82
-   are not reported yet.
+2. Hosted: nothing waits to be pulled or merged; its #81 and #82 are confirmed by the
+   maintainer.
 3. Ports, each its own pull request and facilitator: to the hosted edition #186 (version
    bump and stored-version compare together); from it, its #67, #68, #72 and #77.
 4. `docs/architecture.md` has no entries yet for #180 to #183, #186, #190 and #192; the
