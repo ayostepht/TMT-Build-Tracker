@@ -144,9 +144,11 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   (d233726: a whole-plate print log records the pieces it newly ticked, so deleting or
   failing the log, or a hand To print, clears exactly those) and #77 (b941c02: "Keep my
   plates" can record which pieces of a part sit on which plate, after the maker confirms
-  the list in the upload review). No migration in any. **The live site runs `main` 1aff4b3** (sixteenth deploy, 16:59 UTC, image `sha-1aff4b3`; everything through #77 confirmed by the maintainer signed in); merged the same evening and waiting to be pulled (no migration): its #81 (3561b24, the
-  port of #183 from here) and #82 (a52426a, the port of #190 and #192), image
-  `sha-a52426a`. No pull request is open there and no facilitator is running. #67, #68, #72
+  the list in the upload review). No migration in any. Merged the same evening, no migration: its #81 (3561b24, the port of #183
+  from here) and #82 (a52426a, the port of #190 and #192). **The live site runs `main`
+  bdd09d9** (seventeenth deploy, 21:45 UTC, image `sha-bdd09d9`; everything through #77
+  confirmed by the maintainer signed in, the checks of #81 and #82 not reported yet);
+  nothing waits to be pulled. No pull request is open there and no facilitator is running. #67, #68, #72
   and #77 apply to the self-hosted edition and are not ported; the hosted edition still
   needs #186 from here and a one-live-job guard of its own.
 
@@ -155,7 +157,8 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`),
    verified by the maintainer; nothing waits for a deploy; no merge freeze; no pull request
    is open here.
-2. Hosted: `sha-a52426a` (its #81 and #82) waits to be pulled, on the maintainer's OK.
+2. Hosted: nothing waits to be pulled; the maintainer's signed-in checks of its #81 and #82
+   are not reported yet.
 3. Ports, each its own pull request and facilitator: to the hosted edition #186 (version
    bump and stored-version compare together); from it, its #67, #68, #72 and #77.
 4. `docs/architecture.md` has no entries yet for #180 to #183, #186, #190 and #192; the
