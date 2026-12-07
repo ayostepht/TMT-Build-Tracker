@@ -71,8 +71,10 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   for sessions started after it reached `edge`. On 2026-12-06 one session coordinated (merge
   order, releases, CI, these docs) and the fix sessions (tires, lost ticks, the hosted port,
   the Unraid session that deploys and relays the maintainer's tests) reported to it and asked
-  before merging; the maintainer set that up in-session. A new orchestrator session should
-  ask the maintainer whether it takes that role before directing other sessions.
+  before merging; the maintainer set that up in-session. It is now a rule: `CLAUDE.md` "Several sessions:
+  one coordinator, facilitators per task" (maintainer, 2026-12-07: the coordinator may start
+  facilitator sessions itself; `.claude/settings.json` allows the session tools it needs).
+  No coordinator is active right now: a new session asks the maintainer for its role.
 - **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
   plates. **Merged: #151** (c44c520, into `edge`; no migration): the Print tab by plate lists
   the part under every plate that holds it. On the test copy since r75. Left for #151: the port to the hosted
