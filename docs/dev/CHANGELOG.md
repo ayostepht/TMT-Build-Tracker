@@ -7,6 +7,14 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r82** (published `sha-79a6643` = `edge` 79a6643 = #192 "A finished build returns to the
+  printing phase when something is left to print", digest `sha256:50682d3db744…d387e54fbe`,
+  2026-12-07): a `done` build with nothing left to print moves back to `printing` by itself
+  when a part is set back, a print log is undone or deleted or a part is un-skipped; the
+  hand-off details are kept. No migration (journal stays at 8). Live: health ok, integrity and
+  FK ok, sign-in page and `get-session` answer on both addresses. Signed-in checks are the
+  maintainer's, not yet reported. Rollback: re-tag `r81` as `test` (backup
+  `tmt-backup-pre-r82.db`).
 - **r81** (published `sha-58f9537` = `edge` 58f9537 = #190 "Finished builds take less room:
   collapsed group, not in the Builds menu", digest `sha256:15d6dcab1e8a…fabfe00ca96`,
   2026-12-07, deployed on its own): a finished build leaves the Builds menu, sits in a
