@@ -38,6 +38,8 @@ export default defineConfig({
 	],
 	test: {
 		expect: { requireAssertions: true },
+		// One temporary root per run, removed at the end (TMT_TEST_KEEP_TMP=1 keeps it).
+		globalSetup: ['./src/lib/server/db/test-global-setup.ts'],
 		projects: [
 			{
 				extends: './vite.config.ts',

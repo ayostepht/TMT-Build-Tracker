@@ -50,7 +50,14 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOST=0.0.0.0 \
     DATABASE_URL=/data/tmt.db \
-    KITPACK_DIR=/app/kitpacks
+    KITPACK_DIR=/app/kitpacks \
+    KEEP_ALIVE_TIMEOUT=130
+# KEEP_ALIVE_TIMEOUT (seconds, read by adapter-node): Node closes an idle keep-alive connection
+# 1 s after this value (default 5 s). A reverse proxy that reuses the connection just as the server
+# closes it gives the visitor a 502. The proxies' idle limits for upstream connections are 60 s
+# (Nginx), 90 s (Traefik, cloudflared) and 120 s (Caddy), so 130 s outlasts all of them. Only idle
+# sockets are held; a shutdown closes them at once. HEADERS_TIMEOUT stays unset: Node 22 does not
+# need it above this value, and raising it only lets a slow client hold a socket longer.
 # PUBLIC_URL is intentionally unset: the origin is then taken from each request
 # (http by default, https when a proxy sends X-Forwarded-Proto). See the README.
 WORKDIR /app

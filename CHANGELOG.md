@@ -14,6 +14,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Fixed
 
+- **Fewer dropped connections behind a reverse proxy.** The image now keeps an idle connection open for about 131 seconds instead of 6, longer than the idle limit of Nginx Proxy Manager, Traefik, Caddy and cloudflared, so a proxy no longer sends a request over a connection the app has just closed (an occasional 502 that went away on reload). Set `KEEP_ALIVE_TIMEOUT` to change it, see the [environment reference](docs/guides/environment.md#connection-timeouts).
 - **The tires count 16 on every install.** With the MakeGood kit pack installed, the tires showed 8 pieces (one plate's worth) and the plate read "0/1 printed", although the plate is printed twice. The tires now have all 16 pieces whatever plate layout the build uses, the plate's heading counts pieces ("0/16 pieces · 2 printing"), and the part's grams match its plate. Tires already marked as printing or logged keep their place.
 - **Ticking two pieces quickly no longer loses one.** On a part made of several pieces (Harness and Straps, for example), ticking two pieces one right after the other could drop the first tick. Each tick is now saved on its own, also when two people tick pieces of the same part at the same time, and the piece count updates straight away.
 

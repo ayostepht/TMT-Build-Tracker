@@ -45,6 +45,10 @@ services:
       # XFF_DEPTH: 1
       # Optional. Largest slicer 3MF in MB (default 1024, 256 in public mode); the image allows bodies up to 1100 MB (BODY_SIZE_LIMIT, keep it above MAX_3MF_MB + 1 MB). Other routes accept at most 1 MB (photos 9 MB, STEP zips 200 MB).
       # MAX_3MF_MB: 1024
+      # The image sets 130 (seconds an idle connection stays open, longer than the idle limit of common proxies,
+      # so a proxy never gets a 502 from a connection the app just closed). Raise it only if you raised your proxy's
+      # upstream idle timeout above 120 s.
+      # KEEP_ALIVE_TIMEOUT: 130
       # Optional limits, QUOTA_* (whole number, or off). Read at start; see .env.example for the full list and defaults.
       # QUOTA_BUILDS_PER_WORKSPACE: 10
       # Optional. Free MB to keep on /data (uploads refused below it; 0/off = no check; default 2048 in public mode).
