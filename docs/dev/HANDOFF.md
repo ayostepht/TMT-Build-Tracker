@@ -74,14 +74,16 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   one coordinator, facilitators per task" (maintainer, 2026-12-07: the coordinator may start
   facilitator sessions itself; `.claude/settings.json` allows the session tools it needs).
   **A coordinator is active (2026-12-07):** the session titled "Coordinator review and
-  facilitator work", named by the maintainer; it works with the always-on Unraid session
-  (title `unraid`; `CLAUDE.md` "The Unraid session"). Maintainer's rules of 2026-12-07, all in
-  `CLAUDE.md`: the coordinator may have the Unraid session deploy `edge` to the test copy
-  without a further OK; deploy requests are batched; a deploy made on its own freezes merges
-  until the maintainer has tested it. Once a cloud coordinator has been allowed to message
-  the Unraid session it is limited to trusted devices, and facilitators' messages to it are
-  refused: it reads their reports in their transcripts (`list_events`, kind `result`) and
-  can still message them.
+  facilitator work", named by the maintainer. Maintainer's rules of 2026-12-07, all in
+  `CLAUDE.md` "The Unraid session": cloud sessions no longer message the always-on Unraid
+  session and never ask for the trust card; the coordinator writes HELLO, DEPLOY and READY
+  blocks that the maintainer pastes there, and the Unraid session answers with a REPORT
+  block; a pasted DEPLOY for `edge` to the test copy needs no further OK; deploys are
+  batched; a deploy made on its own freezes merges until the maintainer has tested it. The
+  present coordinator took the trust card before this rule, so its facilitators' messages to
+  it are refused and it reads their reports in their transcripts (`list_events`, kind
+  `result`); **the next coordinator is a new session that does not take the card**, so its
+  facilitators can message it.
 - **Merged 2026-12-07, facilitator pull requests (no migration in any; `edge` de4897d, image
   `sha-de4897d`; on the test copy as r79 since 2026-12-07 03:03 UTC, one batched deploy; the maintainer's signed-in checks of #180, #182 and #183 are not reported yet):**
   - **#180** (0245293): `storeExtractedParts` stores `runs` in the footprint from the plate's
