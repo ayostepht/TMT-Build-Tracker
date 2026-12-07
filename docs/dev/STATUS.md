@@ -3,8 +3,8 @@
 _Last updated: 2026-12-06 (0.10.0 is the published release: tag `v0.10.0` on `main` 085b841,
 image run 47676543213 passed on its first attempt, and `latest`, `0.10.0` and `0.10` share one
 digest, `sha256:2295f5…`, amd64 and arm64, checked anonymously 2026-12-06; item 0 below describes
-0.10.0 and the release routine; `edge` is the default branch; the test copy is on r77 =
-`edge` 8f205aa, the 0.10.0 app code plus #167, since 2026-12-06)._
+0.10.0 and the release routine; `edge` is the default branch; the test copy is on r78 =
+`edge` b827774, the 0.10.0 app code plus #167, #168 and #172, since 2026-12-07)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -26,8 +26,8 @@ done. Keep it under ~150 lines.
    custom parts (#126 and neighbours), "Not printing", Snapmaker U1 (#143, #148), Centauri
    Carbon on COSMOS and connection-type change (#150, #154), Spoolman per printer (#144),
    upload fixes (#129 to #136), a part on several plates (#151, #155, #160, #162),
-   dependency updates (#137, #156). The test copy runs r77 = `edge` 8f205aa (the 0.10.0 app code plus #167; migration 0007
-   rehearsed on a copy of the real database for r76, 2026-12-06). Earlier: 0.9.4 (2026-11-22, `main` c6350d9, migration 0004), 0.9.3 (2026-11-19,
+   dependency updates (#137, #156). The test copy runs r78 = `edge` b827774 (the 0.10.0 app code plus #167, #168 and #172,
+   2026-12-07; migration 0007 rehearsed on a copy of the real database for r76). Earlier: 0.9.4 (2026-11-22, `main` c6350d9, migration 0004), 0.9.3 (2026-11-19,
    `main` a64fa26, migration 0003), 0.9.2 (2026-11-16, `main` 48c9649, migrations 0001/0002).
    **Release routine (learned 2026-11-13):** release PR into `edge` (version, CHANGELOG,
    `fixtures/v<next>/`) → Actions "Promote edge to main" from `edge` → it pushes
@@ -323,7 +323,7 @@ Route each to the agent named in brackets.
   (`pieceRunGrams` in `domain/printer-match.ts`; typed grams win). **One tires print at a time:**
   a second job on the tires while another is running or unlogged is refused (409, `copiesBusy`),
   because `build_parts.printing_comps` is one list. E2E: `tire-counts.spec.ts`,
-  `tire-counts-printer.spec.ts`. Security review: no High or Medium. **Open:** the arranger
+  `tire-counts-printer.spec.ts`. Security review: no High or Medium. On the test copy since r78; the maintainer tested it (2026-12-07): "look great".) **Open:** the arranger
   (`domain/arrange.ts`) and `pieceVolumes` (`part-profiles.ts`) read the raw `copies` (8 on kit-pack
   installs, as before #167) [plates-3mf]; `storeExtractedParts` should store `runs` from
   `runsHint` in the footprint (`PrintFootprint.runs`; `view.ts` already reads it), without it a

@@ -7,6 +7,13 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r78** (published `sha-b827774` = `edge` b827774 = #172 "Tires count 16 on every install;
+  choose how many tires when linking or logging from the Overview", digest
+  `sha256:b7ca9aa4590d…b0da6a00f0`, 2026-12-07): brings #168 (piece ticks saved one at a time),
+  #169 (CI in four e2e shards) and #172. No migration (journal stays at 8). Live: health ok,
+  integrity and FK ok, sign-in page and `get-session` answer on both addresses. The maintainer
+  tested it: "look great". Rollback: stop, re-tag `r77` as `test` (backup
+  `tmt-backup-pre-r78.db`).
 - **r77** (published `sha-8f205aa` = `edge` 8f205aa = #167 "Print any number of tires per print;
   show and change a plate's number of prints", digest `sha256:4ac4ee464ba4…76158dff91`,
   2026-12-06): tires in any batch ("How many tires in this print?"), "Print N times · x of N

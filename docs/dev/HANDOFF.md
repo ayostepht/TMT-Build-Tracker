@@ -34,18 +34,17 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   nothing forces a review of workflow changes.
 - **Tires in any batch; number of prints per plate (2026-12-06).** Merged: #167 (8f205aa, into
   `edge`; no migration), on the test copy since r77. "Printing" on the Tires row asks how many
-  tires are in this print. **Merged: #168** (ea58915; no migration; not on the test copy yet):
+  tires are in this print. **Merged: #168** (ea58915; no migration; on the test copy since r78):
   piece ticks are sent one at a time (`comp: { index, on }`, merged by `mergePieceTick` in
   `domain/piece-ticks.ts`; `comps` stays for older clients), so two quick taps no longer lose
   one. **Follow-up from the #167 session**, branch `claude/tire-count-job-link-179659724410236`,
-  merged as #172 (b827774, into `edge`; no migration; not on the test copy yet, it would be
-  r78): (1) linking, confirming,
+  merged as #172 (b827774, into `edge`; no migration; on the test copy since r78, tested by
+  the maintainer 2026-12-07): (1) linking, confirming,
   starting or logging the tires plate from the Overview asks how many tires, and the Now card
   shows "n of 16 pieces" with Change…; (2) the tires count 16 on kit-pack installs (the
   geometry stores one print's worth, 8; the total is copies × the kit's own run count), the
   part's grams match the plate, and the plate heading counts pieces. Details and open points in
-  STATUS "Tires in any batch". Left: deploy to the test copy on the
-  maintainer's OK and their check that the build shows 16 with its Printing tires intact; the
+  STATUS "Tires in any batch". Left: the
   arranger and `pieceVolumes` still read 8 [plates-3mf]; store `runs` in the footprint
   [plates-3mf]; whether two tire prints at once are wanted (refused today); Help page text; the
   port of #167, #168 and this to the hosted edition on the maintainer's word.
@@ -193,7 +192,7 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - **0.9.3 released** 2026-11-19: tag `v0.9.3` on `main` a64fa26; `latest`, `0.9.3`, `0.9` and
   `sha-a64fa26` share one digest (checked 2026-11-20). Recorded in STATUS item 0. Contents:
   Spoolman filaments (#71, #77, #81 fixes #79), #74, #76, #80, resource limits (#82, #84).
-- **Test copy:** r77 = `edge` 8f205aa (#167 tires in any batch and number of prints per plate; no migration) deployed 2026-12-06 (r76 = 06a0317, the 0.10.0 app code with migration 0007 rehearsed on a copy of the real database, earlier the same day; r75 = 6464246 with #151, #137, #154 and #155 earlier the same day; r74 = a9683df with #150 the same day; r73 = a78c188 with #148 earlier the same day; r72 = ca79efc with #144 on 2026-12-05; r71 = 70db451 with #139 and #140 on 2026-12-04; r70 = f9b7cc1 with #124 to #136 on 2026-12-03; r69 = 0f432ad with #122 on 2026-11-23; r68 = 48c1f8f earlier the same day, with migrations 0005 and 0006 rehearsed on a copy of the real database; r67 = fbd401d and r66 = 76a65c0 on 2026-11-22; r64 = 7efeb4d with migration 0004, rehearsed on a copy of the real database, 2026-11-20); see
+- **Test copy:** r78 = `edge` b827774 (#168 piece ticks one at a time, #172 tires count 16 and a tire count from the Overview; no migration) deployed 2026-12-07 and tested by the maintainer (r77 = 8f205aa with #167 on 2026-12-06; r76 = 06a0317, the 0.10.0 app code with migration 0007 rehearsed on a copy of the real database, earlier the same day; r75 = 6464246 with #151, #137, #154 and #155 earlier the same day; r74 = a9683df with #150 the same day; r73 = a78c188 with #148 earlier the same day; r72 = ca79efc with #144 on 2026-12-05; r71 = 70db451 with #139 and #140 on 2026-12-04; r70 = f9b7cc1 with #124 to #136 on 2026-12-03; r69 = 0f432ad with #122 on 2026-11-23; r68 = 48c1f8f earlier the same day, with migrations 0005 and 0006 rehearsed on a copy of the real database; r67 = fbd401d and r66 = 76a65c0 on 2026-11-22; r64 = 7efeb4d with migration 0004, rehearsed on a copy of the real database, 2026-11-20); see
   `docs/dev/CHANGELOG.md`. The maintainer confirmed the #79 Spare figures on real data.
 - **Spoolman (#59)** is complete and closed.
 - **Merged into `edge` 2026-11-20, on the test copy since r64:**
@@ -332,10 +331,8 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   would matter. Offer it to the maintainer.
 - **Next step (2026-12-07): nothing is in flight.** Every code pull request of 2026-12-06 is
   merged and no pull request is open. `edge` is b827774 (#167, #168, #169, #172 after release
-  0.10.0); its image is `edge` / `sha-b827774`. The maintainer deploys it to the test copy as
-  r78 and checks: the tires show 16 pieces with the two Printing tires intact, 1,333 g on the
-  Tires part, a count question when a job is linked from the Overview, two quick piece ticks
-  both stick. Then, on the maintainer's word only: a 0.10.1 release for people on `latest`
+  0.10.0); its image is `edge` / `sha-b827774`, on the test copy as r78 since 2026-12-07; the
+  maintainer tested it there and it looks right. Next, on the maintainer's word only: a 0.10.1 release for people on `latest`
   (offered 2026-12-07, no answer yet; release routine in STATUS item 0, new fixture folder
   only if a migration was added, none so far), the hosted ports of #167, #168 and #172, the
   `edge` protection settings and the native arm64 runner (both under "CI is faster"). Open
