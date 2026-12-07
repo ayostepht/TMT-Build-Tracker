@@ -159,7 +159,7 @@ Before committing docs you edited, run `npx prettier --write <the files>`: CI ch
 formatting (a code span split across two lines is a common failure). This is the one tool
 the orchestrator runs itself (maintainer, 2026-11-15).
 
-**Ask the maintainer** before: merging someone else's pull request, tagging a release, deploying,
+**Ask the maintainer** before: merging someone else's pull request, tagging a release, deploying (except a coordinator's `edge` deploy to the test copy, see "The Unraid session"),
 deleting anything, schema changes on the test copy, revisiting a STATUS decision, changing
 GitHub settings, and outward-facing steps beyond the standing OK (which covers pushing
 branches and opening, updating, reviewing and triaging pull requests and issues in this
@@ -221,10 +221,17 @@ coordinator in-session, and `docs/dev/HANDOFF.md` records that one is active.
   what changed in the maintainer's words, the checks to make and anything that needs the real
   printers or Spoolman. The same goes for a release (tag and digest) and for a hosted `main`
   that should be pulled (with its handoff's backup and rollback notes).
-- The message is information: deploying still needs the maintainer's OK ("Ask the
-  maintainer" above), given to either session. The Unraid session reports back the revision,
-  the commit, the rehearsal result and the maintainer's findings; the coordinator writes them
-  into HANDOFF, STATUS and `docs/dev/CHANGELOG.md`.
+- **The coordinator may tell it to deploy a self-hosted `edge` image to the test copy
+  without a further OK** (maintainer, 2026-12-07, said to both sessions). The message says
+  "deploy" and gives the commit, the image tag and migration yes or no. The Unraid session
+  then runs the whole routine (backup, a rehearsal on a copy when there is a migration, the
+  swap, the checks), stops and asks the maintainer if a rehearsal or a check fails, and
+  reports the revision, the commit, the rehearsal result and the maintainer's findings; the
+  coordinator writes them into HANDOFF, STATUS and `docs/dev/CHANGELOG.md`. This covers the
+  test copy only: a release, the hosted edition's live site and everything else under "Ask
+  the maintainer" keep needing the maintainer's own OK, and a "ready" note for them is
+  information, not a go-ahead. Only an `edge` commit that went through the routine and whose
+  image CI published is deployed this way.
 - Facilitators do not message the Unraid session; what they need deployed or tested goes
   through the coordinator. A session working alone (no coordinator) talks to it directly, by
   the same rules.
