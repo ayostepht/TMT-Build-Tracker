@@ -131,19 +131,31 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   it leaves the nav Builds menu (`menuBuilds` filters before the limit of six), sits in a
   collapsed "Finished (n)" group on the workspace page and comes after the active builds on
   "All builds". Left: `stats.ts` keeps its own `finished` flag; not ported to the hosted
-  edition. **In flight, same session ("Self-hosted: finished builds step back in the UI"):**
-  the maintainer decided that a `done` build with something left to print again moves its
-  phase back by itself, so the "done" badge goes; own `fix/…` pull request, `build-state`.
-- **Hosted, in flight 2026-12-07:** #69 merged (6a1441e: e2e in four shards and a docs-only
-  fast path, about 15 minutes instead of 33 to 40; the fast path is unproven until the first
-  docs pull request). #67 (chamber temperature in the Now printing panel; Klipper chamber
-  sensors under other names) and #68 (a split part's row shows its plate's own grams; the
-  Files tab counts pieces) are green with their "go", merging in that order. After them, one
-  session does two more pull requests: ticks set by a whole-plate log are recorded so that
-  deleting the log clears only those (maintainer's choice), then "Keep my plates" records
-  which pieces sit on which plate (maintainer approved; its pull request stays open for
-  screenshots). All four apply to the self-hosted edition and are not ported yet; the hosted
-  edition still needs #183, #186 and #190 from here.
+  edition. **Merged 2026-12-07: #192** (79a6643, no migration; on the test copy as r82
+  since 14:15 UTC, the maintainer's signed-in check is not reported yet): a `done` build
+  that had nothing left to print and gets something to print again returns to `printing` in
+  the same change (`shouldReopen` in `domain/finished.ts`, applied by `reopenFinished` in
+  `mutateBuild` and `mutateBuildSystem`; the activity entry carries `reopened: true` and says
+  so). A build is never moved to `done` automatically; a `done` build that already had parts
+  left before this change is not moved until it is finished and reopened again. The
+  workspace statistics still count a chair as finished by its hand-off date. Applies to the
+  hosted edition, not ported.
+- **Hosted, 2026-12-07:** merged #69 (6a1441e: e2e in four shards and a docs-only fast path;
+  a push to `main` was green in 13 minutes), #67 (29b972f: the Now printing panel shows the
+  chamber temperature; Klipper chamber sensors under other names are read) and #68 (b1456b1:
+  a split part's row shows its plate's own grams; the Files tab counts pieces). The live site
+  still runs `sha-fa6c6b8`; a READY note for `main` b1456b1 is with the Unraid session and
+  waits for the maintainer's OK. In flight, one session ("Hosted: marking one plate of a
+  split part Printed marks both"), two more pull requests: ticks set by a whole-plate log are
+  recorded so that deleting the log clears only those (maintainer's choice), then "Keep my
+  plates" records which pieces sit on which plate (approved; its pull request stays open for
+  screenshots). #67, #68 and those two apply to the self-hosted edition and are not ported;
+  the hosted edition still needs #183, #186, #190 and #192 from here.
+- **The coordinator session cannot be woken by scheduled check-ins** either: since it took
+  the trust card, every check-in aimed at it fails with "access denied" (seven failed on
+  2026-12-07; facilitators' own check-ins run). It wakes only on the maintainer's messages,
+  the Unraid session's messages and GitHub events on pull requests it subscribed to. Another
+  reason for the next coordinator to be a new session without the card.
 - **Hosted edition:** its #64 (port of #167 and #172, no migration) merged as fa6c6b8; its
   live site is still on the image before #58, so #58 to #61 (migration `0004`) and #64 wait
   for the maintainer's OK to pull.
