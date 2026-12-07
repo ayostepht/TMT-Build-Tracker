@@ -18,12 +18,7 @@ import type { StoredSummary } from '#lib/domain/threemf.ts';
 import type { PartDef, PartProfileInfo, PrintTemplateInfo } from '#lib/domain/types.ts';
 import type { PrintFootprint } from '#lib/domain/print-footprint.ts';
 import type { Db } from '../db';
-import {
-	buildPartProfiles,
-	templatePlateLayouts,
-	templatePlates,
-	templatePrintGeometry
-} from '../db/schema';
+import { buildPartProfiles, templatePrintGeometry } from '../db/schema';
 import { kitRunsOf } from './kit-runs';
 import { readPieceMesh } from '../print-geometry/store';
 import { SEED_NOTE } from '../seed/run';
