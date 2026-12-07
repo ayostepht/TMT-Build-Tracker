@@ -142,16 +142,16 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - **Hosted, 2026-12-07:** merged #69 (6a1441e: e2e in four shards and a docs-only fast path;
   a push to `main` is green in about 13 minutes), #67 (29b972f: the Now printing panel shows
   the chamber temperature; Klipper chamber sensors under other names are read), #68 (b1456b1:
-  a split part's row shows its plate's own grams; the Files tab counts pieces) and #72
+  a split part's row shows its plate's own grams; the Files tab counts pieces), #72
   (d233726: a whole-plate print log records the pieces it newly ticked, so deleting or
-  failing the log, or a hand To print, clears exactly those; no migration). **The live site
-  runs `main` b1456b1** (image `sha-b1456b1`, since 14:26 UTC; the maintainer's three
-  signed-in checks are open, see the hosted HANDOFF); #72 is published as `sha-d233726` and
-  not pulled. In flight, one session ("Hosted: marking one plate of a split part Printed
-  marks both"): "Keep my plates" records which pieces sit on which plate (approved; its pull
-  request stays open for screenshots and merges on the coordinator's go). #67, #68, #72 and
-  that one apply to the self-hosted edition and are not ported; the hosted edition still
-  needs #183, #186, #190 and #192 from here, and a one-live-job guard of its own.
+  failing the log, or a hand To print, clears exactly those) and #77 (b941c02: "Keep my
+  plates" can record which pieces of a part sit on which plate, after the maker confirms
+  the list in the upload review). No migration in any. **The live site runs `main` d233726**
+  (fifteenth deploy, 15:23 UTC; everything through #72 confirmed by the maintainer signed
+  in); #77 is published as `sha-b941c02` and not pulled. No pull request is open there and
+  no facilitator is running. #67, #68, #72 and #77 apply to the self-hosted edition and are
+  not ported; the hosted edition still needs #183, #186, #190 and #192 from here, and a
+  one-live-job guard of its own.
 - **The coordinator session cannot be woken by scheduled check-ins** either: since it took
   the trust card, every check-in aimed at it fails with "access denied" (seven failed on
   2026-12-07; facilitators' own check-ins run). It wakes only on the maintainer's messages,
@@ -165,10 +165,9 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
    session in its first reply. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`),
    verified by the maintainer; nothing waits for a deploy; no merge freeze; no pull request
    is open here.
-2. Hosted: a READY block for `main` d233726 and the pull request in flight (see State).
+2. Hosted: a READY block for `main` b941c02 (#77; details in the hosted HANDOFF "Next step").
 3. Ports, each its own pull request and facilitator: to the hosted edition #183, #186 (version
-   bump and stored-version compare together), #190 and #192; from it, its #67, #68 and #72,
-   and the "Keep my plates" pieces once it has merged there.
+   bump and stored-version compare together), #190 and #192; from it, its #67, #68, #72 and #77.
 4. `docs/architecture.md` has no entries yet for #180 to #183, #186, #190 and #192; the
    function and file names are in State above.
 5. Small, not started: a shutdown handler (#181's finding); the "Not printing (N)" list
