@@ -157,7 +157,8 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **A new coordinator session**, named by the maintainer: it reads this file and the
+1. **A new coordinator session**, a local one on the maintainer's Mac (see Notes), named by
+   the maintainer: it reads this file and the
    hosted repository's handoff, does not take the trust card and writes a HELLO block for
    the Unraid session in its first reply. No facilitator is running and nothing is in
    flight in either repository.
@@ -191,14 +192,33 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - Prettier for docs without `node_modules`: the repository config loads
   `prettier-plugin-svelte`, so run the pinned prettier with a config that only holds the
   options (`useTabs`, `singleQuote`, `trailingComma: 'none'`, `printWidth: 100`).
-- The hosted repository has no `.claude/settings.json`, so a facilitator started there is
-  asked before it may message another session (one such message was refused on
-  2026-12-07 and the coordinator read the report in the transcript). The same allow list as
-  here would fix it; it is a config file, so it needs the maintainer's yes.
+- The hosted repository has the same `.claude/settings.json` allow list as this one since
+  2026-12-07 (maintainer: "copy the self-hosted allow list"), so a facilitator started there
+  can message another session without being asked.
 - A facilitator in the hosted repository reads this repository's commits by attaching it
   read-only (`add_repo`); put the commit ids of what is ported in its brief.
-- The maintainer plans a new environment that is not a cloud one (2026-12-07). Until it is
-  described in `docs/dev/dev-environments.md`, "New machine" there is the checklist.
+- **From now on sessions are local ones on the maintainer's MacBook, not cloud sessions**
+  (maintainer, 2026-12-07). The Mac is in the Machines table of
+  `docs/dev/dev-environments.md` in both repositories; "New machine" there is the checklist
+  when something is missing. What that changes for a session:
+  - Start: `git fetch origin` and say so if the clone is on a branch or behind; both clones
+    need `npm ci` after a dependency change, Node 22 first on PATH, `flock` from Homebrew,
+    and each has its own `CLAUDE.local.md`. The hosted clone also needs Postgres 16 running
+    with the role `tmt` and the databases `tmt_dev` and `tmt_test`.
+  - Briefs say "the maintainer's Mac": native Node, the e2e lock on `node_modules/.e2e.lock`.
+  - The maintainer reviews user-visible changes in the local preview (`npm run preview:demo`)
+    before the merge again, as `CLAUDE.md` says for a session on the Mac.
+  - The coordinator and facilitator rules were written with cloud session tools
+    (`create_session`, `send_message`). Check at the start whether the local session has
+    them; without them a session works alone as both roles and uses subagents and
+    worktrees for parallel work. The Unraid session is still reached only through the
+    maintainer, with the blocks in `CLAUDE.md`.
+  - A local session can push to any branch: keep to topic branches and pull requests, and
+    never push to `edge` or `main` directly except docs under `docs/dev/` where the rules
+    allow it.
+  - The cloud environment "TMT-Build-Tracker" held nothing else to carry over: no
+    variables, no secrets, and a setup script that only ran `npm ci` and
+    `npx playwright install chromium` in this repository's checkout.
 
 ## Follow-ups
 
