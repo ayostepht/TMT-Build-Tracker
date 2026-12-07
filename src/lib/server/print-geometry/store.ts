@@ -68,7 +68,7 @@ export function storeExtractedParts(
 		// counted on (the part's busiest one; pieces of other plates keep that plate's hint). Stored even
 		// when 1: an explicit 1 says the copies already are the kit total (all 16 tires on one plate) and
 		// stops `copiesTotal` from multiplying by the kit plate's runs. Rows stored before this had none.
-		const fp: PrintFootprint & { runs: number } = {
+		const fp: PrintFootprint = {
 			slug: part.slug,
 			runs: Math.max(1, Math.round(Number(part.runsHint) || 1)),
 			unitsPerPlate: part.unitsPerPlate,

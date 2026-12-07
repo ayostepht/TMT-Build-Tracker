@@ -26,6 +26,8 @@ import {
 	type SourceMove,
 	type SourcePlate
 } from '#lib/domain/arrange-source.ts';
+import { MAX_PIECES } from '#lib/domain/actions.ts';
+import { copiesTotal } from '#lib/domain/copies-total.ts';
 import { pieceBrimMm, type PrintFootprint } from '#lib/domain/print-footprint.ts';
 import type { LearnedTime } from '#lib/domain/time-estimate.ts';
 import type { BuildView } from '#lib/domain/types.ts';
@@ -44,6 +46,7 @@ import {
 	templatePrintGeometry
 } from '../db/schema';
 import { gramsSourceOf, loadBuildView } from './view';
+import { kitRunsOf } from './kit-runs';
 import { detachCustomPlates } from './custom-plates';
 import { estimateArrangedPlates, loadTimeModel } from './time-model';
 import { ensureSilhouettes } from '../print-geometry/store';
@@ -57,12 +60,46 @@ export const ARRANGED_SOURCE = 'arranged';
  * an existing multi-part plate (`RULES_V3`). Arrangements stored without a version were planned by the
  * plain arranger and version 2 ones by the planner of rules `RULES_V2`: they are left alone, and their
  * "stale" check still compares against the planner that made them (`planArrangement(..., 'legacy')`,
- * `planArrangement(..., kit, 2)`), so a planner change never flags or rewrites an existing build.
+ * `planArrangement(..., kit, 2)`, `planForBuild(..., 3)`), so a planner change never flags or rewrites an
+ * existing build.
+ * 4 = a part that is N copies of one piece (the tires) is planned for the kit's total (`kitTotalsOf`:
+ * 16) even when the install's footprint counts one print of them (8); plans of 3 and older never get it.
  */
-export const PLANNER_VERSION = 3;
+export const PLANNER_VERSION = 4;
 
 /** Source-planner rules of a stored planner version (the current ones for anything newer). */
 export const rulesFor = (version: number) => (version <= 2 ? RULES_V2 : RULES_V3);
+
+/**
+ * Per part slug: how many copies of its single piece the whole kit has (the tires: 16), for the parts where
+ * that is more than the footprint lays out in one print. Resolved as the build view does (`copiesTotal`:
+ * seed row or not, the row's stored `runs`, the kit plate's runs from `kitRunsOf`); a total below 2 or over
+ * `MAX_PIECES` is left out. Read from the database, so the planner of version 4 gets it from here.
+ */
+export function kitTotalsOf(db: Db, templateId: string): Map<string, number> {
+	const out = new Map<string, number>();
+	const kitRuns = kitRunsOf(db, templateId);
+	for (const r of db
+		.select({
+			slug: templatePrintGeometry.slug,
+			note: templatePrintGeometry.sourceNote,
+			footprint: templatePrintGeometry.footprint
+		})
+		.from(templatePrintGeometry)
+		.where(eq(templatePrintGeometry.templateId, templateId))
+		.all()) {
+		const fp = r.footprint as unknown as PrintFootprint;
+		if (fp?.pieces?.length !== 1) continue;
+		const total = copiesTotal({
+			copies: Number(fp.pieces[0].copies ?? 1),
+			seed: r.note === 'seed',
+			runs: fp.runs,
+			kitRuns: kitRuns.get(r.slug)
+		});
+		if (total >= 2 && total <= MAX_PIECES) out.set(r.slug, total);
+	}
+	return out;
+}
 
 /** Edge margin stored by builds planned before the default became 1 mm; read as the new default. */
 export const OLD_DEFAULT_MARGIN = 5;
@@ -115,7 +152,8 @@ function arrangeInputFor(
 	view: BuildView,
 	footprints: Map<string, PrintFootprint>,
 	layoutHint: string | null,
-	options?: ArrangeOptions
+	options?: ArrangeOptions,
+	kitTotals?: Map<string, number>
 ): ArrangeInput | null {
 	const p = view.printer;
 	if (!p) return null;
@@ -155,12 +193,15 @@ function arrangeInputFor(
 				);
 		}
 		if (layoutHint) bits.push(layoutHint);
+		// the kit total only for a part with no quantity of its own (as the build view counts it)
+		const kitTotal = part.qty == null ? kitTotals?.get(part.slug) : undefined;
 		parts.push({
 			slug: part.slug,
 			name: part.name,
 			role: part.role,
 			footprint: fp,
 			units,
+			...(kitTotal ? { kitTotal } : {}),
 			grams,
 			group: part.symmetryGroup ? `sym:${part.symmetryGroup}` : null,
 			hint: bits.join(' ') || null,
@@ -346,11 +387,19 @@ export function planArrangement(
 	layoutHint: string | null = null,
 	options?: ArrangeOptions,
 	kit: KitSource | 'legacy' | null = null,
-	version: number = PLANNER_VERSION
+	version: number = PLANNER_VERSION,
+	/** `kitTotalsOf` of the build's template: used by planner 4 and up only, never by 3 and older. */
+	kitTotals?: Map<string, number>
 ): Plan | null {
 	// kit parts only: a custom piece never reaches the arranger, the plan cache key or the signature
 	view = kitOnly(view);
-	const input = arrangeInputFor(view, footprints, layoutHint, options);
+	const input = arrangeInputFor(
+		view,
+		footprints,
+		layoutHint,
+		options,
+		version >= 4 && kit !== 'legacy' ? kitTotals : undefined
+	);
 	if (!input) return null;
 	// explicit options (tests, may hold functions) are never cached
 	const key = options === undefined ? planKey(input, learnedOf(view), kit, version) : null;
@@ -411,7 +460,15 @@ export function planForBuild(
 	layoutHint: string | null = null,
 	version: number = PLANNER_VERSION
 ): Plan | null {
-	return planArrangement(view, footprints, layoutHint, undefined, loadKitSource(db, view), version);
+	return planArrangement(
+		view,
+		footprints,
+		layoutHint,
+		undefined,
+		loadKitSource(db, view),
+		version,
+		version >= 4 ? kitTotalsOf(db, view.build.templateId) : undefined
+	);
 }
 
 export interface LayoutPlacement {
@@ -649,7 +706,15 @@ export function autoRearrange(
 	// live printer job and under Printing parts. The plates go stale instead (banner offers a
 	// deliberate "Re-arrange"). Issue #56.
 	if (view.started.started) return false;
-	const plan = planArrangement(view, footprints, layoutHint, undefined, loadKitSource(tx, view));
+	const plan = planArrangement(
+		view,
+		footprints,
+		layoutHint,
+		undefined,
+		loadKitSource(tx, view),
+		PLANNER_VERSION,
+		kitTotalsOf(tx, view.build.templateId)
+	);
 	if (!plan) return false;
 	writePlan(tx, buildId, plan, undefined, { parts: view.parts, footprints });
 	return true;

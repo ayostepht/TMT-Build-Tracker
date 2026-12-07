@@ -1265,8 +1265,8 @@ export function arrangementWithPlan(
 	const compare =
 		stored.length === 0 || storedV === PLANNER_VERSION
 			? plan()
-			: storedV === 2
-				? planForBuild(db, view, footprints, hint, 2)
+			: storedV === 2 || storedV === 3
+				? planForBuild(db, view, footprints, hint, storedV)
 				: planArrangement(view, footprints, hint, undefined, 'legacy');
 	const fresh = opts.summary === false ? null : plan();
 	const used: Record<string, PrintFootprint> = {};
