@@ -81,7 +81,8 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   session and never ask for the trust card; the coordinator writes HELLO, DEPLOY and READY
   blocks that the maintainer pastes there, and the Unraid session answers with a REPORT
   block; a pasted DEPLOY for `edge` to the test copy needs no further OK; deploys are
-  batched; a deploy made on its own freezes merges until the maintainer has tested it. - **Merged 2026-12-07, facilitator pull requests (no migration in any; `edge` de4897d, image
+  batched; a deploy made on its own freezes merges until the maintainer has tested it.
+- **Merged 2026-12-07, facilitator pull requests (no migration in any; `edge` de4897d, image
   `sha-de4897d`; on the test copy as r79 since 2026-12-07 03:03 UTC, one batched deploy; the maintainer's signed-in checks of #180, #182 and #183 are not reported yet):**
   - **#180** (0245293): `storeExtractedParts` stores `runs` in the footprint from the plate's
     "(PRINT X2)" hint; the print template learns the tires as one set of 16 on every install
