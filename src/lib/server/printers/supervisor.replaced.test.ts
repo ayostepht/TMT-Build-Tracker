@@ -158,4 +158,33 @@ describe('Supervisor drops statuses of a replaced connection', () => {
 		expect(sup.size).toBe(0);
 		expect(closed).toBe(1);
 	});
+
+	it('a replay that disconnects the printer while subscribing still releases the subscription', () => {
+		const { db, id } = setup();
+		let unsubs = 0;
+		let closes = 0;
+		const connect: ConnectFn = () => ({
+			status$: (cb) => {
+				db.delete(printers).where(eq(printers.id, id)).run(); // the row vanishes before the replay
+				cb(st('x.gcode'));
+				return () => {
+					unsubs++;
+				};
+			},
+			close: () => {
+				closes++;
+			}
+		});
+		const sup = new Supervisor(db, {
+			'elegoo-sdcp': connect,
+			moonraker: connect,
+			octoprint: connect,
+			'bambu-lan': connect,
+			manual: connect
+		});
+		sup.refresh(id);
+		expect(sup.size).toBe(0);
+		expect(closes).toBe(1);
+		expect(unsubs).toBe(1);
+	});
 });

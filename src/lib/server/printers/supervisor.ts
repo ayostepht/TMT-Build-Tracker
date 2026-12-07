@@ -77,7 +77,11 @@ export class Supervisor {
 				/* already failing */
 			}
 			console.error('[tmt] printer connect failed', row.name, maskSecrets(safeErrorText(e)));
+			return;
 		}
+		// A status replayed while subscribing can have disconnected this printer (row gone)
+		// while `unsub` was still the placeholder: release the real subscription now.
+		if (this.conns.get(printerId) !== conn) conn.unsub();
 	}
 
 	/**

@@ -67,7 +67,7 @@ export function activeJob(db: Db, printerId: string): JobRow | undefined {
 		.where(
 			and(eq(printerJobs.printerId, printerId), inArray(printerJobs.status, ['printing', 'paused']))
 		)
-		.orderBy(desc(printerJobs.startedAt))
+		.orderBy(desc(printerJobs.startedAt), desc(printerJobs.id)) // ids are random: arbitrary but stable on a tie
 		.limit(1)
 		.get();
 }
@@ -77,13 +77,7 @@ export function activeJob(db: Db, printerId: string): JobRow | undefined {
  * processing closes any extra one (as cancelled, like a job that vanished) and keeps the
  * newest, which `activeJob` returns. Synchronous, so no status can interleave with it.
  */
-function closeExtraActive(
-	db: Db,
-	printer: PrinterRow,
-	keep: JobRow,
-	s: PrinterStatus,
-	now: Date
-): boolean {
+function closeExtraActive(db: Db, printer: PrinterRow, keep: JobRow, now: Date): boolean {
 	const extra = db
 		.select()
 		.from(printerJobs)
@@ -95,8 +89,10 @@ function closeExtraActive(
 			)
 		)
 		.all();
+	// The status that closes an old job carries only that job's own progress: the current
+	// status (layer, elapsed time, file) describes the newest job, not this one.
 	for (const j of extra)
-		finishJob(db, printer, j, 'cancelled', { ...s, progress: j.progress }, now);
+		finishJob(db, printer, j, 'cancelled', { state: 'idle', progress: j.progress }, now);
 	return extra.length > 0;
 }
 
@@ -741,7 +737,7 @@ export function processStatus(
 	if (!printer) return { changed: false };
 	let active = activeJob(db, printerId);
 	let changed = false;
-	if (active && closeExtraActive(db, printer, active, s, now)) changed = true;
+	if (active && closeExtraActive(db, printer, active, now)) changed = true;
 	const running = (s.state === 'printing' || s.state === 'paused') && !!s.fileName;
 
 	if (running) {

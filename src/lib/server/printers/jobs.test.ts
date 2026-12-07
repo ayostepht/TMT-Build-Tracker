@@ -1291,3 +1291,60 @@ describe('some parts of a plate on a printer ("Print some parts…" + "Where is 
 		expect(partStatus(c)).toBe('To print');
 	});
 });
+
+describe('closing an extra live job of one printer', () => {
+	const FILE = 'Plate 1 - Handle Left.gcode';
+	const extraJob = (progress: number | null, linked: boolean) =>
+		db
+			.insert(printerJobs)
+			.values({
+				printerId,
+				fileName: linked ? FILE : 'old.gcode',
+				status: 'printing',
+				progress,
+				startedAt: at(-30),
+				...(linked ? { buildId, plateNumber: 1, partSlugs: ['handle-left'] } : {})
+			})
+			.returning()
+			.get();
+	const byId = (id: string) => db.select().from(printerJobs).where(eq(printerJobs.id, id)).get()!;
+
+	it('a never-started extra is dismissed even when the current print is far along; the kept job keeps the parts', () => {
+		processStatus(db, printerId, printing(FILE, 5, 300), at(5));
+		const kept = jobs()[0];
+		const extra = extraJob(0, true);
+		// the status describes the NEWEST job: layer 80, an hour in
+		processStatus(db, printerId, printing(FILE, 60, 3600, { layer: 80 }), at(65));
+		expect(byId(extra.id)).toMatchObject({ status: 'cancelled', runId: 'dismissed' });
+		expect(byId(kept.id)).toMatchObject({ status: 'printing', buildId, plateNumber: 1 });
+		expect(partStatus('handle-left')).toBe('Printing');
+	});
+
+	it('an extra with real progress waits for confirmation and leaves the kept job alone', () => {
+		processStatus(db, printerId, printing(FILE, 5, 300), at(5));
+		const kept = jobs()[0];
+		const extra = extraJob(50, true);
+		processStatus(db, printerId, printing(FILE, 6, 360), at(6));
+		expect(byId(extra.id)).toMatchObject({ status: 'cancelled', runId: null });
+		expect(buildJobs(db, buildId, 'org1').find((j) => j.id === extra.id)?.pendingConfirm).toBe(
+			true
+		);
+		expect(byId(kept.id).status).toBe('printing');
+		expect(partStatus('handle-left')).toBe('Printing');
+	});
+
+	it('an extra linked to a plate while the kept job is unlinked: the plate is released', () => {
+		processStatus(db, printerId, printing('other.gcode', 5, 300), at(5));
+		const kept = jobs()[0];
+		expect(kept.buildId).toBeNull();
+		const extra = extraJob(0, true);
+		db.update(buildParts)
+			.set({ status: 'Printing' })
+			.where(eq(buildParts.partSlug, 'handle-left'))
+			.run();
+		processStatus(db, printerId, printing('other.gcode', 6, 360), at(6));
+		expect(byId(extra.id)).toMatchObject({ status: 'cancelled', runId: 'dismissed' });
+		expect(byId(kept.id)).toMatchObject({ status: 'printing', buildId: null });
+		expect(partStatus('handle-left')).not.toBe('Printing');
+	});
+});
