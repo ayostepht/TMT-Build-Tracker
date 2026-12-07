@@ -7,6 +7,16 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r79** (published `sha-de4897d` = `edge` de4897d, digest `sha256:2140ce27ce0e…04361539f7`,
+  2026-12-07, one batched deploy asked for by the coordinator session): #180 (print-geometry
+  imports store a plate's number of prints; the print template learns the tires as 16), #182
+  (one live job per printer; statuses of a replaced connection ignored), #183 (a running,
+  linked print always has a Now printing card; Help sections for split parts, tires and number
+  of prints) and #181 (`KEEP_ALIVE_TIMEOUT=130`, e2e read retry, test temp root). No migration
+  (journal stays at 8). Live: health ok, integrity and FK ok, sign-in page and `get-session`
+  answer on both addresses, responses carry `Keep-Alive: timeout=130`. Signed-in checks are
+  the maintainer's, not yet reported. Rollback: re-tag `r78` as `test` (backup
+  `tmt-backup-pre-r79.db`).
 - **r78** (published `sha-b827774` = `edge` b827774 = #172 "Tires count 16 on every install;
   choose how many tires when linking or logging from the Overview", digest
   `sha256:b7ca9aa4590d…b0da6a00f0`, 2026-12-07): brings #168 (piece ticks saved one at a time),
