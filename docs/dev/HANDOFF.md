@@ -131,8 +131,7 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   it leaves the nav Builds menu (`menuBuilds` filters before the limit of six), sits in a
   collapsed "Finished (n)" group on the workspace page and comes after the active builds on
   "All builds". Left: `stats.ts` keeps its own `finished` flag; not ported to the hosted
-  edition. **Merged 2026-12-07: #192** (79a6643, no migration; on the test copy as r82
-  since 14:15 UTC, the maintainer's signed-in check is not reported yet): a `done` build
+  edition. **Merged 2026-12-07: #192** (79a6643, no migration; on the test copy as r82 since 14:15 UTC, tested by the maintainer the same day: both checks confirmed): a `done` build
   that had nothing left to print and gets something to print again returns to `printing` in
   the same change (`shouldReopen` in `domain/finished.ts`, applied by `reopenFinished` in
   `mutateBuild` and `mutateBuildSystem`; the activity entry carries `reopened: true` and says
