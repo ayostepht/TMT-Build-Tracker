@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-06 (0.10.0 is the published release: tag `v0.10.0` on `main` 085b841,
+_Last updated: 2026-12-07 (0.10.0 is the published release: tag `v0.10.0` on `main` 085b841,
 image run 47676543213 passed on its first attempt, and `latest`, `0.10.0` and `0.10` share one
 digest, `sha256:2295f5…`, amd64 and arm64, checked anonymously 2026-12-06; item 0 below describes
 0.10.0 and the release routine; `edge` is the default branch; the test copy is on r78 =
@@ -323,11 +323,15 @@ Route each to the agent named in brackets.
   (`pieceRunGrams` in `domain/printer-match.ts`; typed grams win). **One tires print at a time:**
   a second job on the tires while another is running or unlogged is refused (409, `copiesBusy`),
   because `build_parts.printing_comps` is one list. E2E: `tire-counts.spec.ts`,
-  `tire-counts-printer.spec.ts`. Security review: no High or Medium. On the test copy since r78; the maintainer tested it (2026-12-07): "look great".) **Open:** the arranger
-  (`domain/arrange.ts`) and `pieceVolumes` (`part-profiles.ts`) read the raw `copies` (8 on kit-pack
-  installs, as before #167) [plates-3mf]; `storeExtractedParts` should store `runs` from
-  `runsHint` in the footprint (`PrintFootprint.runs`; `view.ts` already reads it), without it a
-  future pack built from a file with all 16 on one plate would count 32 [plates-3mf]; two tire
+  `tire-counts-printer.spec.ts`. Security review: no High or Medium. On the test copy since r78; the maintainer tested it (2026-12-07): "look great".) **Since #180 and #186 (2026-12-07):**
+  `storeExtractedParts` stores `runs` in the footprint (`PrintFootprint.runs?`), the print template
+  learns the tires as one set of 16, `kitRunsOf` is one function in `builds/kit-runs.ts`, and
+  planner version 4 plans a one-piece part without a quantity for its kit total (`kitTotalsOf` in
+  `arrange-plan.ts`, `ArrangePart.kitTotal`; versions below 4 never get it). The stale check
+  compares a stored version 2 or 3 plan with the planner that wrote it and a version-less one with
+  the legacy planner; nothing is rewritten on read, so an existing kit-pack build keeps one plate
+  of 8 until "Re-arrange plates" is used. **Open:** `pieceVolumes` (`part-profiles.ts`) reads the
+  raw `copies` [plates-3mf]; no hint tells an old build to re-arrange; two tire
   prints at once need per-job printing lists (schema); the Now card's header grams for a
   whole-plate print with fewer left show the full plate; a part stored Printed by a "log all 8"
   under the old total stays Printed until its next recompute; closed `copies-pick-*` dialogs are
