@@ -263,6 +263,14 @@ plates, no warnings, export guard clean; 457.5 h from the maintainer's sliced fi
 
 Route each to the agent named in brackets.
 
+- **Finished builds** (#190, 2026-12-07, on the test copy since r81) [app-shell]: a build is
+  finished when its phase is `done` and nothing is left to print (`isFinishedBuild`,
+  `BuildRow.finished`); it leaves the nav Builds menu, sits in a collapsed "Finished (n)" group
+  on the workspace page (`finished-builds`, `finished-builds-toggle`) and comes after the
+  active builds on `/builds`. E2E: `finished-builds.spec.ts`. Open: the phase does not move
+  back on a reprint or undo, so a reopened build is active again but still badged "done" (fix
+  decided, in work) [build-state]; `stats.ts` has a separate `finished` flag; the hosted
+  edition needs the port.
 - **Spoolman per printer** (#144, merged into `edge` 2026-12-05 as ca79efc; no migration; on the test copy since r72) [printers]: the choice is in
   `organization_settings.settings.spoolmanKeptByPrinter` by printer id (no key = the
   chapter's `spoolmanKeptBy`), owner-only through `PUT /api/spoolman`. A run finds its printer

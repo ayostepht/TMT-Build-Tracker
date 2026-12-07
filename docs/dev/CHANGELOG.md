@@ -7,6 +7,14 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r81** (published `sha-58f9537` = `edge` 58f9537 = #190 "Finished builds take less room:
+  collapsed group, not in the Builds menu", digest `sha256:15d6dcab1e8a…fabfe00ca96`,
+  2026-12-07, deployed on its own): a finished build leaves the Builds menu, sits in a
+  collapsed "Finished (n)" group on the workspace page and comes after the active builds on
+  "All builds". No migration (journal stays at 8). Live: health ok, integrity and FK ok,
+  sign-in page and `get-session` answer on both addresses. The maintainer tested it the same
+  day: "confirmed and approved". Rollback: re-tag `r80` as `test` (backup
+  `tmt-backup-pre-r81.db`).
 - **r80** (published `sha-aee17dd` = `edge` aee17dd = #186 "New plates plan all 16 tires on
   every install (planner version 4)", digest `sha256:e574663e3bd6…7609ced5c7`, 2026-12-07,
   deployed on its own at the coordinator session's request): new plans on a kit-pack install
