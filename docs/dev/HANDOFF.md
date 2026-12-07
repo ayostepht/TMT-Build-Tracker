@@ -74,18 +74,50 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   one coordinator, facilitators per task" (maintainer, 2026-12-07: the coordinator may start
   facilitator sessions itself; `.claude/settings.json` allows the session tools it needs).
   **A coordinator is active (2026-12-07):** the session titled "Coordinator review and
-  facilitator work", named by the maintainer; it announced itself to the always-on Unraid
-  session (title `unraid`; `CLAUDE.md` "The Unraid session") and tells it when an `edge`
-  image is ready. Facilitators it started, each on its own branch with one pull request into
-  `edge` to come, merged only on the coordinator's "go": "Self-hosted: one active job per
-  printer; stale status after a connection switch" (`server/printers/`), "Self-hosted: tire
-  totals in the arranger and stored runs in the footprint" (`domain/arrange*`,
-  `part-profiles.ts`, `server/print-geometry/`), "Self-hosted: split-part Now card gap,
-  second-plate job spec, Help text" (`server/builds/`, Now card, Help page) and "Self-hosted:
-  take the hosted edition's keep-alive, e2e read retry and test temp cleanup" (Dockerfile,
-  e2e fixtures, test temp root, `.prettierignore`). In the hosted repository: "Hosted: port
-  tire counts (self-hosted #167, #172)". A session that finds none of these running asks the
-  maintainer for its role.
+  facilitator work", named by the maintainer; it works with the always-on Unraid session
+  (title `unraid`; `CLAUDE.md` "The Unraid session"). Maintainer's rules of 2026-12-07, all in
+  `CLAUDE.md`: the coordinator may have the Unraid session deploy `edge` to the test copy
+  without a further OK; deploy requests are batched; a deploy made on its own freezes merges
+  until the maintainer has tested it. Once a cloud coordinator has been allowed to message
+  the Unraid session it is limited to trusted devices, and facilitators' messages to it are
+  refused: it reads their reports in their transcripts (`list_events`, kind `result`) and
+  can still message them.
+- **Merged 2026-12-07, facilitator pull requests (no migration in any; `edge` de4897d, image
+  `sha-de4897d`; deploy to the test copy as r79 requested from the Unraid session, one batch):**
+  - **#180** (0245293): `storeExtractedParts` stores `runs` in the footprint from the plate's
+    "(PRINT X2)" hint; the print template learns the tires as one set of 16 on every install
+    (`copiesTotal` in `part-profiles.ts`). Left: `runs?` on the `PrintFootprint` type and one
+    shared `kitRunsOf` (both in the follow-up below).
+  - **#182** (dc57991): `processStatus` closes every extra live `printer_jobs` row of a
+    printer and keeps the newest; the supervisor accepts a status only from the printer's
+    current connection. Neither gap could be reproduced with the built-in adapters. Maintainer,
+    2026-12-07: what happens after a connection-type switch stays as it is (the old job stays
+    live until the new connection reports; open pages catch up at their next refresh). The
+    hosted edition needs the guard differently (a per-printer lock in one transaction, or a
+    partial unique index after a clean-up of doubles); not started.
+  - **#183** (834efef): a live linked job whose plate has no Printing part gets a job-only Now
+    card (`NowCard.jobOnly`: progress, camera, "Not this plate"); `e2e/now-job-split-plate.spec.ts`;
+    Help sections for a part on several plates, the tire count and the number of prints.
+    `stats.ts` and the undo toast needed no change. Left: the "Not printing (N)" list names
+    only the first plate of a split part. Applies to the hosted edition too; not ported.
+  - **#181** (de4897d): the image sets `KEEP_ALIVE_TIMEOUT=130` (`HEADERS_TIMEOUT` stays at
+    Node's default); e2e GET and HEAD API requests retry on a connection reset; a vitest
+    `globalSetup` gives each run one temp root (`TMT_TEST_KEEP_TMP=1` keeps it); prettier and
+    eslint skip `.claude/worktrees/`. Found, not fixed: the app has no shutdown handler, so
+    open live-update or camera streams can outlast Docker's 10 s stop grace (a slower stop;
+    a small follow-up, not urgent).
+- **In flight: tires in the arranger on kit-pack installs** (maintainer, 2026-12-07: "this
+  needs to be fixed"). Session "Self-hosted: tire totals in the arranger and stored runs in
+  the footprint", branch `fix/tires-arranger-kit-total`, no pull request yet. Today the
+  automatic arranger, and a kit layout whose tires plate prints once, plan one plate of 8
+  tires with 901 g and one print (a seed install plans two plates of 8 at 450.5 g); the count
+  question still offers 16. Chosen: planner version 4 passes the kit total to the arranger,
+  and `builds/plates.ts` compares stored v3 plans against the v3 planner, so no existing
+  build is flagged or rewritten. The maintainer has not yet confirmed that choice: no merge
+  before they have, and before the coordinator's "go".
+- **Hosted edition:** its #64 (port of #167 and #172, no migration) is green and has its
+  "go"; its live site is still on the image before #58, so #58 to #61 (migration `0004`) and
+  #64 wait for the maintainer's OK to pull.
 - **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
   plates. **Merged: #151** (c44c520, into `edge`; no migration): the Print tab by plate lists
   the part under every plate that holds it. On the test copy since r75. Left for #151: the port to the hosted
