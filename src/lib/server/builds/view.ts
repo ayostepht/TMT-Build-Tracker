@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { MAX_PIECES, tickLoggedPieces } from '#lib/domain/actions.ts';
+import { copiesTotal, kitRunsBySlug } from '#lib/domain/copies-total.ts';
 import { readLegacyRuns, readLegacyState } from '#lib/domain/plate-pieces.ts';
 import { filterSteps } from '#lib/domain/assembly.ts';
 import { CUSTOM_SECTION, isCustomSource } from '#lib/domain/custom.ts';
@@ -399,20 +400,32 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 
 	// A part that is N identical copies of one piece and has no pieces of its own (the tires: 16 of one
 	// footprint) gets N generated pieces, so "Print some pieces…" can take any number of them per print.
+	// N is the kit's total (`copiesTotal`): an imported footprint counts one print of the author's plate.
 	const copiesOf = new Map<string, number>();
-	// Only the piece count and the first piece's copies are read (SQLite JSON functions), not the whole footprint.
+	const kitRuns = kitRunsOf(db, tpl.id);
+	// Only the piece count, the first piece's copies and the stored runs are read (SQLite JSON functions), not the whole footprint.
 	for (const r of db
 		.select({
 			slug: templatePrintGeometry.slug,
+			note: templatePrintGeometry.sourceNote,
 			pieces: sql<number | null>`json_array_length(${templatePrintGeometry.footprint}, '$.pieces')`,
 			copies: sql<
 				number | null
-			>`json_extract(${templatePrintGeometry.footprint}, '$.pieces[0].copies')`
+			>`json_extract(${templatePrintGeometry.footprint}, '$.pieces[0].copies')`,
+			runs: sql<number | null>`json_extract(${templatePrintGeometry.footprint}, '$.runs')`
 		})
 		.from(templatePrintGeometry)
 		.where(eq(templatePrintGeometry.templateId, tpl.id))
 		.all()) {
-		const n = r.pieces === 1 ? Math.round(Number(r.copies ?? 1)) : 1;
+		const n =
+			r.pieces === 1
+				? copiesTotal({
+						copies: Number(r.copies ?? 1),
+						seed: r.note === 'seed',
+						runs: r.runs,
+						kitRuns: kitRuns.get(r.slug)
+					})
+				: 1;
 		if (n >= 2 && n <= MAX_PIECES) copiesOf.set(r.slug, n);
 	}
 	const allParts: PartDef[] = db
@@ -1043,6 +1056,28 @@ function loadHandoff(db: Db, buildId: string, canSeeContact: boolean): HandoffRe
 		updatedBy: h.updatedBy,
 		updatedAt: h.updatedAt ? h.updatedAt.toISOString() : null
 	};
+}
+
+/** Per part: the kit's own largest number of prints of a plate that holds only that part (all layouts). */
+function kitRunsOf(db: Db, templateId: string): Map<string, number> {
+	const rows = db
+		.select({
+			runs: templatePlates.runs,
+			perPartRuns: templatePlates.perPartRuns,
+			parts: templatePlates.parts
+		})
+		.from(templatePlates)
+		.where(eq(templatePlates.templateId, templateId))
+		.all();
+	for (const l of db
+		.select({ plates: templatePlateLayouts.plates })
+		.from(templatePlateLayouts)
+		.where(eq(templatePlateLayouts.templateId, templateId))
+		.all())
+		rows.push(
+			...l.plates.map((p) => ({ runs: p.runs, perPartRuns: !!p.perPartRuns, parts: p.parts }))
+		);
+	return kitRunsBySlug(rows);
 }
 
 /** The pieces of a part that is N identical copies ("Copy 1 of 16"): its own list, or N generated ones. */

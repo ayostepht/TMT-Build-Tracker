@@ -36,16 +36,17 @@ _Updated 2026-12-06. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   tires are in this print. **Merged: #168** (ea58915; no migration; not on the test copy yet):
   piece ticks are sent one at a time (`comp: { index, on }`, merged by `mergePieceTick` in
   `domain/piece-ticks.ts`; `comps` stays for older clients), so two quick taps no longer lose
-  one. **In progress in the #167 session**, branch `claude/tire-count-job-link-179659724410236`
-  (a `printers` agent; no pull request yet; merge it after it is green, it does not overlap
-  with CI work): (1) the maintainer on r77: linking or logging the tires plate from the
-  Overview takes the whole plate, they want to give a count there too; (2) the maintainer's
-  build shows "0/8 pieces" and "0/1 printed" on "TPU 95A - TIRES (PRINT X2)" where 16 pieces
-  are needed: the piece count comes from the geometry's copies (8 on their plate) and the two
-  prints are folded into one, and the number of prints cannot be changed on such a plate. Two
-  pieces were Printing on the test copy when this was reported: the fix must keep logged
-  state. Not needed for the print of 2026-12-06 (maintainer). Left after that: Help page
-  text, the port of #167 and #168 to the hosted edition on the maintainer's word.
+  one. **Follow-up from the #167 session**, branch `claude/tire-count-job-link-179659724410236`,
+  pull request into `edge` open or merged, see GitHub; no migration: (1) linking, confirming,
+  starting or logging the tires plate from the Overview asks how many tires, and the Now card
+  shows "n of 16 pieces" with Change…; (2) the tires count 16 on kit-pack installs (the
+  geometry stores one print's worth, 8; the total is copies × the kit's own run count), the
+  part's grams match the plate, and the plate heading counts pieces. Details and open points in
+  STATUS "Tires in any batch". Left after it merges: deploy to the test copy on the
+  maintainer's OK and their check that the build shows 16 with its Printing tires intact; the
+  arranger and `pieceVolumes` still read 8 [plates-3mf]; store `runs` in the footprint
+  [plates-3mf]; whether two tire prints at once are wanted (refused today); Help page text; the
+  port of #167, #168 and this to the hosted edition on the maintainer's word.
 - **Found while porting to the hosted edition (its session, 2026-12-06), not fixed here:**
   nothing stops two active jobs for one printer in `printer_jobs`, and a late status from the
   old connection may still arrive after a connection-type switch. Not reproduced here; brief

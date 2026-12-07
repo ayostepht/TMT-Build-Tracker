@@ -62,7 +62,12 @@ const write = (page: Page, method: 'post' | 'patch', url: string, data: unknown)
 	page.request[method](url, { data, headers: { origin: new URL(page.url()).origin } });
 
 const head = (page: Page, plate: number) =>
-	page.locator('.group-head').filter({ hasText: new RegExp(`Plate ${plate}(?!\\d)`) });
+	page.locator('.group-head').filter({
+		has: page.getByRole('heading', { level: 2, name: new RegExp(`^Plate ${plate}(?!\\d)`) })
+	});
+
+/** The plate heading's count line ("0/16 pieces · 2 printing"); no test id on it yet (wanted: `group-meta`). */
+const headMeta = (page: Page, plate: number) => head(page, plate).locator('h2 + .meta');
 
 /** On a phone the grouping control is behind the Filter button; the page already groups by plate. */
 async function groupByPlate(page: Page) {
@@ -114,6 +119,8 @@ test.describe('Tires: how many pieces in this print', () => {
 		await openPrint(page, buildId, TIRE_PLATE);
 		await expect(tires(page)).toHaveAttribute('data-s', 'To print');
 		await expect(tag(page)).toHaveText(`0/${N} pieces`);
+		// the plate heading counts pieces too, not "0/1 printed" next to "Print twice"
+		await expect(headMeta(page, TIRE_PLATE)).toHaveText(`0/${N} pieces`);
 		const v0 = await view(page, buildId);
 		expect(v0.plates.find((p) => p.number === TIRE_PLATE)?.parts).toEqual([TIRES]);
 
@@ -146,6 +153,7 @@ test.describe('Tires: how many pieces in this print', () => {
 		await expect(dlg).toBeHidden();
 		await expect(tires(page)).toHaveAttribute('data-s', 'Printing');
 		await expect(tag(page)).toHaveText(`0/${N} pieces · 2 printing`);
+		await expect(headMeta(page, TIRE_PLATE)).toHaveText(`0/${N} pieces · 2 printing`);
 		let v = await view(page, buildId);
 		expect(v.state[TIRES].status).toBe('Printing');
 		expect(v.state[TIRES].printingComps).toEqual([0, 1]);
@@ -165,6 +173,7 @@ test.describe('Tires: how many pieces in this print', () => {
 		await finish(page, 'Success');
 		await expect(tires(page)).toHaveAttribute('data-s', 'To print');
 		await expect(tag(page)).toHaveText(`2/${N} pieces`);
+		await expect(headMeta(page, TIRE_PLATE)).toHaveText(`2/${N} pieces`);
 		v = await view(page, buildId);
 		expect(ticks(v)).toBe(2);
 		expect(v.state[TIRES].status).toBe('To print');
@@ -194,7 +203,8 @@ test.describe('Tires: how many pieces in this print', () => {
 		expect(ticks(v)).toBe(8);
 		expect(v.runs).toHaveLength(2);
 
-		// The remaining 8, with the default value: the part is Printed after the finish.
+		// The remaining 8, with the default value, marked printing. All that are left are on the printer,
+		// so finishing asks "How many tires in this print?" again (prefilled, "Log all 8 tires…"), then logs.
 		dlg = await openCount(page);
 		await expect(dlg).toContainText(`of ${N - 8} left`);
 		await expect(dlg.getByTestId('piece-pick-count')).toHaveValue(String(N - 8));
@@ -204,7 +214,21 @@ test.describe('Tires: how many pieces in this print', () => {
 		await dlg.getByTestId('piece-pick-confirm').click();
 		await expect(dlg).toBeHidden();
 		await expect(tires(page)).toHaveAttribute('data-s', 'Printing');
-		await finish(page, 'Success');
+		// all that are left are printing: no "n printing" suffix
+		await expect(tag(page)).toHaveText(`8/${N} pieces`);
+		await expect(headMeta(page, TIRE_PLATE)).toHaveText(`8/${N} pieces`);
+		await chooseStatus(tires(page).getByTestId('part-status'), 'Printed');
+		// the solo plate's heading control renders a closed copy of this sheet too: take the open one
+		const ask = page.locator('dialog[open][data-testid="copies-pick-log"]');
+		await expect(ask).toBeVisible();
+		await expect(ask).toContainText(`of ${N - 8} left`);
+		await expect(ask.getByTestId('copies-pick-log-count')).toHaveValue(String(N - 8));
+		await ask.getByTestId('copies-pick-log-confirm').click();
+		const last = page.getByRole('dialog', { name: /Finish & log/ });
+		await expect(last).toBeVisible();
+		await last.getByRole('button', { name: 'Success', exact: true }).click();
+		await last.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(last).toBeHidden();
 		await expect(tires(page)).toHaveAttribute('data-s', 'Printed');
 		await expect(tag(page)).toHaveText(`${N}/${N} pieces`);
 		v = await view(page, buildId);
