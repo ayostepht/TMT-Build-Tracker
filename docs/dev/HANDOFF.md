@@ -110,8 +110,8 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
     eslint skip `.claude/worktrees/`. Found, not fixed: the app has no shutdown handler, so
     open live-update or camera streams can outlast Docker's 10 s stop grace (a slower stop;
     a small follow-up, not urgent).
-- **Merged 2026-12-07: #186** (aee17dd, image `sha-aee17dd`, no migration; "deploy" for the
-  test copy requested from the Unraid session, on its own, see the freeze above): planner
+- **Merged 2026-12-07: #186** (aee17dd, image `sha-aee17dd`, no migration; on the test copy as r80 since
+  2026-12-07 03:56 UTC, deployed on its own, see the freeze above): planner
   version 4 plans a one-piece part without a quantity for its kit total (`kitTotalsOf` in
   `arrange-plan.ts`), so a kit-pack install plans two plates of 8 tires at 450.5 g where it
   planned one plate of 8 at 901 g and "1 print". The maintainer chose this over flagging

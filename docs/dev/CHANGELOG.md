@@ -7,6 +7,13 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r80** (published `sha-aee17dd` = `edge` aee17dd = #186 "New plates plan all 16 tires on
+  every install (planner version 4)", digest `sha256:e574663e3bd6…7609ced5c7`, 2026-12-07,
+  deployed on its own at the coordinator session's request): new plans on a kit-pack install
+  give two plates of 8 tires; existing builds keep their plan. No migration (journal stays at
+  8). Live: health ok, integrity and FK ok, sign-in page and `get-session` answer on both
+  addresses. Merges into `edge` are frozen until the maintainer has tested it. Rollback:
+  re-tag `r79` as `test` (backup `tmt-backup-pre-r80.db`).
 - **r79** (published `sha-de4897d` = `edge` de4897d, digest `sha256:2140ce27ce0e…04361539f7`,
   2026-12-07, one batched deploy asked for by the coordinator session): #180 (print-geometry
   imports store a plate's number of prints; the print template learns the tires as 16), #182
