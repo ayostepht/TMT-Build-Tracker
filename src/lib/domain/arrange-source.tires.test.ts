@@ -2,8 +2,9 @@
  * The tires on a kit-pack install (the footprint's `copies` is ONE print, 8) and on a seed install (the kit
  * total, 16): where the kit's plate says how often it is printed, both plan the same 16 tires and 901 g
  * (`arrangeFromSource`: a whole plate keeps the source's runs and its grams per run are shared out).
- * Where the kit's plate prints once ("all 16 on one plate") a kit-pack footprint still lays out its 8 and
- * the arranger has no way to know the total: see the report of the tires work, not pinned here.
+ * Where the kit's plate prints once ("all 16 on one plate") a kit-pack footprint alone still lays out its 8;
+ * planner 4 hands the arranger the kit total as well (`ArrangePart.kitTotal`, see
+ * `arrange.kit-total.test.ts` and `builds/tires-kit-total.test.ts`).
  */
 import { describe, expect, it } from 'vitest';
 import type { ArrangeInput, ArrangePart, ArrangeRole } from './arrange.ts';

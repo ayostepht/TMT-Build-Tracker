@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { MAX_PIECES, tickLoggedPieces } from '#lib/domain/actions.ts';
-import { copiesTotal, kitRunsBySlug } from '#lib/domain/copies-total.ts';
+import { copiesTotal } from '#lib/domain/copies-total.ts';
 import { readLegacyRuns, readLegacyState } from '#lib/domain/plate-pieces.ts';
 import { filterSteps } from '#lib/domain/assembly.ts';
 import { CUSTOM_SECTION, isCustomSource } from '#lib/domain/custom.ts';
@@ -35,6 +35,7 @@ import { buildAccess } from '../access';
 import { hardwareModelUrl } from '../models/hardware';
 import type { Db } from '../db';
 import { estimateArrangedPlates, loadTimeModel } from './time-model';
+import { kitRunsOf } from './kit-runs';
 import { loadProfileRows, resolveProfiles } from './part-profiles';
 import {
 	activity,
@@ -1056,28 +1057,6 @@ function loadHandoff(db: Db, buildId: string, canSeeContact: boolean): HandoffRe
 		updatedBy: h.updatedBy,
 		updatedAt: h.updatedAt ? h.updatedAt.toISOString() : null
 	};
-}
-
-/** Per part: the kit's own largest number of prints of a plate that holds only that part (all layouts). */
-function kitRunsOf(db: Db, templateId: string): Map<string, number> {
-	const rows = db
-		.select({
-			runs: templatePlates.runs,
-			perPartRuns: templatePlates.perPartRuns,
-			parts: templatePlates.parts
-		})
-		.from(templatePlates)
-		.where(eq(templatePlates.templateId, templateId))
-		.all();
-	for (const l of db
-		.select({ plates: templatePlateLayouts.plates })
-		.from(templatePlateLayouts)
-		.where(eq(templatePlateLayouts.templateId, templateId))
-		.all())
-		rows.push(
-			...l.plates.map((p) => ({ runs: p.runs, perPartRuns: !!p.perPartRuns, parts: p.parts }))
-		);
-	return kitRunsBySlug(rows);
 }
 
 /** The pieces of a part that is N identical copies ("Copy 1 of 16"): its own list, or N generated ones. */
