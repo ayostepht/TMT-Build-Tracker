@@ -3,6 +3,8 @@
  * `build_part_profiles` independently of the build's plate layout (see `domain/part-profile.ts`).
  */
 import { eq } from 'drizzle-orm';
+import { MAX_PIECES } from '#lib/domain/actions.ts';
+import { copiesTotal, kitRunsBySlug } from '#lib/domain/copies-total.ts';
 import {
 	learnPartProfiles,
 	meshVolume,
@@ -16,8 +18,14 @@ import type { StoredSummary } from '#lib/domain/threemf.ts';
 import type { PartDef, PartProfileInfo, PrintTemplateInfo } from '#lib/domain/types.ts';
 import type { PrintFootprint } from '#lib/domain/print-footprint.ts';
 import type { Db } from '../db';
-import { buildPartProfiles, templatePrintGeometry } from '../db/schema';
+import {
+	buildPartProfiles,
+	templatePlateLayouts,
+	templatePlates,
+	templatePrintGeometry
+} from '../db/schema';
 import { readPieceMesh } from '../print-geometry/store';
+import { SEED_NOTE } from '../seed/run';
 
 type Row = typeof buildPartProfiles.$inferSelect;
 
@@ -82,8 +90,39 @@ export function resolveProfiles(
 
 interface PieceVolume {
 	name: string;
+	/** The footprint's own `copies` of this piece (a seed row: the kit total, an imported row: ONE print). */
 	copies: number;
 	volume: number | null;
+	/**
+	 * Single-piece footprints only: how many of that piece the whole kit has (`copiesTotal`, the number
+	 * the build view shows: tires 16 on every install). Absent when the total is 1 or over `MAX_PIECES`.
+	 */
+	kitTotal?: number;
+}
+
+/**
+ * Per part: the kit's own largest number of prints of a plate that holds only that part (all layouts).
+ * Same rule as `kitRunsOf` in `builds/view.ts`, which feeds `copiesTotal` for the build view.
+ */
+function kitRunsOf(db: Db, templateId: string): Map<string, number> {
+	const rows = db
+		.select({
+			runs: templatePlates.runs,
+			perPartRuns: templatePlates.perPartRuns,
+			parts: templatePlates.parts
+		})
+		.from(templatePlates)
+		.where(eq(templatePlates.templateId, templateId))
+		.all();
+	for (const l of db
+		.select({ plates: templatePlateLayouts.plates })
+		.from(templatePlateLayouts)
+		.where(eq(templatePlateLayouts.templateId, templateId))
+		.all())
+		rows.push(
+			...l.plates.map((p) => ({ runs: p.runs, perPartRuns: !!p.perPartRuns, parts: p.parts }))
+		);
+	return kitRunsBySlug(rows);
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -95,16 +134,29 @@ export function pieceVolumes(
 	slugs: Set<string>
 ): Map<string, PieceVolume[]> {
 	const out = new Map<string, PieceVolume[]>();
+	const kitRuns = kitRunsOf(db, templateId);
 	for (const r of db
 		.select()
 		.from(templatePrintGeometry)
 		.where(eq(templatePrintGeometry.templateId, templateId))
 		.all()) {
 		if (!slugs.has(r.slug)) continue;
-		const fp = r.footprint as unknown as PrintFootprint;
+		const fp = r.footprint as unknown as PrintFootprint & { runs?: number | null };
+		const pieces = fp?.pieces ?? [];
+		// a single-piece part is N identical copies: count them as the build view does
+		const total =
+			pieces.length === 1
+				? copiesTotal({
+						copies: Number(pieces[0].copies ?? 1),
+						seed: r.sourceNote === SEED_NOTE,
+						runs: fp.runs,
+						kitRuns: kitRuns.get(r.slug)
+					})
+				: 1;
+		const kitTotal = total >= 2 && total <= MAX_PIECES ? total : undefined;
 		out.set(
 			r.slug,
-			(fp?.pieces ?? []).map((pc) => {
+			pieces.map((pc) => {
 				let volume: number | null = null;
 				if (pc.mesh) {
 					try {
@@ -114,7 +166,12 @@ export function pieceVolumes(
 						volume = null;
 					}
 				}
-				return { name: pc.name, copies: Math.max(1, pc.copies || 1), volume };
+				return {
+					name: pc.name,
+					copies: Math.max(1, pc.copies || 1),
+					volume,
+					...(kitTotal ? { kitTotal } : {})
+				};
 			})
 		);
 	}
@@ -173,11 +230,15 @@ export function learnFromSummary(db: Db, inp: LearnInput): LearnedProfile[] {
 		plates,
 		parts: inp.allParts.map((p) => {
 			const pieces = vols.get(p.slug);
+			// Pieces in ONE unit of the part. A part with no quantity that is N copies of one piece (the
+			// tires) is one unit of the kit total, whichever way its geometry row counts (seed: 16, kit
+			// pack: 8 per print): the slicer file's instances are divided by that total.
+			const total = p.qty == null && pieces?.length === 1 ? pieces[0].kitTotal : undefined;
 			return {
 				slug: p.slug,
 				role: p.role,
 				qty: p.qty,
-				piecesPerUnit: pieces?.length ? pieces.reduce((a, c) => a + c.copies, 0) : null
+				piecesPerUnit: total ?? (pieces?.length ? pieces.reduce((a, c) => a + c.copies, 0) : null)
 			};
 		}),
 		filamentMap: inp.filamentMap
