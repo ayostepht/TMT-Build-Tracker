@@ -332,6 +332,17 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   `attempts()` merges the follower rows of an expanded plate print. UI:
   `PlatePiecesSheet.svelte`; `piecesOffered(ctx, slug, plateNumber?)` and
   `PartPiecesAction`'s `plateNumber` scope the piece picker to the plate.
+- **Finished builds:** `domain/finished.ts` holds the one definition (`isFinishedBuild`:
+  phase `done` and nothing left to print) and the reopen rule (`shouldReopen`).
+  `reopenFinished` runs in `mutateBuild` and `mutateBuildSystem`, in the same change: a
+  `done` build that had nothing left and gets something to print returns to `printing`,
+  and the activity entry carries `reopened: true`. A build is never moved to `done`
+  automatically. `server/builds/list.ts` gives each row `BuildRow.finished`; `menuBuilds`
+  filters finished builds out before the limit of six.
+- **Job-only Now printing card:** `nowPrinting(view)` in `domain/now.ts` builds one card per
+  plate with a Printing part, plus one job-only card per plate in `view.liveJobPlates` that
+  has none. `NowCard.svelte` hides the state controls when `jobOnly` is set (progress,
+  camera, "Not this plate"). Spec: `e2e/now-job-split-plate.spec.ts`.
 
 ## Plates and 3MF (`plates-3mf`)
 
@@ -566,6 +577,13 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   checklist components by name, one to one; a piece whose copies span plates goes to the
   plate holding most), called from `writePlan(…, pieces?)` by `arrangeForPrinter`, the
   template-mode arrange and `autoRearrange`. Layout switches write `{}`.
+- **Kit totals and runs:** `storeExtractedParts` stores `runs` in the footprint from the
+  plate's "(PRINT X2)" hint (`PrintFootprint.runs?`); `kitRunsOf` in `builds/kit-runs.ts` is
+  the one reader. Planner version 4 plans a one-piece part without a quantity for its kit
+  total (`kitTotalsOf` in `arrange-plan.ts`), so a kit-pack install plans two plates of 8
+  tires. A stored version 2, version 3 or version-less arrangement is compared with the
+  planner that wrote it and is never flagged or rewritten; "Re-arrange plates" on the Files
+  tab applies the new plan.
 
 ## Printers and camera (`printers`)
 
@@ -781,6 +799,9 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   plate number (a plate with a split part plus other parts keeps `comps` null and marks the
   split part's pieces), `splitPlateBusy` (409 on link and expectation while another plate of
   the part is Printing or has a live job; automatic linking skips).
+- **One live job per printer:** `processStatus` closes every extra live `printer_jobs` row
+  of a printer and keeps the newest; the supervisor accepts a status only from the
+  printer's current connection.
 
 ## Design studio (`design-studio-ui`)
 
@@ -1157,6 +1178,10 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   `landing/next-up.ts`). `/builds` is "All builds" grouped by chapter.
 - Wizard blocks Files without a printer; `POST /api/builds` with a `designId` starts the
   wizard. Finish folds steps that were done when the page opened.
+- **Finished builds in the lists:** the layout load returns only unfinished builds for the
+  Builds menu; the team page keeps finished builds in a collapsed "Finished (n)" group and
+  "All builds" lists them after the active ones. The Help page has sections for a part on
+  several plates, the tires question and a plate's number of prints.
 
 ## Release and deployment (`release-pwa`)
 
@@ -1265,3 +1290,6 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   mode), `minFreeDiskBytes()` / `diskHasRoom()`, `WRITE_RATE_*`; all validated at boot.
 - CI: `npm audit --omit=dev --audit-level=high` in the test job; Dependabot (npm weekly,
   actions monthly).
+- The image sets `KEEP_ALIVE_TIMEOUT=130` (`HEADERS_TIMEOUT` stays at Node's default). E2E
+  GET and HEAD API requests retry on a connection reset; a vitest `globalSetup` gives each
+  run one temp root (`TMT_TEST_KEEP_TMP=1` keeps it).
