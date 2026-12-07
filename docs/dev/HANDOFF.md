@@ -73,7 +73,19 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   before merging; the maintainer set that up in-session. It is now a rule: `CLAUDE.md` "Several sessions:
   one coordinator, facilitators per task" (maintainer, 2026-12-07: the coordinator may start
   facilitator sessions itself; `.claude/settings.json` allows the session tools it needs).
-  No coordinator is active right now: a new session asks the maintainer for its role.
+  **A coordinator is active (2026-12-07):** the session titled "Coordinator review and
+  facilitator work", named by the maintainer; it announced itself to the always-on Unraid
+  session (title `unraid`; `CLAUDE.md` "The Unraid session") and tells it when an `edge`
+  image is ready. Facilitators it started, each on its own branch with one pull request into
+  `edge` to come, merged only on the coordinator's "go": "Self-hosted: one active job per
+  printer; stale status after a connection switch" (`server/printers/`), "Self-hosted: tire
+  totals in the arranger and stored runs in the footprint" (`domain/arrange*`,
+  `part-profiles.ts`, `server/print-geometry/`), "Self-hosted: split-part Now card gap,
+  second-plate job spec, Help text" (`server/builds/`, Now card, Help page) and "Self-hosted:
+  take the hosted edition's keep-alive, e2e read retry and test temp cleanup" (Dockerfile,
+  e2e fixtures, test temp root, `.prettierignore`). In the hosted repository: "Hosted: port
+  tire counts (self-hosted #167, #172)". A session that finds none of these running asks the
+  maintainer for its role.
 - **A part on two plates (2026-12-06).** The maintainer sliced Harness and Straps onto two
   plates. **Merged: #151** (c44c520, into `edge`; no migration): the Print tab by plate lists
   the part under every plate that holds it. On the test copy since r75. Left for #151: the port to the hosted

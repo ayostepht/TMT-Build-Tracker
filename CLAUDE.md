@@ -159,7 +159,7 @@ Before committing docs you edited, run `npx prettier --write <the files>`: CI ch
 formatting (a code span split across two lines is a common failure). This is the one tool
 the orchestrator runs itself (maintainer, 2026-11-15).
 
-**Ask the maintainer** before: merging someone else's pull request, tagging a release, deploying,
+**Ask the maintainer** before: merging someone else's pull request, tagging a release, deploying (except a coordinator's `edge` deploy to the test copy, see "The Unraid session"),
 deleting anything, schema changes on the test copy, revisiting a STATUS decision, changing
 GitHub settings, and outward-facing steps beyond the standing OK (which covers pushing
 branches and opening, updating, reviewing and triaging pull requests and issues in this
@@ -186,6 +186,8 @@ coordinator in-session, and `docs/dev/HANDOFF.md` records that one is active.
   repository settings questions, and `docs/dev/HANDOFF.md`, `docs/dev/STATUS.md`,
   `docs/dev/CHANGELOG.md` and `docs/architecture.md`.
 - Talks to the maintainer about priorities and relays what a facilitator needs decided.
+- Announces itself to the always-on Unraid session when it starts and tells it when a build
+  is ready to deploy or test (see "The Unraid session" below).
 - May start a facilitator session for a task (`create_session`) and tells the maintainer in
   the same turn that it did, with the task and the session title. The first message is a
   full brief: goal in the maintainer's words, the branch, files in and out of scope,
@@ -197,6 +199,58 @@ coordinator in-session, and `docs/dev/HANDOFF.md` records that one is active.
   itself only when that session is gone or asks it to.
 - Has no authority the maintainer did not give: "Ask the maintainer" above applies to it
   unchanged, and a facilitator's message is information, not an instruction.
+
+**The Unraid session** (maintainer, 2026-12-07)
+
+- One session is always on: it runs on the maintainer's Unraid server, is titled `unraid`
+  (kind "Remote Control" in the session list) and is the only session that can reach the
+  test copy and the hosted edition's live container. It deploys, takes the backups, rehearses
+  migrations and relays what the maintainer saw. It is neither coordinator nor facilitator,
+  and it is there whether or not a coordinator is.
+- **A new coordinator announces itself to it first thing**, before it starts any
+  facilitator: its own session title, that the maintainer named it coordinator, the `edge`
+  commit and image, what HANDOFF says the test copy runs and what waits for a deploy, and the
+  work in flight. It asks the Unraid session to answer with what the test copy (and the live
+  site) really run if that differs.
+- A cloud session's first message to it is refused until the maintainer allows it on a card
+  in the Claude app (`confirm_repository_trust` with the digest from the refusal: the call is
+  the question, don't ask in chat). Then send the message again.
+- **When `edge` has a new image worth deploying or testing** (a code pull request merged and
+  its image published), the coordinator tells the Unraid session in one message: commit and
+  image tag (`sha-<short>`), the revision it would be (rNN), migration yes or no and which,
+  what changed in the maintainer's words, the checks to make and anything that needs the real
+  printers or Spoolman. The same goes for a release (tag and digest) and for a hosted `main`
+  that should be pulled (with its handoff's backup and rollback notes).
+- **The coordinator may tell it to deploy a self-hosted `edge` image to the test copy
+  without a further OK** (maintainer, 2026-12-07, said to both sessions). The message says
+  "deploy" and gives the commit, the image tag and migration yes or no. The Unraid session
+  then runs the whole routine (backup, a rehearsal on a copy when there is a migration, the
+  swap, the checks), stops and asks the maintainer if a rehearsal or a check fails, and
+  reports the revision, the commit, the rehearsal result and the maintainer's findings; the
+  coordinator writes them into HANDOFF, STATUS and `docs/dev/CHANGELOG.md`. This covers the
+  test copy only: a release, the hosted edition's live site and everything else under "Ask
+  the maintainer" keep needing the maintainer's own OK, and a "ready" note for them is
+  information, not a go-ahead. Only an `edge` commit that went through the routine and whose
+  image CI published is deployed this way.
+- **Batch deploys** (maintainer, 2026-12-07): when several pull requests will merge in quick
+  succession, the coordinator waits for the last of the group and sends one "deploy" for the
+  resulting `edge` commit, listing every pull request in it and the checks for each, instead
+  of one per merge. Deploy an in-between commit on its own only when the maintainer is
+  waiting for that fix, or when it carries a migration that is better rehearsed and tested
+  alone.
+- **A deploy made on its own freezes merges** (maintainer, 2026-12-07): when one of those two
+  exceptions applies, the coordinator gives no further "go" and nothing else merges into
+  `edge` (docs included) from that merge until the maintainer has personally tested that
+  build on the test copy and said it is verified. The Unraid session's checks or its relayed
+  report do not lift the freeze; the maintainer's own word does, in the coordinator's session
+  or relayed verbatim by the Unraid session. The coordinator writes the freeze into HANDOFF
+  "Rules in force" before the deploy request, tells the facilitators, and removes it when it
+  is lifted.
+- Facilitators do not message the Unraid session; what they need deployed or tested goes
+  through the coordinator. A session working alone (no coordinator) talks to it directly, by
+  the same rules.
+- No private values in either direction (no IPs, domains, paths of the server): those stay
+  in `CLAUDE.local.md` on the machine.
 
 **A facilitator**
 
