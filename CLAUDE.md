@@ -238,6 +238,14 @@ coordinator in-session, and `docs/dev/HANDOFF.md` records that one is active.
   of one per merge. Deploy an in-between commit on its own only when the maintainer is
   waiting for that fix, or when it carries a migration that is better rehearsed and tested
   alone.
+- **A deploy made on its own freezes merges** (maintainer, 2026-12-07): when one of those two
+  exceptions applies, the coordinator gives no further "go" and nothing else merges into
+  `edge` (docs included) from that merge until the maintainer has personally tested that
+  build on the test copy and said it is verified. The Unraid session's checks or its relayed
+  report do not lift the freeze; the maintainer's own word does, in the coordinator's session
+  or relayed verbatim by the Unraid session. The coordinator writes the freeze into HANDOFF
+  "Rules in force" before the deploy request, tells the facilitators, and removes it when it
+  is lifted.
 - Facilitators do not message the Unraid session; what they need deployed or tested goes
   through the coordinator. A session working alone (no coordinator) talks to it directly, by
   the same rules.
