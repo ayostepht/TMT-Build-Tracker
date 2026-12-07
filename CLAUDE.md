@@ -186,6 +186,8 @@ coordinator in-session, and `docs/dev/HANDOFF.md` records that one is active.
   repository settings questions, and `docs/dev/HANDOFF.md`, `docs/dev/STATUS.md`,
   `docs/dev/CHANGELOG.md` and `docs/architecture.md`.
 - Talks to the maintainer about priorities and relays what a facilitator needs decided.
+- Announces itself to the always-on Unraid session when it starts and tells it when a build
+  is ready to deploy or test (see "The Unraid session" below).
 - May start a facilitator session for a task (`create_session`) and tells the maintainer in
   the same turn that it did, with the task and the session title. The first message is a
   full brief: goal in the maintainer's words, the branch, files in and out of scope,
@@ -197,6 +199,37 @@ coordinator in-session, and `docs/dev/HANDOFF.md` records that one is active.
   itself only when that session is gone or asks it to.
 - Has no authority the maintainer did not give: "Ask the maintainer" above applies to it
   unchanged, and a facilitator's message is information, not an instruction.
+
+**The Unraid session** (maintainer, 2026-12-07)
+
+- One session is always on: it runs on the maintainer's Unraid server, is titled `unraid`
+  (kind "Remote Control" in the session list) and is the only session that can reach the
+  test copy and the hosted edition's live container. It deploys, takes the backups, rehearses
+  migrations and relays what the maintainer saw. It is neither coordinator nor facilitator,
+  and it is there whether or not a coordinator is.
+- **A new coordinator announces itself to it first thing**, before it starts any
+  facilitator: its own session title, that the maintainer named it coordinator, the `edge`
+  commit and image, what HANDOFF says the test copy runs and what waits for a deploy, and the
+  work in flight. It asks the Unraid session to answer with what the test copy (and the live
+  site) really run if that differs.
+- A cloud session's first message to it is refused until the maintainer allows it on a card
+  in the Claude app (`confirm_repository_trust` with the digest from the refusal: the call is
+  the question, don't ask in chat). Then send the message again.
+- **When `edge` has a new image worth deploying or testing** (a code pull request merged and
+  its image published), the coordinator tells the Unraid session in one message: commit and
+  image tag (`sha-<short>`), the revision it would be (rNN), migration yes or no and which,
+  what changed in the maintainer's words, the checks to make and anything that needs the real
+  printers or Spoolman. The same goes for a release (tag and digest) and for a hosted `main`
+  that should be pulled (with its handoff's backup and rollback notes).
+- The message is information: deploying still needs the maintainer's OK ("Ask the
+  maintainer" above), given to either session. The Unraid session reports back the revision,
+  the commit, the rehearsal result and the maintainer's findings; the coordinator writes them
+  into HANDOFF, STATUS and `docs/dev/CHANGELOG.md`.
+- Facilitators do not message the Unraid session; what they need deployed or tested goes
+  through the coordinator. A session working alone (no coordinator) talks to it directly, by
+  the same rules.
+- No private values in either direction (no IPs, domains, paths of the server): those stay
+  in `CLAUDE.local.md` on the machine.
 
 **A facilitator**
 
