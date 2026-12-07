@@ -165,7 +165,7 @@ test('a part printed again brings the finished build back among the active ones'
 	await expect(page.getByTestId('finished-builds')).toHaveCount(1);
 	await expect(cardNamed(page, finished)).toBeHidden();
 
-	// What a maker does when a print turns out bad: the part goes back to Reprint. The phase stays `done`.
+	// What a maker does when a print turns out bad: the part goes back to Reprint. The build moves back to printing.
 	const r = await api(page, 'POST', `/api/builds/${finishedId}/parts/${reopenSlug}/status`, {
 		status: 'Reprint'
 	});
@@ -175,13 +175,73 @@ test('a part printed again brings the finished build back among the active ones'
 	await settled(page);
 	await expect(page.getByTestId('finished-builds')).toHaveCount(0);
 	await expect(cardNamed(page, finished)).toBeVisible();
-	await expect(cardNamed(page, finished)).toContainText('done');
+	await expect(cardNamed(page, finished)).toContainText('printing');
+	await expect(cardNamed(page, finished)).not.toContainText('done');
 
 	const panel = await openMenu(page);
 	await expect(panel.getByRole('link', { name: new RegExp(finished) })).toBeVisible();
 
 	await page.goto('/builds');
 	await expect(page.getByTestId('builds-finished-label')).toHaveCount(0);
+
+	await page.goto(`/builds/${finishedId}`);
+	await expect(page.getByTestId('build-phase')).toHaveText('printing');
+	await page.getByRole('link', { name: 'Activity', exact: true }).click();
+	await expect(page.locator('.activity')).toContainText('moved back to the printing phase');
+
+	// The Finish tab for the record (looked at once by hand; kept as a screenshot).
+	mkdirSync(SHOTS, { recursive: true });
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.goto(`/builds/${finishedId}/finish#handoff`);
+	await settled(page);
+	await page.screenshot({ path: `${SHOTS}/reopened-finish-tab-1440-light.png` });
+});
+
+test('undoing a print log on a finished build moves it back to printing', async ({ page }) => {
+	const chapterUrl = await newOwner(page, 'undo');
+	const name = `Undo chair ${stamp()}`;
+	const id = await createBuild(page, name);
+	type View = {
+		state: Record<string, unknown>;
+		plates: { number: number; perPartRuns?: boolean; parts: string[] }[];
+	};
+	const view = async () =>
+		(await (await api(page, 'GET', `/api/builds/${id}/view`)).json()) as View;
+	const plate = (await view()).plates.find((p) => !p.perPartRuns && p.parts.length >= 1)!;
+	const logged = await api(page, 'POST', `/api/builds/${id}/runs`, {
+		plateNumber: plate.number,
+		date: '2026-11-03',
+		result: 'Success',
+		grams: 10
+	});
+	expect(logged.status()).toBe(200);
+	const { id: runId } = (await logged.json()) as { id: string };
+	await printEverything(page, id);
+	await handOff(page, id);
+	await page.goto(chapterUrl);
+	await settled(page);
+	await expect(cardNamed(page, name)).toBeHidden();
+
+	const parts = plate.parts.map((slug) => ({
+		slug,
+		status: 'To print',
+		startedAt: null,
+		printedOn: null,
+		runEstSeconds: null,
+		comps: {}
+	}));
+	const undo = await api(page, 'POST', `/api/builds/${id}/runs/${runId}/undo`, { parts });
+	expect(undo.status()).toBe(200);
+
+	await page.goto(`/builds/${id}`);
+	await expect(page.getByTestId('build-phase')).toHaveText('printing');
+	await page.getByRole('link', { name: 'Activity', exact: true }).click();
+	await expect(page.locator('.activity')).toContainText('moved back to the printing phase');
+	await page.goto(chapterUrl);
+	await settled(page);
+	await expect(cardNamed(page, name)).toBeVisible();
+	await expect(page.getByTestId('finished-builds')).toHaveCount(0);
 });
 
 test('a user whose only build is finished sees "No builds in progress" and the group', async ({
