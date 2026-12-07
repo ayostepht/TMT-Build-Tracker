@@ -125,6 +125,25 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   author's grouping is dropped when 16 are expanded); the 21-plate reference on the real kit
   files was not re-run (no `KITPACK_DIR` in cloud sessions); the hosted edition needs the
   version bump and the stored-version compare ported together.
+- **Merged 2026-12-07: #190** (58f9537, no migration; on the test copy as r81, tested by the
+  maintainer: "confirmed and approved"): a build is "finished" when its phase is `done` and
+  nothing is left to print (`isFinishedBuild` in `domain/finished.ts`, `BuildRow.finished`);
+  it leaves the nav Builds menu (`menuBuilds` filters before the limit of six), sits in a
+  collapsed "Finished (n)" group on the workspace page and comes after the active builds on
+  "All builds". Left: `stats.ts` keeps its own `finished` flag; not ported to the hosted
+  edition. **In flight, same session ("Self-hosted: finished builds step back in the UI"):**
+  the maintainer decided that a `done` build with something left to print again moves its
+  phase back by itself, so the "done" badge goes; own `fix/…` pull request, `build-state`.
+- **Hosted, in flight 2026-12-07:** #69 merged (6a1441e: e2e in four shards and a docs-only
+  fast path, about 15 minutes instead of 33 to 40; the fast path is unproven until the first
+  docs pull request). #67 (chamber temperature in the Now printing panel; Klipper chamber
+  sensors under other names) and #68 (a split part's row shows its plate's own grams; the
+  Files tab counts pieces) are green with their "go", merging in that order. After them, one
+  session does two more pull requests: ticks set by a whole-plate log are recorded so that
+  deleting the log clears only those (maintainer's choice), then "Keep my plates" records
+  which pieces sit on which plate (maintainer approved; its pull request stays open for
+  screenshots). All four apply to the self-hosted edition and are not ported yet; the hosted
+  edition still needs #183, #186 and #190 from here.
 - **Hosted edition:** its #64 (port of #167 and #172, no migration) merged as fa6c6b8; its
   live site is still on the image before #58, so #58 to #61 (migration `0004`) and #64 wait
   for the maintainer's OK to pull.
