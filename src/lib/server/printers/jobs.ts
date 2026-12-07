@@ -67,9 +67,33 @@ export function activeJob(db: Db, printerId: string): JobRow | undefined {
 		.where(
 			and(eq(printerJobs.printerId, printerId), inArray(printerJobs.status, ['printing', 'paused']))
 		)
-		.orderBy(desc(printerJobs.startedAt))
+		.orderBy(desc(printerJobs.startedAt), desc(printerJobs.id)) // ids are random: arbitrary but stable on a tie
 		.limit(1)
 		.get();
+}
+
+/**
+ * One printer runs one job. Nothing in the schema stops a second live row, so the status
+ * processing closes any extra one (as cancelled, like a job that vanished) and keeps the
+ * newest, which `activeJob` returns. Synchronous, so no status can interleave with it.
+ */
+function closeExtraActive(db: Db, printer: PrinterRow, keep: JobRow, now: Date): boolean {
+	const extra = db
+		.select()
+		.from(printerJobs)
+		.where(
+			and(
+				eq(printerJobs.printerId, printer.id),
+				inArray(printerJobs.status, ['printing', 'paused']),
+				ne(printerJobs.id, keep.id)
+			)
+		)
+		.all();
+	// The status that closes an old job carries only that job's own progress: the current
+	// status (layer, elapsed time, file) describes the newest job, not this one.
+	for (const j of extra)
+		finishJob(db, printer, j, 'cancelled', { state: 'idle', progress: j.progress }, now);
+	return extra.length > 0;
 }
 
 function samePrinterBuild(view: BuildView, printer: PrinterRow): boolean {
@@ -713,6 +737,7 @@ export function processStatus(
 	if (!printer) return { changed: false };
 	let active = activeJob(db, printerId);
 	let changed = false;
+	if (active && closeExtraActive(db, printer, active, now)) changed = true;
 	const running = (s.state === 'printing' || s.state === 'paused') && !!s.fileName;
 
 	if (running) {

@@ -64,8 +64,24 @@ export class Supervisor {
 			return;
 		}
 		const conn: Conn = { handle, unsub: () => {}, lastWrite: 0, lastKey: '' };
-		conn.unsub = handle.status$((s) => this.onStatus(printerId, conn, s));
+		// Registered before subscribing: a handle replays its last status at once, and
+		// `onStatus` only accepts the printer's current connection.
 		this.conns.set(printerId, conn);
+		try {
+			conn.unsub = handle.status$((s) => this.onStatus(printerId, conn, s));
+		} catch (e) {
+			if (this.conns.get(printerId) === conn) this.conns.delete(printerId);
+			try {
+				handle.close();
+			} catch {
+				/* already failing */
+			}
+			console.error('[tmt] printer connect failed', row.name, maskSecrets(safeErrorText(e)));
+			return;
+		}
+		// A status replayed while subscribing can have disconnected this printer (row gone)
+		// while `unsub` was still the placeholder: release the real subscription now.
+		if (this.conns.get(printerId) !== conn) conn.unsub();
 	}
 
 	/**
@@ -91,6 +107,9 @@ export class Supervisor {
 	}
 
 	private onStatus(printerId: string, conn: Conn, s: PrinterStatus): void {
+		// A status from a connection that was replaced or closed (type switch, edit, delete) is
+		// dropped: it must not overwrite the row, feed the job lifecycle or reach open pages.
+		if (this.conns.get(printerId) !== conn) return;
 		try {
 			const now = Date.now();
 			const row = this.db
