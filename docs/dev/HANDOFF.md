@@ -188,60 +188,62 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Test copy: r86 = `edge` 2698929** (2026-12-08 09:30 UTC, `deploy-test` hook, health ok,
-   no migration, journal 8; digest `sha256:e23c76ba1f78…`; rollback: restore
-   `tmt-backup-pre-20261208-092952-2698929.db` and pin the r85 digest `sha256:05d790b6aad5…`).
-   Since r84: #221, #223 ("Not printing" names every plate of a split part), #224 (prompt
-   `docker stop`), #225 (source builds fetch the kit pack), #227 (piece ticks capped), #229
-   (chapter tabs at 360 px). For the maintainer to check, signed in: a split part under
-   "Not printing" reads "Plates 17 and 18"; the chapter tabs on a phone show Integrations
-   without scrolling. No merge freeze.
-2. **Planner prototype, for the maintainer's review, not to merge without it.** It is a stack of
-   draft pull requests into `edge`, to be reviewed and merged in this order:
-   - #222: the design (`docs/dev/plans/print-planner.md`; its section 6 lists the open
-     questions, and every recommended answer was taken).
-   - #228 (`feat/planned-printer`), Phase 1, with migration `0008_print_plan`. It adds:
-     - tables `build_plate_plans` and `build_plate_printer_figures`;
-     - the plan sheet and the planned-printer chip;
-     - a Print toolbar printer filter and Next-up lines per printer;
-     - the planned printer as a job-linking tie-break, preselected in "Start on printer".
-   - #231 (`feat/per-printer-times`), Phase 2: per-printer times and grams. A sliced file can
-     be uploaded "for another printer" and is matched to the build's plates by content, and a
-     time can be typed per printer.
-   - #232 (`feat/print-planner`), Phase 3:
-     - printer schedules ("When can someone be here?" on the workspace Printers page, stored
-       in the workspace settings, no migration);
-     - a pure greedy planner;
-     - a "Parts | Plan" view on the Print tab, with one card per printer, a 7-day lane chart
-       from 1440 px, "Accept plan" (`plan.apply`) and pins.
+1. **Test copy: r87 = `edge` a6465cf** (2026-12-08 18:29 UTC, `deploy-test` hook, health ok,
+   no migration, journal 8; digest `sha256:7b0e138706c5…`; rollback: restore
+   `tmt-backup-pre-20261208-182926-a6465cf.db` and pin the r86 digest `sha256:e23c76ba1f78…`).
+   What is new since r86:
+   - #234: marking a part Printed by any path (badge, part log, plate log, take-off) ticks
+     every piece through the `logTicks` record, and a plate printed N times ticks each print's
+     share.
+   - #235: a camera-address hint in the printer form for a Snapmaker U1 on paxx12 firmware
+     (plain Klipper option).
 
-   Every layer passed the verifier and a security review; Phase 3 had no findings. To try it
-   locally, check out `feat/print-planner` and run `npm run preview:demo`.
+   For the maintainer to check, signed in:
+   - tires or harness set to Printed with the badge reads 16/16 or 9/9;
+   - setting it back to To print clears those ticks.
 
-   Questions for the maintainer:
-   - #231: is matching file plates to build plates by content (with the plate number only as
-     a tie-break) right?
-   - Is the TPU default acceptable? It is a guess from a list of direct-drive models; an
-     unknown model stays eligible.
-   - Is the rule that a printer defers a plate to another only when that one is at least
-     5 min faster right?
-   - Should the Plan segment be hidden on workspaces with no printers (it is today)?
+   No merge freeze.
 
-   Phase 4 is not started: the Now card's "next on this printer" line, plan-aware Next-up and
-   per-printer pace.
+2. **Planner prototype, for the maintainer's review, not to merge without it.** It is a stack
+   of draft pull requests into `edge`, to be merged in order: #222 (design), #228 (Phase 1,
+   migration `0008_print_plan`), #231 (per-printer times) and #232 (`feat/print-planner`,
+   head 6e83ffe, migration `0009_filament_on_hand`).
 
-   New features start here and go to the hosted edition only on the maintainer's word
-   (maintainer, 2026-12-08).
+   The maintainer tried it in the local preview on 2026-12-08 and asked for more. All of it is
+   built on #232:
+   - date overrides on schedules and an availability calendar;
+   - a Next up strip on Print → Parts and a "plan has changed" note;
+   - one plan per workspace across builds, in priority order with gap-fill;
+   - filament awareness ("Not on hand" with a back-on date, and a waiting list per colour);
+   - a "Plan settings" dialog that holds everything except the plan itself;
+   - planning the whole build, with a 365-day safety cap;
+   - a visual timeline: a Gantt chart on desktop and day rows on phones.
+
+   Gate at 21912b2: full vitest, 64 e2e and a security review, which found no high or medium
+   issues; its two lows are fixed in 08388bc. Later commits passed each agent's own checks.
+   Run the verifier again before the drafts leave draft.
+
+   The preview runs from a worktree on the latest commit (`npm run preview:demo`, port 5200).
+
+   Open for the maintainer:
+   - #231's content matching;
+   - the TPU default list;
+   - the 5 min faster-printer threshold;
+   - the Next up height on phones;
+   - the attended-band contrast under bars on the phone timeline.
+
+   New features start here and go to the hosted edition only on the maintainer's word.
 
 3. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy). Hosted `main` is now
-   ba8115c, and these are waiting for the maintainer's OK to go live:
-   - #94: the coordinator hooks.
-   - #95: a printer never shows two running jobs (per-printer advisory lock).
-   - #96: ports of #223, #227 and #229.
-   - #97: graceful shutdown, ported from #224.
+   12a5e00. Waiting for the maintainer's OK to go live:
+   - #94: the coordinator hooks;
+   - #95: one live job per printer;
+   - #96: ports of #223, #227 and #229;
+   - #97: graceful shutdown;
+   - #98: printed ticks, a port of #234.
 
-   None of them has a migration. The READY block was given in the coordinator thread; the
-   image is `sha-ba8115c` and the rollback image is `sha-4da689c`.
+   None of them carries a migration. The image will be `sha-12a5e00`; the rollback image is
+   `sha-4da689c`.
 
 4. Release 0.10.1 is out (2026-12-08): tag `v0.10.1` on `main` ee0087b; `latest`, `0.10.1`,
    `0.10` share digest `sha256:6a65e6d1f793…`. Native arm64 runner dropped.
