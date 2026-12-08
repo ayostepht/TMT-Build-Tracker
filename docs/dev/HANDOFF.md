@@ -193,8 +193,12 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 6. Small, not started: a shutdown handler (#181's finding); the "Not printing (N)" list
    names only the first plate of a split part; the maintainer has not yet tried the job-only
    Now printing card of #183.
-7. For the maintainer's own word: a 0.10.1 release, a native arm64 runner, and branch
-   protection for the hosted repository's `main` (none at all today; proposed 2026-12-08).
+7. For the maintainer's own word: a 0.10.1 release, a native arm64 runner.
+8. Hosted `main` is protected since 2026-12-08 (maintainer: "your call"): pull request
+   required (0 approvals), rules apply to admins, `check, lint, unit`, `e2e` and
+   `docker build (no push)` required and up to date, no force-push or deletion. The hosted
+   `CLAUDE.md` still says docs may go straight to `main`: fix it in a docs pull request
+   there once the #186 port no longer uses the hosted clone.
 
 ## Notes for the next orchestrator and its agents
 
