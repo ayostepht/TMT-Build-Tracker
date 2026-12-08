@@ -190,7 +190,7 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 1. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy, 2026-12-08 04:35 UTC;
    #89 planner version 4 since the eighteenth, #91 camera-streamer MJPEG; rollback
-   `sha-c0d273b`). The maintainer's signed-in checks of both are not reported yet. The
+   `sha-c0d273b`). The maintainer tested both signed in on 2026-12-08: "it all passes". The
    coordinator hooks are being ported there (branch `chore/coordinator-hooks`).
 2. Test copy: r84 = `edge` 6c8a874 (#211, verified by the maintainer; digest
    `sha256:2e7b9815e460…`); no pull request open here; no merge
