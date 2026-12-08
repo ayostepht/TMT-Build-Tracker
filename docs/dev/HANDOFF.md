@@ -66,8 +66,8 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   0007 rehearsed on a copy of the real database); the hosted edition needs #155, #160 and #162 ported (#151 is there as
   its #57).
 - **Sessions may message each other without a prompt (maintainer, 2026-12-06).**
-  `.claude/settings.json` allows `mcp__claude-code-remote__send_message` (and `npm run lint`)
-  for sessions started after it reached `edge`. On 2026-12-06 one session coordinated (merge
+  `.claude/settings.json` allowed the cloud `mcp__claude-code-remote__send_message` then;
+  since 2026-12-07 it allows the T3 Code thread tools instead (see Notes). On 2026-12-06 one session coordinated (merge
   order, releases, CI, these docs) and the fix sessions (tires, lost ticks, the hosted port,
   the Unraid session that deploys and relays the maintainer's tests) reported to it and asked
   before merging; the maintainer set that up in-session. It is now a rule: `CLAUDE.md` "Several sessions:
@@ -75,14 +75,15 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   facilitator sessions itself; `.claude/settings.json` allows the session tools it needs).
   **No coordinator is active (since 2026-12-07, evening).** The last one, the session titled
   "Repository handoff coordination", closed its work on the maintainer's word; both of its
-  facilitator sessions are finished. It had not taken the trust card, so its facilitators
-  could message it and check-ins woke it. The next coordinator is a new session that the
-  maintainer names; it does not take the card and writes a HELLO block first. Maintainer's rules of 2026-12-07, all in
-  `CLAUDE.md` "The Unraid session": cloud sessions no longer message the always-on Unraid
-  session and never ask for the trust card; the coordinator writes HELLO, DEPLOY and READY
-  blocks that the maintainer pastes there, and the Unraid session answers with a REPORT
-  block; a pasted DEPLOY for `edge` to the test copy needs no further OK; deploys are
-  batched; a deploy made on its own freezes merges until the maintainer has tested it.
+  facilitator sessions are finished. The next coordinator is a new local session in T3 Code
+  that the maintainer names; it calls the deployer's `status` hook first. Maintainer's rules
+  of 2026-12-07, all in `CLAUDE.md` "Deploying to the test copy" and "The Unraid session"
+  (rewritten for T3 Code the same day): test-copy deploys go through the deployer hooks, and
+  a coordinator's deploy of `edge` there needs no further OK; a migration is rehearsed first;
+  rollback is the maintainer's call; deploys are batched; a deploy made on its own freezes
+  merges until the maintainer has tested it. The always-on Unraid session is reached only
+  through the maintainer, with READY, TASK and REPORT blocks, for the live site and what the
+  hooks can't do.
 - **Merged 2026-12-07, facilitator pull requests (no migration in any; `edge` de4897d, image
   `sha-de4897d`; on the test copy as r79 since 2026-12-07 03:03 UTC, one batched deploy; the maintainer's signed-in checks of #180, #182 and #183 are not reported yet):**
   - **#180** (0245293): `storeExtractedParts` stores `runs` in the footprint from the plate's
@@ -159,8 +160,9 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 1. **A new coordinator session**, a local one on the maintainer's Mac (see Notes), named by
    the maintainer: it reads this file and the
-   hosted repository's handoff, does not take the trust card and writes a HELLO block for
-   the Unraid session in its first reply. No facilitator is running and nothing is in
+   hosted repository's handoff and calls the deployer's `status` hook before anything else
+   (`CLAUDE.md` "Deploying to the test copy"; the maintainer gives the token through T3's
+   secret prompt). No facilitator is running and nothing is in
    flight in either repository.
 2. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`),
    verified by the maintainer; nothing waits for a deploy; no merge freeze; no pull request
@@ -208,11 +210,14 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   - Briefs say "the maintainer's Mac": native Node, the e2e lock on `node_modules/.e2e.lock`.
   - The maintainer reviews user-visible changes in the local preview (`npm run preview:demo`)
     before the merge again, as `CLAUDE.md` says for a session on the Mac.
-  - The coordinator and facilitator rules were written with cloud session tools
-    (`create_session`, `send_message`). Check at the start whether the local session has
-    them; without them a session works alone as both roles and uses subagents and
-    worktrees for parallel work. The Unraid session is still reached only through the
-    maintainer, with the blocks in `CLAUDE.md`.
+  - Sessions run in T3 Code. The coordinator and facilitator rules in `CLAUDE.md` use its
+    tools since 2026-12-07: `delegate_task` (in a worktree) starts a facilitator, its final
+    reply comes back to the coordinator, `t3_thread_read` / `t3_thread_send` reach a running
+    one, and `watch_pull_request` wakes the coordinator when checks finish.
+    `.claude/settings.json` allows those tools in both repositories (the cloud `claude-code-remote` list is gone).
+  - Test-copy deploys go through the deployer hooks, called from the Mac over Tailscale or
+    the LAN, not through the Unraid session; the Unraid session is still reached only through
+    the maintainer, for the live site and anything the hooks can't do.
   - A local session can push to any branch: keep to topic branches and pull requests, and
     never push to `edge` or `main` directly except docs under `docs/dev/` where the rules
     allow it.
