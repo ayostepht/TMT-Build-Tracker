@@ -160,6 +160,9 @@ test('Not on hand on the Filament card holds the prints that need it; the list t
 		(page.viewportSize()?.width ?? 0) < 900
 	)
 		await tile.locator('.ft-head').click();
+	// Desktop keeps the row compact: the control opens from a small "Not on hand…" button.
+	if (await tile.getByTestId('on-hand-open').count())
+		await tile.getByTestId('on-hand-open').click();
 	await expect(tile.getByText("The plan skips prints that need it until it's back.")).toBeVisible();
 	await tile.getByTestId('on-hand-toggle').check();
 	await expect(tile.getByTestId('on-hand-date')).toBeVisible();
