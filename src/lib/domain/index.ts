@@ -21,3 +21,4 @@ export * from './stats.ts';
 export * from './custom.ts';
 export * from './plate-pieces.ts';
 export * from './plate-sig.ts';
+export * from './plate-time-on.ts';

@@ -215,6 +215,19 @@ export interface Plate {
 	plannedPrinterId?: string | null;
 	/** Phase 3: the planner may not move this assignment. */
 	plannedPinned?: boolean;
+	/** Phase 2: this plate's time and grams as sliced for a given printer, by workspace printer id (own-workspace printers only). */
+	printerFigures?: Record<string, PlatePrinterFigure>;
+}
+
+/** What one printer needs for one run of a plate (a slice for that printer, or typed). Null = unknown. */
+export interface PlatePrinterFigure {
+	estSeconds: number | null;
+	grams: number | null;
+	/** Grams per run by role key. */
+	filamentGrams: Record<string, number>;
+	/** 'file' = read from an upload for that printer, 'user' = typed. */
+	source: 'file' | 'user';
+	fileName: string | null;
 }
 
 /** Where a grams figure comes from. 'slice' = learned from the build's own slice (print template). */

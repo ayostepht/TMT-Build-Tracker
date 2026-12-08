@@ -861,6 +861,14 @@ export const setPrinter = (
 export const assignPlanned = (id: string, plates: number[], printerId: string | null) =>
 	call('PUT', `${b(id)}/plan/assign`, { plates, printerId });
 
+/** Type a plate's time (seconds) and/or grams on one workspace printer; `seconds: null` clears it. Allowed while printing. */
+export const setPrinterTime = (
+	id: string,
+	plate: number,
+	printerId: string,
+	figure: { seconds?: number | null; grams?: number | null }
+) => call('PUT', `${b(id)}/plates/${plate}/printer-time`, { printerId, ...figure });
+
 /** Arrange the build's plates for its printer; `confirm` answers the 409 `build-started` prompt (also converts plate logs). */
 export const arrangePlates = (id: string, confirm = false) =>
 	call<{

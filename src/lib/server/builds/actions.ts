@@ -67,6 +67,7 @@ import { isPersonalOrg } from '../teams';
 import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
 import { assignPlan } from './plan';
+import { figureSecondsFor, setPlateTime } from './plan-figures';
 import { REOPEN_PHASE, shouldReopen } from '#lib/domain/finished.ts';
 import { mergePieceTick } from '#lib/domain/piece-ticks.ts';
 import { carryLogTicks } from '#lib/domain/log-ticks.ts';
@@ -892,8 +893,13 @@ function runOutcome(
 			note: typeof body.note === 'string' ? body.note.slice(0, 2000) : ''
 		};
 		const targets = runTargets(view, input);
+		// The run's planned time: the live job's, else (a whole-plate print on a named workspace printer)
+		// that printer's own figure for the plate, so pace compares like with like.
 		const plannedSeconds =
-			targets.map((s) => view.state[s]?.runEstSeconds).find((v): v is number => !!v) ?? null;
+			targets.map((s) => view.state[s]?.runEstSeconds).find((v): v is number => !!v) ??
+			(plateNumber !== null && !partSlug && !comps
+				? figureSecondsFor(view, plateNumber, input.printer)
+				: null);
 		const live = livePrintingSlugs(tx, buildId);
 		const insert = (r: PrintRunInput, estSeconds: number | null): string => {
 			assertRunRoom(tx, buildId);
@@ -1613,6 +1619,24 @@ export function assignPlanned(db: Db, buildId: string, userId: string, body: unk
 		const done = assignPlan(tx, view, userId, now, body);
 		if (!done) return { kind: 'plan.assign', skip: true };
 		return { kind: 'plan.assign', payload: { ...done } };
+	});
+}
+
+/**
+ * `PUT /plates/[number]/printer-time`: a typed time and/or grams of one plate on one workspace printer
+ * (`seconds: null` clears it). Never replaces plates, so allowed while printing; drafts are refused.
+ */
+export function setPlanTime(
+	db: Db,
+	buildId: string,
+	userId: string,
+	plateNumber: number,
+	body: unknown
+): void {
+	mutateBuild(db, buildId, userId, (tx, view, now) => {
+		const done = setPlateTime(tx, view, now, plateNumber, body);
+		if (!done) return { kind: 'plan.time', skip: true };
+		return { kind: 'plan.time', payload: { ...done } };
 	});
 }
 

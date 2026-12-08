@@ -322,6 +322,26 @@ function describeKind(a: ActivityItem, view: Names): string {
 			if (p.cleared === true || !printer) return `${who} cleared the planned printer of ${what}`;
 			return `${who} planned ${what} for ${printer}`;
 		}
+		case 'plan.time': {
+			const n = num(p.plate);
+			const label = n !== null ? plateRef(n) : 'a plate';
+			const printer = str(p.printer) ?? 'a printer';
+			const s = num(p.seconds);
+			const g = num(p.grams);
+			if ('seconds' in p && s === null && !('grams' in p && g !== null))
+				return `${who} cleared the time of ${label} on ${printer}`;
+			const bits = [
+				s !== null ? `time on ${printer} to ${fmtHM(s)}` : '',
+				g !== null ? `weight on ${printer} to ${fmt(g)} g` : ''
+			].filter(Boolean);
+			return `${who} set ${label}'s ${bits.join(' and its ') || `time on ${printer}`}`;
+		}
+		case 'plan.figures': {
+			const printer = str(p.printer) ?? 'a printer';
+			const file = str(p.fileName);
+			const n = num(p.plates) ?? 0;
+			return `${who} added times for ${printer}${file ? ` from ${file}` : ''} (${n} plate${n === 1 ? '' : 's'})`;
+		}
 		case 'plates.arrange': {
 			const n = num(p.convertedRuns) ?? 0;
 			return `${who} arranged the plates for ${str(p.printer) ?? 'the printer'} (${num(p.plates) ?? 0} plates)${n ? ` and converted ${n} print log${n === 1 ? '' : 's'} to part logs` : ''}`;

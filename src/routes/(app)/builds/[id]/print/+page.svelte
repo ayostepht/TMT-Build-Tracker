@@ -7,6 +7,7 @@
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
 	import PartRow from '#lib/components/PartRow.svelte';
 	import PlateTime from '#lib/components/PlateTime.svelte';
+	import { plateForPlanned } from '#lib/domain/plate-time-on.ts';
 	import PlateGrams from '#lib/components/PlateGrams.svelte';
 	import PlateControl from '#lib/components/PlateControl.svelte';
 	import PlateRuns from '#lib/components/PlateRuns.svelte';
@@ -184,11 +185,9 @@
 
 {#snippet startFor(key: string)}
 	{@const pl = ctx.view.plates.find((p) => String(p.number) === key)}
-	{#if pl}<PlateGrams plate={pl} /><PlateTime plate={pl} /><PlateRuns plate={pl} /><PlateControl
+	{#if pl}<PlateGrams plate={pl} /><PlateTime plate={plateForPlanned(pl)} /><PlateRuns
 			plate={pl}
-			plan
-			badge={!isSoloPlate(pl)}
-		/>{/if}
+		/><PlateControl plate={pl} plan badge={!isSoloPlate(pl)} />{/if}
 	{#if histCount(key)}
 		<button
 			class="btn sm ghost"

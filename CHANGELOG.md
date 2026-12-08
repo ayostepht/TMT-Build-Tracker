@@ -8,7 +8,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Added
 
-- **Plan which printer a plate will go on.** In a plate's status menu, "Plan for printer…" lets you pick one of your team's printers (including printers you only keep a name for). The plate then shows "→ printer name" next to its status, and the Print tab has a new Printer filter (all printers, one printer, or plates nobody planned yet), so each maker can look at just their own printer's plates. It is only a plan for your team: nothing is sent to a printer, and you can still print any plate anywhere.
+- **Plan which printer a plate will go on.** In a plate's status menu, "Plan for printer…" lets you pick one of your team's printers (including printers you only keep a name for). The plate then shows "→ printer name" next to its status, and the Print tab has a new Printer filter (all printers, one printer, or plates nobody planned yet), so each maker can look at just their own printer's plates. It is only a plan for your team: nothing is sent to a printer, and you can still print any plate anywhere. A plate can also carry its own print time and weight for each printer (for printers that slice differently); the plate then shows its planned printer's time.
 
 ### Fixed
 

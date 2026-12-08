@@ -30,17 +30,18 @@ export function workspacePrinters(db: Db, organizationId: string): PlanPrinter[]
 }
 
 type PlanRow = { plateSig: string; plateNumber: number; printerId: string; pinned: boolean };
+type SigRow = { plateSig: string; plateNumber: number };
 
 /**
  * Which stored row belongs to which current plate: the row with the plate's own number wins, then
  * leftover rows of the same signature in number order. Returns plate number -> row.
  */
-export function matchPlanRows(
+export function matchPlanRows<R extends SigRow = PlanRow>(
 	plates: Pick<Plate, 'number' | 'parts' | 'runs' | 'perPartRuns' | 'partPieces'>[],
-	rows: PlanRow[]
-): Map<number, PlanRow> {
-	const out = new Map<number, PlanRow>();
-	const used = new Set<PlanRow>();
+	rows: R[]
+): Map<number, R> {
+	const out = new Map<number, R>();
+	const used = new Set<R>();
 	const sigOf = new Map(plates.map((p) => [p.number, plateSig(p)]));
 	for (const p of plates) {
 		const row = rows.find((r) => r.plateSig === sigOf.get(p.number) && r.plateNumber === p.number);
