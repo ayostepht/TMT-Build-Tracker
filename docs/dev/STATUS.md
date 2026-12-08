@@ -1,10 +1,10 @@
 # Project status
 
-_Last updated: 2026-12-07 (0.10.0 is the published release: tag `v0.10.0` on `main` 085b841,
+_Last updated: 2026-12-08 (0.10.0 is the published release: tag `v0.10.0` on `main` 085b841,
 image run 47676543213 passed on its first attempt, and `latest`, `0.10.0` and `0.10` share one
 digest, `sha256:2295f5…`, amd64 and arm64, checked anonymously 2026-12-06; item 0 below describes
-0.10.0 and the release routine; `edge` is the default branch; the test copy is on r78 =
-`edge` b827774, the 0.10.0 app code plus #167, #168 and #172, since 2026-12-07)._
+0.10.0 and the release routine; `edge` is the default branch; the test copy is on r83 =
+`edge` 185f397 since 2026-12-08)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -263,6 +263,11 @@ plates, no warnings, export guard clean; 457.5 h from the maintainer's sliced fi
 
 Route each to the agent named in brackets.
 
+- **Hosted ports #205 to #208** (2026-12-08, on the test copy since r83; no migration).
+  Open: cap `log:<i>` record indexes at the part's piece count when a build loads (security
+  low, optional) [build-state]; a permanent e2e for the Files tab `plate-pieces` count
+  [e2e-playwright]; the unused `CHAMBER_OBJECT` export stays (tests use it) [printers]; none
+  of the four was tried on a real printer or with a real sliced file.
 - **Finished builds** (#190, 2026-12-07, on the test copy since r81) [app-shell]: a build is
   finished when its phase is `done` and nothing is left to print (`isFinishedBuild`,
   `BuildRow.finished`); it leaves the nav Builds menu, sits in a collapsed "Finished (n)" group

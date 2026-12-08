@@ -343,6 +343,14 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   plate with a Printing part, plus one job-only card per plate in `view.liveJobPlates` that
   has none. `NowCard.svelte` hides the state controls when `jobOnly` is set (progress,
   camera, "Not this plate"). Spec: `e2e/now-job-split-plate.spec.ts`.
+- **Log ticks (#208):** a whole-plate Success log records the pieces it newly ticked as
+  `log:<i>` = true keys inside `build_parts.comps` (`domain/log-ticks.ts`: `splitLogTicks`,
+  `joinLogTicks`, `carryLogTicks`, `withoutLogTicks`); `loadBuildView` splits them into
+  `PartState.logTicks`, so nothing else sees them as pieces. Deleting the log, editing it to
+  Failed or a hand To print clears exactly those; a patch that writes `comps` without
+  `logTicks` ends the record. Rows written before have none. An older image ignores the keys.
+- **Split part row grams (#207):** `partRowGrams` in `domain/accounting.ts` gives the weight
+  `PartRow` shows (bases `part`, `plate`, `plate-share` marked `~`, `pieces`).
 
 ## Plates and 3MF (`plates-3mf`)
 
@@ -584,6 +592,16 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   tires. A stored version 2, version 3 or version-less arrangement is compared with the
   planner that wrote it and is never flagged or rewritten; "Re-arrange plates" on the Files
   tab applies the new plan.
+- **Files tab pieces count (#207):** `build/plate-pieces-label.ts` adds "n/16 pieces" on a
+  tires-only plate and "n of y pieces" on a plate holding only a split part to the
+  `PlatesPanel` heading (`plate-pieces`); hidden on drafts.
+- **"Keep my plates" pieces (#206):** the upload review offers a pieces list for a
+  multi-piece part on two or more of the build's own plates (`keepPlatePieces`,
+  `matchedPlates`, `matchesOwnPlate` in `domain/upload-pieces.ts`); after the confirm tick,
+  `recordKeptPieces` in `applyUpload` writes `part_pieces` under the build lock, never with
+  `arrange`, and refuses the whole upload for a part it may not change (Printing, Printed,
+  live job, ticks, print logs, log ticks). `ApplyResult.pieceParts`; the `plates.template`
+  activity names the count.
 
 ## Printers and camera (`printers`)
 
@@ -802,6 +820,11 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
 - **One live job per printer:** `processStatus` closes every extra live `printer_jobs` row
   of a printer and keeps the newest; the supervisor accepts a status only from the
   printer's current connection.
+- **Chamber temperature (#205):** `PrinterLive.svelte` shows "Chamber NN°" after Bed for any
+  adapter that reports one. Moonraker picks one chamber object from the object list
+  (`pickChamberObject`: name, then kind, then alphabetical; names capped and limited to plain
+  characters), subscribes only to its temperature and resets the choice on a refusal or
+  reconnect.
 
 ## Design studio (`design-studio-ui`)
 

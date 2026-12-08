@@ -77,9 +77,12 @@ work lands:
   only `sha-<short>` from a push to `main`, and `latest` plus `X.Y.Z` / `X.Y` only from a
   release tag `vX.Y.Z`. Tagging a release is the maintainer's call. Testers run `latest`;
   `edge` and `main` may be ahead of it.
-- **The maintainer reviews user-visible changes** in the local preview
-  (`npm run preview:demo`, see `docs/dev/dev-environments.md`) when the session is on the
-  Mac, and on the `edge` image on Unraid after the merge into `edge` otherwise.
+- **The coordinator signs off screenshots** (maintainer, 2026-12-08: "I don't need to okay
+  screenshots unless there is a major UI change"). The coordinator (or a session working
+  alone) looks at the desktop and phone screenshots and merges; only a major UI change (a new
+  screen, a reworked layout or flow) waits for the maintainer, who then reviews it in the
+  local preview (`npm run preview:demo`, see `docs/dev/dev-environments.md`) or from the
+  screenshots. Small tweaks follow after the merge.
 - **The test copy runs published images**, not local builds: deploy `sha-<short>` or
   `edge` of the merged commit after the usual backup and rehearsal.
 - **Released migrations are frozen.** Never edit, squash or renumber a migration that is

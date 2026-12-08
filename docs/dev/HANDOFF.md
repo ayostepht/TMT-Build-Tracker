@@ -12,11 +12,30 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 - Pull request and issue text: no internal process notes; footer on GitHub comments.
 - Run `npx prettier --write` on edited docs before committing. Docs-only pull requests take
   the CI fast path (~35 s).
-- Ask questions in-session with a recommended option first; show screenshots before a UI
-  pull request.
+- Ask questions in-session with a recommended option first. Screenshots: the coordinator
+  signs them off and merges; only a major UI change waits for the maintainer (maintainer,
+  2026-12-08; `CLAUDE.md` "The coordinator signs off screenshots").
 
 ## State
 
+- **Ports from the hosted edition, merged 2026-12-08 (no migration in any; on the test copy
+  as r83 = `edge` 185f397 since 02:15 UTC, one batched deploy; the maintainer's checks are
+  not reported yet):**
+  - **#205** (7fbbb3c; hosted #67): the Now printing panel shows "Chamber NN°" for every
+    adapter that reports one; Moonraker picks one chamber object (`pickChamberObject`: name,
+    then kind, then alphabetical). Not run against a real printer.
+  - **#206** (9e84149; hosted #77): "Keep my plates" can record which pieces of a part sit
+    on which plate after the maker confirms the list (`recordKeptPieces` in `applyUpload`,
+    `keepPlatePieces` / `matchedPlates` in `domain/upload-pieces.ts`).
+    `e2e/keep-plates-pieces.spec.ts`. Not tried with a real sliced file.
+  - **#207** (d1ee6f5; hosted #68): a split part's row shows its plate's own grams
+    (`partRowGrams`); the Files tab plate heading counts pieces (`plate-pieces`). No
+    permanent e2e for the heading count yet.
+  - **#208** (185f397; hosted #72): a whole-plate Success log records the pieces it ticked
+    as `log:<i>` keys in `build_parts.comps` (`domain/log-ticks.ts`, `PartState.logTicks`),
+    so deleting it, changing it to Failed or a hand To print clears exactly those; "Keep my
+    plates" leaves such a part alone again. Security review: one low, open (record indexes
+    are not capped at the part's piece count; no request can grow it).
 - **CI is faster (2026-12-06, maintainer: "it takes forever from PR > image"). Merged: #169**
   (3b85fe2, into `edge`). e2e runs as four shards (`e2e-shard (N/4)`, about 11 minutes instead
   of 42; the job named `e2e` is the summary and the required check). A push to `edge` skips
@@ -151,22 +170,19 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   and #81 and #82
   confirmed by the maintainer signed in);
   nothing waits to be pulled. No pull request is open there and no facilitator is running. #67, #68, #72
-  and #77 apply to the self-hosted edition and their ports are in flight (Next step 1); the hosted edition still
+  and #77 apply to the self-hosted edition and are ported here as #205 to #208; the hosted edition still
   needs #186 from here and a one-live-job guard of its own. The maintainer said no to
   starting the #186 port on 2026-12-07: it waits for their word.
 
 ## Next step
 
-1. **Ports from the hosted edition in flight** (maintainer, 2026-12-08), one facilitator
-   each, each its own pull request into `edge`: hosted #67 (chamber temperature, branch
-   `port/hosted-67-chamber-temp`); hosted #68 then #72 (split part grams and pieces count,
-   then log ticks; branches `port/hosted-68-split-part-grams`, `port/hosted-72-log-ticks`;
-   #72 starts after #68 merges); hosted #77 ("Keep my plates" pieces, branch
-   `port/hosted-77-keep-plates-pieces`). Merges go one at a time on the coordinator's "go";
-   one batched test-copy deploy after the last.
-2. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`; `status` hook 2026-12-08: running, 8 migrations, health ok, container restarted 2026-12-07 23:43 UTC on the same image),
-   verified by the maintainer; nothing waits for a deploy; no merge freeze; port pull requests
-   open here as above.
+1. **The maintainer checks r83 signed in:** the chamber line on a live print; a split
+   part's row grams and the Files tab pieces count; "Keep my plates" with the pieces list on
+   a re-upload; delete a whole-plate Success log and see its ticks cleared while hand ticks
+   stay.
+2. Test copy: r83 = `edge` 185f397 (image `sha-185f397`, digest `sha256:f2be945fb092…`;
+   backup `tmt-backup-pre-20261208-021455-185f397.db`); no pull request open here; no merge
+   freeze.
 3. Hosted: nothing waits to be pulled or merged; its #81 and #82 are confirmed by the
    maintainer.
 4. Ports, each its own pull request and facilitator: to the hosted edition #186 (version
