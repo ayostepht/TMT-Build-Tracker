@@ -1,10 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-08 (0.10.0 is the published release: tag `v0.10.0` on `main` 085b841,
-image run 47676543213 passed on its first attempt, and `latest`, `0.10.0` and `0.10` share one
-digest, `sha256:2295f5…`, amd64 and arm64, checked anonymously 2026-12-06; item 0 below describes
-0.10.0 and the release routine; `edge` is the default branch; the test copy is on r83 =
-`edge` 185f397 since 2026-12-08)._
+_Last updated: 2026-12-08 (0.10.1 is the published release: tag `v0.10.1` on `main` ee0087b; item 0 below describes it, 0.10.0 and the release routine; `edge` is the default branch; the test copy is on r84 = `edge` 6c8a874)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -13,7 +9,15 @@ done. Keep it under ~150 lines.
 
 ## Pick up here
 
-0. **0.10.0 released (2026-12-06).** `main` 085b841 (merge commit of #163, promote of `edge`
+0. **0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
+   0dba506; release pull request #218); tag `v0.10.1`, created by the maintainer from the
+   release form. `latest`, `0.10.1` and `0.10` share digest `sha256:6a65e6d1f793…` (amd64 and
+   arm64). No migration (journal still 0000–0007); frozen fixture `fixtures/v0.10.1/` (a copy
+   of `v0.10.0`'s chain). Contents since 0.10.0: #167, #168, #172, #180 to #183, #186, #190,
+   #192, #205 to #208, #211 (tires, split parts, finished builds, Now printing, chamber
+   temperature, camera-streamer MJPEG, proxy keep-alive). The native arm64 runner is dropped
+   (maintainer, 2026-12-08).
+   **0.10.0 released (2026-12-06).** `main` 085b841 (merge commit of #163, promote of `edge`
    06a0317); tag `v0.10.0` on 085b841, created by the maintainer from the release form with
    Target `main`. Image run 47676543213: `latest`, `0.10.0` and `0.10` share one digest
    (`sha256:2295f5…`, checked anonymously 2026-12-06). `sha-085b841` has another digest
@@ -524,8 +528,7 @@ Route each to the agent named in brackets.
   part of the proof that lets a push to `edge` skip e2e: renaming it makes every `edge` push
   run the shards (safe, slower). The specs passed split in four without changes (392 passed,
   0 failed, 0 retried). Measured on #169 and #172: pull request checks about 12 min, image 6
-  min after the merge, the proof held both times. To do: native arm64 runner for the image
-  build.
+  min after the merge, the proof held both times. Native arm64 runner for the image build: dropped (maintainer, 2026-12-08).
 - **r48 checks** (2026-11-12, copy of live data, simulated printer; shots in
   `data/r48-check/shots/` on Unraid). Failed [build-state]: Printed → the log sheet
   prefills "Filament used (g)" with the slicer's fractional grams (e.g. 162.52) but the
