@@ -247,6 +247,54 @@ describe('command detection', () => {
 		test(`blocks: ${cmd}`, () => assert.notEqual(coordinatorOnlyAction(cmd), null));
 	}
 
+	const docWrites = [
+		'echo x > docs/dev/HANDOFF.md',
+		'echo x >> docs/dev/STATUS.md',
+		'echo x >docs/dev/CHANGELOG.md',
+		'printf "%s" x 1>> ./docs/dev/STATUS.md',
+		'cd /repo && cat <<EOF > docs/dev/HANDOFF.md',
+		'echo x | tee docs/dev/HANDOFF.md',
+		'echo x | tee -a /repo/docs/dev/STATUS.md > /dev/null',
+		"sed -i '' 's/a/b/' docs/dev/HANDOFF.md",
+		"sed -i.bak -e 's/a/b/' docs/dev/STATUS.md",
+		"sed --in-place 's/a/b/' docs/dev/CHANGELOG.md",
+		"sed -Ei 's/a/b/' docs/dev/HANDOFF.md",
+		'cp /tmp/HANDOFF.md docs/dev/HANDOFF.md',
+		'mv -f /tmp/new.md docs/dev/STATUS.md',
+		'cp /tmp/HANDOFF.md docs/dev/',
+		'cp -t docs/dev /tmp/STATUS.md',
+		'mv --target-directory=docs/dev /tmp/CHANGELOG.md'
+	];
+	for (const cmd of docWrites) {
+		test(`blocks doc write: ${cmd}`, () =>
+			assert.equal(coordinatorOnlyAction(cmd), 'editing HANDOFF/STATUS/CHANGELOG'));
+	}
+
+	const merges = [
+		'curl -X PUT -H "Authorization: token x" https://api.github.com/repos/o/r/pulls/12/merge',
+		'curl -sS -X PUT https://api.github.com/repos/o/r/pulls/12/merge -d \'{"merge_method":"squash"}\'',
+		'wget --method=PUT https://api.github.com/repos/o/r/pulls/7/merge',
+		'http PUT api.github.com/repos/o/r/pulls/7/merge',
+		'curl -d \'{"query":"mutation { mergePullRequest(input: {}) { clientMutationId } }"}\' https://api.github.com/graphql',
+		'gh api -X PUT repos/o/r/pulls/12/merge',
+		"gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+		'gh -R x/y pr merge 5',
+		'gh pr --repo x/y merge 5',
+		'gh pr -R x/y merge 5 --squash',
+		'gh --repo=x/y pr merge 5'
+	];
+	for (const cmd of merges) {
+		test(`blocks merge: ${cmd}`, () =>
+			assert.equal(coordinatorOnlyAction(cmd), 'merging a pull request'));
+	}
+
+	test('non-holder Bash write to HANDOFF is denied through preToolUse', () => {
+		claim(HOLDER);
+		const out = run(bash(OTHER, 'echo note >> docs/dev/HANDOFF.md'));
+		assert.equal(decision(out), 'deny');
+		assert.equal(run(bash(HOLDER, 'echo note >> docs/dev/HANDOFF.md')), null);
+	});
+
 	const allowed = [
 		'gh pr view 12',
 		'gh pr checks 12',
@@ -260,7 +308,22 @@ describe('command detection', () => {
 		'node .claude/hooks/coordinator.mjs status',
 		'security find-generic-password -s other-service -w',
 		'npm run lint && npx prettier --check .claude/hooks',
-		''
+		'',
+		// Reading or writing elsewhere is fine.
+		'cat docs/dev/HANDOFF.md',
+		'git diff docs/dev/STATUS.md > /tmp/status.diff',
+		'echo x > CHANGELOG.md',
+		'tee /tmp/out.txt < docs/dev/STATUS.md',
+		"sed -n '1,20p' docs/dev/HANDOFF.md",
+		'cp docs/dev/HANDOFF.md /tmp/handoff.md',
+		'mv /tmp/notes.md docs/dev/notes.md',
+		'cp /tmp/x.md docs/dev/',
+		// gh subcommands that only mention merge.
+		'gh pr view 5 --json mergeable',
+		'gh -R x/y pr view 5',
+		'gh pr comment 5 --body merge',
+		'curl -s https://api.github.com/repos/o/r/pulls/12',
+		'gh api repos/o/r/pulls/12'
 	];
 	for (const cmd of allowed) {
 		test(`allows: ${JSON.stringify(cmd)}`, () => assert.equal(coordinatorOnlyAction(cmd), null));

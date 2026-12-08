@@ -21,6 +21,10 @@
 //
 // No dependencies; Node 22. Fails open on internal errors, except a malformed state file,
 // which blocks coordinator-only actions until it is fixed or released with --force.
+//
+// This is a guardrail against accidents by cooperating sessions, not a security boundary:
+// deliberate obfuscation (variables or `$`-expansions that build the command at run time,
+// writing through an interpreter, `cd` into docs/dev first) is out of scope.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -268,13 +272,74 @@ export function commandOf(words) {
 
 const positionals = (args) => args.filter((a) => !a.startsWith('-'));
 
+// gh flags that take a separate value (anywhere: gh accepts `-R x` before or after `pr`).
+const GH_VALUE_FLAGS = new Set(['-R', '--repo', '--hostname']);
+const HTTP_CLIENTS = new Set(['curl', 'wget', 'http', 'https', 'xh', 'xhs']);
+const MERGE_API_RE = /pulls\/[^/\s]+\/merge\b|mergePullRequest/;
+
+/** gh's subcommand words, with flags and the values of value-taking flags skipped. */
+function ghPositionals(args) {
+	const pos = [];
+	for (let i = 0; i < args.length; i++) {
+		const a = args[i];
+		if (GH_VALUE_FLAGS.has(a)) i++;
+		else if (!a.startsWith('-')) pos.push(a);
+	}
+	return pos;
+}
+
 function isPrMerge(cmd, args) {
-	if (cmd !== 'gh') return false;
-	const pos = positionals(args);
-	for (let i = 0; i + 1 < pos.length; i++)
-		if (pos[i] === 'pr' && pos[i + 1] === 'merge') return true;
-	if (pos.includes('api'))
-		return args.some((a) => /pulls\/[^/\s]+\/merge\b/.test(a) || /mergePullRequest/.test(a));
+	if (cmd === 'gh') {
+		const pos = ghPositionals(args);
+		if (pos[0] === 'pr' && pos[1] === 'merge') return true;
+		if (pos[0] === 'api') return args.some((a) => MERGE_API_RE.test(a));
+		return false;
+	}
+	if (HTTP_CLIENTS.has(cmd)) return args.some((a) => MERGE_API_RE.test(a));
+	return false;
+}
+
+const isCoordinatorDoc = (p) => COORDINATOR_DOC_RE.test(String(p).replace(/\\/g, '/'));
+const COORDINATOR_DOC_NAME_RE = /^(?:HANDOFF|STATUS|CHANGELOG)\.md$/;
+const isDocsDevDir = (p) => /(?:^|\/)docs\/dev\/?$/.test(String(p).replace(/\\/g, '/'));
+
+/** True when a segment writes HANDOFF/STATUS/CHANGELOG via `>`/`>>`, tee, sed -i, cp or mv. */
+function writesCoordinatorDoc(words, cmd, args) {
+	// Redirection targets: `> f`, `>> f`, `>f`, `2>f`, `1>>f`.
+	for (let i = 0; i < words.length; i++) {
+		const m = /^\d*>>?(.*)$/.exec(words[i]);
+		if (!m) continue;
+		const target = m[1] || words[i + 1];
+		if (target && isCoordinatorDoc(target)) return true;
+	}
+	// Command arguments without redirections (`< f`, `> f`, `2>>f`, `<<EOF`) and their targets.
+	const plain = [];
+	for (let i = 0; i < args.length; i++) {
+		const r = /^\d*(?:<<?|>>?)(.*)$/.exec(args[i]);
+		if (!r) plain.push(args[i]);
+		else if (!r[1]) i++;
+	}
+	const pos = plain.filter((a) => !a.startsWith('-'));
+	if (cmd === 'tee') return pos.some(isCoordinatorDoc);
+	if (cmd === 'sed') {
+		const inPlace = args.some((a) => /^-[A-Za-z]*i/.test(a) || a.startsWith('--in-place'));
+		return inPlace && pos.some(isCoordinatorDoc);
+	}
+	if (cmd === 'cp' || cmd === 'mv') {
+		const t = args.findIndex((a) => a === '-t' || a === '--target-directory');
+		const tEq = args.find((a) => a.startsWith('--target-directory='));
+		const dest = tEq
+			? tEq.slice('--target-directory='.length)
+			: t !== -1
+				? args[t + 1]
+				: pos[pos.length - 1];
+		const sources = t !== -1 || tEq ? pos.filter((a) => a !== dest) : pos.slice(0, -1);
+		if (!dest) return false;
+		if (isCoordinatorDoc(dest)) return true;
+		return (
+			isDocsDevDir(dest) && sources.some((s) => COORDINATOR_DOC_NAME_RE.test(path.basename(s)))
+		);
+	}
 	return false;
 }
 
@@ -302,6 +367,7 @@ export function coordinatorOnlyAction(command) {
 		if (isPrMerge(cmd, args)) return 'merging a pull request';
 		if (isUnraidSsh(cmd, args)) return 'connecting to Unraid';
 		if (isTokenRead(cmd, args)) return 'reading the deployer token';
+		if (writesCoordinatorDoc(seg, cmd, args)) return 'editing HANDOFF/STATUS/CHANGELOG';
 	}
 	return null;
 }
