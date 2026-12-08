@@ -181,6 +181,9 @@ export async function arrangeForCentauri(page: Page) {
 	await page.getByTestId('printer-model').selectOption({ label: 'Centauri Carbon' });
 	await page.getByTestId('printer-mm').selectOption({ index: 1 });
 	await page.getByTestId('arrange-bed').click();
+	// The button reads "Re-arrange plates" only once the arranged layout is stored: `layout-name` is
+	// already visible for the previous (kit profile) layout, so it can't tell the two apart.
+	await expect(page.getByTestId('arrange-bed')).toHaveText(/Re-arrange plates/);
 }
 
 /** In the setup wizard: press Continue until `step` is showing (steps 2 to 5). */

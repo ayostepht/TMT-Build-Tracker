@@ -29,7 +29,11 @@
 
 	function commit(e: Event & { currentTarget: HTMLInputElement }) {
 		follow.committed();
-		const raw = e.currentTarget.value.trim();
+		save(e.currentTarget);
+	}
+
+	function save(input: HTMLInputElement) {
+		const raw = input.value.trim();
 		if (raw === '') {
 			bad = false;
 			onsave(null);
@@ -38,7 +42,7 @@
 		const s = parseSlicerTime(raw);
 		bad = s === null;
 		if (s === null) return;
-		e.currentTarget.value = fmtHM(s);
+		input.value = fmtHM(s);
 		onsave(s);
 	}
 </script>
@@ -55,7 +59,12 @@
 		{disabled}
 		aria-invalid={bad}
 		oninput={follow.input}
-		onblur={follow.blur}
+		onblur={(e) => {
+			// focus lost with typed text that no change event saved: save it rather than drop it
+			if (follow.blur() && e.currentTarget.value.trim() !== (value ? fmtHM(value) : '')) {
+				save(e.currentTarget);
+			}
+		}}
 		onchange={commit}
 		onkeydown={(e) => {
 			if (e.key === 'Enter') e.currentTarget.blur();
