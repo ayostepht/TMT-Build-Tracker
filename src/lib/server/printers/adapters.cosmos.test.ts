@@ -99,7 +99,12 @@ async function mock(opts: {
 		} else if (m.method === 'printer.objects.subscribe') {
 			const asked = m.params.objects as Record<string, unknown>;
 			subscribes.push(asked);
-			if (opts.rejectChamber && CHAMBER_OBJECT in asked)
+			if (
+				opts.rejectChamber &&
+				Object.keys(asked).some((k) =>
+					/^(temperature_sensor|heater_generic|temperature_fan) /.test(k)
+				)
+			)
 				return sendJson(sock, { jsonrpc: '2.0', id: m.id, error: { code: -32602 } });
 			sendJson(sock, { jsonrpc: '2.0', id: m.id, result: { status: opts.status ?? {} } });
 		}
