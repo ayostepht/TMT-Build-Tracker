@@ -196,21 +196,53 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
    (chapter tabs at 360 px). For the maintainer to check, signed in: a split part under
    "Not printing" reads "Plates 17 and 18"; the chapter tabs on a phone show Integrations
    without scrolling. No merge freeze.
-2. **Planner prototype, for the maintainer's review, not to merge without it** (draft #228
-   for Phase 1; Phase 2, per-printer times from a sliced file, in progress on
-   `feat/per-printer-times`, stacked on it): design
-   #222 (`docs/dev/plans/print-planner.md`, open questions in its section 6, every
-   recommended answer taken), Phase 1 on branch `feat/planned-printer` (migration
-   `0008_print_plan`: tables `build_plate_plans`, `build_plate_printer_figures`; plan sheet,
-   planned-printer chip, Print toolbar printer filter, Next-up lines per printer, planned
-   printer as a job-linking tie-break and preselected in "Start on printer"). Its e2e spec
-   `e2e/plan-printer.spec.ts`, the verifier and a security review run before its pull
-   request opens. New features start here and go to the hosted edition only on the
-   maintainer's word (maintainer, 2026-12-08).
-3. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy). Since then `main` has
-   the coordinator hooks (#94) and #95 (a printer never shows two running jobs: per-printer
-   advisory lock, no migration; review findings fixed in it). #95 waits for the
-   maintainer's OK to go live (a READY block when asked).
+2. **Planner prototype, for the maintainer's review, not to merge without it.** It is a stack of
+   draft pull requests into `edge`, to be reviewed and merged in this order:
+   - #222: the design (`docs/dev/plans/print-planner.md`; its section 6 lists the open
+     questions, and every recommended answer was taken).
+   - #228 (`feat/planned-printer`), Phase 1, with migration `0008_print_plan`. It adds:
+     - tables `build_plate_plans` and `build_plate_printer_figures`;
+     - the plan sheet and the planned-printer chip;
+     - a Print toolbar printer filter and Next-up lines per printer;
+     - the planned printer as a job-linking tie-break, preselected in "Start on printer".
+   - #231 (`feat/per-printer-times`), Phase 2: per-printer times and grams. A sliced file can
+     be uploaded "for another printer" and is matched to the build's plates by content, and a
+     time can be typed per printer.
+   - #232 (`feat/print-planner`), Phase 3:
+     - printer schedules ("When can someone be here?" on the workspace Printers page, stored
+       in the workspace settings, no migration);
+     - a pure greedy planner;
+     - a "Parts | Plan" view on the Print tab, with one card per printer, a 7-day lane chart
+       from 1440 px, "Accept plan" (`plan.apply`) and pins.
+
+   Every layer passed the verifier and a security review; Phase 3 had no findings. To try it
+   locally, check out `feat/print-planner` and run `npm run preview:demo`.
+
+   Questions for the maintainer:
+   - #231: is matching file plates to build plates by content (with the plate number only as
+     a tie-break) right?
+   - Is the TPU default acceptable? It is a guess from a list of direct-drive models; an
+     unknown model stays eligible.
+   - Is the rule that a printer defers a plate to another only when that one is at least
+     5 min faster right?
+   - Should the Plan segment be hidden on workspaces with no printers (it is today)?
+
+   Phase 4 is not started: the Now card's "next on this printer" line, plan-aware Next-up and
+   per-printer pace.
+
+   New features start here and go to the hosted edition only on the maintainer's word
+   (maintainer, 2026-12-08).
+
+3. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy). Hosted `main` is now
+   ba8115c, and these are waiting for the maintainer's OK to go live:
+   - #94: the coordinator hooks.
+   - #95: a printer never shows two running jobs (per-printer advisory lock).
+   - #96: ports of #223, #227 and #229.
+   - #97: graceful shutdown, ported from #224.
+
+   None of them has a migration. The READY block was given in the coordinator thread; the
+   image is `sha-ba8115c` and the rollback image is `sha-4da689c`.
+
 4. Release 0.10.1 is out (2026-12-08): tag `v0.10.1` on `main` ee0087b; `latest`, `0.10.1`,
    `0.10` share digest `sha256:6a65e6d1f793…`. Native arm64 runner dropped.
 5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 written
@@ -285,6 +317,12 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   were active in the same checkout, and passed in every clean run; no cause found. Keep
   `--trace retain-on-failure` on if either shows up again, and never let two agents run e2e
   or builds in one checkout at once without the lock.
+- Shutdown (#224 here, hosted #97), from the security review (all low):
+  - Every stream calls `AbortSignal.any` with the long-lived shutdown signal. Check that the
+    image's Node 22 frees dependent signals, or use a listener that is removed on cleanup.
+  - A handler still running at the 5 s adapter timeout can meet a closed database. Count
+    in-flight requests and wait for them before `closeDb()`, within the 8 s hard exit.
+  - The camera stream's first-frame wait ignores the shutdown signal.
 - STATUS open items: BuildHeader missing-weight hint; twin plates file grams; wizard "Skip
   setup" clipped at 390 px; the workspace Stats page loads every build view (cache later);
   a part printing by hand with no arranged plate doesn't block a full design replace.
