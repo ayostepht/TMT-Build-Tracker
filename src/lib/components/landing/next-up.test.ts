@@ -37,3 +37,36 @@ describe('nextUpPlate', () => {
 		expect(nextUpPlate(view([{ n: 1, parts: ['a'] }], { a: 'Printing' }))).toBeNull();
 	});
 });
+
+describe('nextUpPlate with a printer', () => {
+	const planned = (v: BuildView, plans: Record<number, string>) => {
+		for (const p of v.plates) p.plannedPrinterId = plans[p.number] ?? null;
+		return v;
+	};
+	const three = () =>
+		view(
+			[
+				{ n: 1, parts: ['a'] },
+				{ n: 2, parts: ['b'] },
+				{ n: 3, parts: ['c'] }
+			],
+			{ a: 'To print', b: 'To print', c: 'To print' }
+		);
+	it('prefers the plate planned for that printer', () => {
+		const v = planned(three(), { 3: 'p1', 2: 'p2' });
+		expect(nextUpPlate(v, 'p1')?.number).toBe(3);
+		expect(nextUpPlate(v, 'p2')?.number).toBe(2);
+	});
+	it('ignores the plan without a printer, and falls back when the printer has nothing left', () => {
+		const v = planned(three(), { 3: 'p1' });
+		expect(nextUpPlate(v)?.number).toBe(1);
+		expect(nextUpPlate(v, 'p9')?.number).toBe(1);
+		v.state.c = { status: 'Printed' } as never;
+		expect(nextUpPlate(v, 'p1')?.number).toBe(1);
+	});
+	it('skips a planned plate that is on the printer', () => {
+		const v = planned(three(), { 2: 'p1' });
+		v.state.b = { status: 'Printing' } as never;
+		expect(nextUpPlate(v, 'p1')?.number).toBe(1);
+	});
+});

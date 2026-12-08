@@ -48,6 +48,8 @@ import {
 	activity,
 	buildCustomPieces,
 	buildFilaments,
+	buildPlatePlans,
+	buildPlatePrinterFigures,
 	buildPlates,
 	builds,
 	organization,
@@ -64,6 +66,7 @@ import { parsePrinter } from '#lib/printers/printer.ts';
 import { isPersonalOrg } from '../teams';
 import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
+import { assignPlan } from './plan';
 import { REOPEN_PHASE, shouldReopen } from '#lib/domain/finished.ts';
 import { mergePieceTick } from '#lib/domain/piece-ticks.ts';
 import { carryLogTicks } from '#lib/domain/log-ticks.ts';
@@ -1405,6 +1408,9 @@ export function moveBuild(db: Db, buildId: string, userId: string, body: unknown
 		if (access.kind !== 'draft')
 			assertUnder(tx, 'buildsPerWorkspace', () => countBuilds(tx, targetId), { userId });
 		tx.update(builds).set({ organizationId: targetId }).where(eq(builds.id, buildId)).run();
+		// Planned printers (and per-printer figures) point at the old workspace's printers.
+		tx.delete(buildPlatePlans).where(eq(buildPlatePlans.buildId, buildId)).run();
+		tx.delete(buildPlatePrinterFigures).where(eq(buildPlatePrinterFigures.buildId, buildId)).run();
 		// Saved parts belong to a workspace: a piece's link to one does not follow the build.
 		tx.update(buildCustomPieces)
 			.set({ libraryId: null })
@@ -1595,6 +1601,18 @@ export function setPrinter(db: Db, buildId: string, userId: string, body: unknow
 				? { name: printer.name, bedX: printer.bedX, bedY: printer.bedY, mmSlots: printer.mmSlots }
 				: { name: null }
 		};
+	});
+}
+
+/**
+ * `PUT /plan/assign`: plan some plates for a workspace printer (`printerId: null` clears). A label only;
+ * nothing is sent to a printer. Drafts are refused by `draftAllows` (the kind is not a draft kind).
+ */
+export function assignPlanned(db: Db, buildId: string, userId: string, body: unknown): void {
+	mutateBuild(db, buildId, userId, (tx, view, now) => {
+		const done = assignPlan(tx, view, userId, now, body);
+		if (!done) return { kind: 'plan.assign', skip: true };
+		return { kind: 'plan.assign', payload: { ...done } };
 	});
 }
 

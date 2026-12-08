@@ -313,6 +313,15 @@ function describeKind(a: ActivityItem, view: Names): string {
 				? `${who} set the printer to ${n} (${num(p.bedX) ?? '?'}×${num(p.bedY) ?? '?'} mm bed)`
 				: `${who} cleared the printer`;
 		}
+		case 'plan.assign': {
+			const nums = Array.isArray(p.plates)
+				? p.plates.filter((x): x is number => typeof x === 'number' && Number.isInteger(x))
+				: [];
+			const what = nums.length ? list(nums.map(plateRef)) : 'some plates';
+			const printer = str(p.printer);
+			if (p.cleared === true || !printer) return `${who} cleared the planned printer of ${what}`;
+			return `${who} planned ${what} for ${printer}`;
+		}
 		case 'plates.arrange': {
 			const n = num(p.convertedRuns) ?? 0;
 			return `${who} arranged the plates for ${str(p.printer) ?? 'the printer'} (${num(p.plates) ?? 0} plates)${n ? ` and converted ${n} print log${n === 1 ? '' : 's'} to part logs` : ''}`;

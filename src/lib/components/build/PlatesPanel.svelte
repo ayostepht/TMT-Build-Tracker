@@ -1218,7 +1218,7 @@
 								: "Using the parts' weights until you enter grams."}</span
 						>
 					{/if}
-					<span style="margin-left:auto"><PlateControl plate={pl} alwaysLog /></span>
+					<span style="margin-left:auto"><PlateControl plate={pl} alwaysLog plan /></span>
 				</div>
 			{/if}
 

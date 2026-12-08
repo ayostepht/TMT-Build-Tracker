@@ -33,6 +33,7 @@ import type {
 import { materialFamily } from '#lib/filament-catalog.ts';
 import type { PlateTimeEstimate } from '#lib/domain/time-estimate.ts';
 import { buildAccess } from '../access';
+import { attachPlan, workspacePrinters } from './plan';
 import { hardwareModelUrl } from '../models/hardware';
 import type { Db } from '../db';
 import { estimateArrangedPlates, loadTimeModel } from './time-model';
@@ -919,8 +920,10 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		started: undefined as never,
 		liveJobPlates: liveJobs?.jobs,
 		skipped,
-		customPieces
+		customPieces,
+		planPrinters: workspacePrinters(db, b.organizationId)
 	};
+	attachPlan(db, buildId, b.organizationId, plates);
 	attachSpoolman(db, result, b.organizationId);
 	result.started = buildStarted(result, liveJobs);
 	return result;

@@ -564,3 +564,22 @@ describe('Spoolman activity sentences', () => {
 		expect(t).toBe('Steph created Spoolman filament "Ab"');
 	});
 });
+
+describe('plan.assign', () => {
+	it('names the plates and the printer, or says it cleared them', () => {
+		expect(say('plan.assign', { plates: [3], printer: 'Garage Centauri' })).toBe(
+			'Steph planned plate 3 for Garage Centauri'
+		);
+		expect(say('plan.assign', { plates: [3, 4, 7], printer: 'P1S' })).toBe(
+			'Steph planned plate 3, plate 4 and plate 7 for P1S'
+		);
+		expect(say('plan.assign', { plates: [2], printer: null, cleared: true })).toBe(
+			'Steph cleared the planned printer of plate 2'
+		);
+	});
+	it('strips control characters from the printer name', () => {
+		expect(say('plan.assign', { plates: [1], printer: 'A\u0001B' })).toBe(
+			'Steph planned plate 1 for AB'
+		);
+	});
+});

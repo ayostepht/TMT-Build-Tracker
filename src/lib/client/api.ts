@@ -857,6 +857,10 @@ export const setPrinter = (
 	printer: import('#lib/domain/types.ts').BuildPrinter | null
 ) => call('PATCH', `${b(id)}/printer`, { printer });
 
+/** Plan plates for a workspace printer (`printerId: null` clears). A label only; nothing is sent to a printer. */
+export const assignPlanned = (id: string, plates: number[], printerId: string | null) =>
+	call('PUT', `${b(id)}/plan/assign`, { plates, printerId });
+
 /** Arrange the build's plates for its printer; `confirm` answers the 409 `build-started` prompt (also converts plate logs). */
 export const arrangePlates = (id: string, confirm = false) =>
 	call<{

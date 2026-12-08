@@ -30,6 +30,8 @@
 	const KEY = `tmt-ui:${ctx.id}`;
 
 	let role = $state('all');
+	// Planned-printer filter: 'all', 'none' (plates nobody planned) or a workspace printer id.
+	let printerFilter = $state('all');
 	// null = the reader never chose: Printed parts are hidden once the build is under way (some part
 	// Printed), shown while nothing is printed yet. A choice is remembered per build on this device.
 	let hideChoice = $state<boolean | null>(null);
@@ -43,6 +45,7 @@
 	try {
 		const u = JSON.parse(localStorage.getItem(KEY) ?? '{}');
 		if (typeof u.role === 'string') role = u.role;
+		if (typeof u.printer === 'string') printerFilter = u.printer;
 		if (typeof u.hide === 'boolean') hideChoice = u.hide;
 		if (['role', 'section', 'plate'].includes(u.group)) by = u.group;
 	} catch {
@@ -99,7 +102,12 @@
 	});
 
 	$effect(() => {
-		const v = JSON.stringify({ role, hide: hideChoice ?? undefined, group: by });
+		const v = JSON.stringify({
+			role,
+			hide: hideChoice ?? undefined,
+			group: by,
+			printer: printerFilter === 'all' ? undefined : printerFilter
+		});
 		try {
 			localStorage.setItem(KEY, v);
 		} catch {
@@ -129,8 +137,36 @@
 			else justPrinted.delete(p.slug);
 		}
 	});
-	const groups = $derived(
+	// A printer that is gone (deleted, other workspace) filters nothing.
+	const activePrinter = $derived(
+		printerFilter === 'all' ||
+			printerFilter === 'none' ||
+			ctx.view.planPrinters?.some((p) => p.id === printerFilter)
+			? printerFilter
+			: 'all'
+	);
+	const onPlanFilter = (pl: { plannedPrinterId?: string | null }) =>
+		activePrinter === 'all' ||
+		(activePrinter === 'none' ? !pl.plannedPrinterId : pl.plannedPrinterId === activePrinter);
+	const planSlugs = $derived(
+		activePrinter === 'all'
+			? null
+			: new Set(ctx.view.plates.filter(onPlanFilter).flatMap((pl) => pl.parts))
+	);
+	const allGroups = $derived(
 		groupParts(ctx.view, curBy, { role: activeRole, hidePrinted: curHide, keep: justPrinted })
+	);
+	const groups = $derived(
+		!planSlugs
+			? allGroups
+			: curBy === 'plate'
+				? allGroups.filter((g) => {
+						const pl = ctx.view.plates.find((x) => String(x.number) === g.key);
+						return pl ? onPlanFilter(pl) : activePrinter === 'none';
+					})
+				: allGroups
+						.map((g) => ({ ...g, parts: g.parts.filter((p) => planSlugs.has(p.slug)) }))
+						.filter((g) => g.parts.length)
 	);
 	// A part on several plates is listed in each plate group; only its first row takes the #part-slug
 	// anchor (ids stay unique, a link scrolls to and opens one row).
@@ -150,6 +186,7 @@
 	{@const pl = ctx.view.plates.find((p) => String(p.number) === key)}
 	{#if pl}<PlateGrams plate={pl} /><PlateTime plate={pl} /><PlateRuns plate={pl} /><PlateControl
 			plate={pl}
+			plan
 			badge={!isSoloPlate(pl)}
 		/>{/if}
 	{#if histCount(key)}
@@ -169,6 +206,8 @@
 <PrinterHint />
 
 <PrintToolbar
+	printer={activePrinter}
+	onprinter={(v) => (printerFilter = v)}
 	role={activeRole}
 	hide={curHide}
 	by={curBy}

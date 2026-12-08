@@ -211,6 +211,10 @@ export interface Plate {
 	partPieces?: Record<string, number[]>;
 	/** Only on a plate of copies of one part that is stored as several runs: that stored count. The view reads the plate as one run (`runs` 1) and old whole-plate logs as piece runs of copies / this many (`readLegacyRuns`). */
 	legacyRuns?: number;
+	/** The printer this plate is planned for (a label, not a command); null/absent = unplanned. A workspace printer id. */
+	plannedPrinterId?: string | null;
+	/** Phase 3: the planner may not move this assignment. */
+	plannedPinned?: boolean;
 }
 
 /** Where a grams figure comes from. 'slice' = learned from the build's own slice (print template). */
@@ -423,6 +427,16 @@ export interface BuildView {
 	skipped: SkippedPart[];
 	/** Custom parts and plates uploaded to this build; their parts are in `parts` (section 'Custom'), never in `allParts`. */
 	customPieces: CustomPiece[];
+	/** The build workspace's printers (manual ones too), for the planned-printer chip, filter and sheet; absent in fixtures. */
+	planPrinters?: PlanPrinter[];
+}
+
+/** A workspace printer as the plan sees it (no host, no secrets). */
+export interface PlanPrinter {
+	id: string;
+	name: string;
+	catalogId: string | null;
+	manual: boolean;
 }
 
 /** A part marked "Not printing": kept out of progress, filament and time until it is brought back. */
