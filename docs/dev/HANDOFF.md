@@ -19,12 +19,12 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 ## State
 
 - **Camera-streamer MJPEG, merged 2026-12-08: #211** (6c8a874; no migration; on the test copy
-  as r84 since 03:40 UTC, not yet checked by the maintainer). A Moonraker webcam listed as
+  as r84 since 03:40 UTC; the maintainer checked the U1 camera tile: "Success!"). A Moonraker webcam listed as
   camera-streamer WebRTC (the maintainer's U1 on paxx12 firmware lists `/webcam/webrtc`) now
   streams the sibling `stream.mjpg?fps=<target_fps, max 15>` before the snapshot; other
   non-MJPEG stream URLs are dropped. Measured on the real U1: `stream.mjpg` about 27 fps,
-  `?fps=15` about 11 to 12. To check: the U1 camera tile on the test copy is smooth. Port to
-  the hosted edition (shared links) on the maintainer's word.
+  `?fps=15` about 11 to 12. Ported to the hosted edition as its #91, live there since its
+  nineteenth deploy.
 - **Ports from the hosted edition, merged 2026-12-08 (no migration in any; on the test copy
   as r83 = `edge` 185f397 since 02:15 UTC, one batched deploy; checked by the maintainer
   signed in the same day: "Checks are good"):**
@@ -100,8 +100,12 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   before merging; the maintainer set that up in-session. It is now a rule: `CLAUDE.md` "Several sessions:
   one coordinator, facilitators per task" (maintainer, 2026-12-07: the coordinator may start
   facilitator sessions itself; `.claude/settings.json` allows the session tools it needs).
-  **A coordinator is active (since 2026-12-08, named by the maintainer):** a local T3 Code
-  session on the Mac, coordinating both repositories. The one before it, titled "Repository
+  **A coordinator is active (since 2026-12-08, named by the maintainer):** the T3 Code
+  thread titled "Test Copy Deployer Status vs Handoff" on the Mac, coordinating both
+  repositories. Since #214 (3206f3d) a new session learns this from the `SessionStart` hook
+  once the coordinator has claimed the role (`node .claude/hooks/coordinator.mjs claim
+"<title>"`; `CLAUDE.md` "Which one am I?"); the hook loads at session start, so this
+  thread claims after its next restart. The coordinator merges every pull request. The one before it, titled "Repository
   handoff coordination", closed its work on 2026-12-07. Maintainer's rules
   of 2026-12-07, all in `CLAUDE.md` "Deploying to the test copy" and "The Unraid session"
   (rewritten for T3 Code the same day): test-copy deploys go through the deployer hooks, and
@@ -184,16 +188,14 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Hosted:** #89 (a84310a, port of #186, planner version 4; no migration) and #90 (docs:
-   hosted `main` protection) are merged; image `sha-c0d273b` is published and a READY block
-   went to the maintainer for the Unraid session (rollback `sha-bdd09d9`). The live site
-   still runs `sha-bdd09d9` until the maintainer OKs the pull; record the Unraid REPORT in
-   the hosted handoff and deploy log.
-2. Test copy: r83 = `edge` 185f397 (image `sha-185f397`, digest `sha256:f2be945fb092…`;
-   backup `tmt-backup-pre-20261208-021455-185f397.db`); no pull request open here; no merge
+1. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy, 2026-12-08 04:35 UTC;
+   #89 planner version 4 since the eighteenth, #91 camera-streamer MJPEG; rollback
+   `sha-c0d273b`). The maintainer's signed-in checks of both are not reported yet. The
+   coordinator hooks are being ported there (branch `chore/coordinator-hooks`).
+2. Test copy: r84 = `edge` 6c8a874 (#211, verified by the maintainer; digest
+   `sha256:2e7b9815e460…`); no pull request open here; no merge
    freeze.
-3. Hosted: nothing waits to be pulled or merged; its #81 and #82 are confirmed by the
-   maintainer.
+3. Since r84, `edge` has only docs and the coordinator hooks (#214): nothing to deploy.
 4. Port to the hosted edition, not started: a one-live-job-per-printer guard of its own
    (#182 relies on SQLite's single writer).
 5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 since
