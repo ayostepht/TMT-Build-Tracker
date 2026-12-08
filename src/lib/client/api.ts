@@ -430,7 +430,11 @@ export const applyPlateUpload = (
 		/** Answers the 409 `build-started` prompt (the build has started printing). */
 		confirm?: boolean;
 		/** 'plates' (default): the file's plates become the build's plates. 'template': keep my plates, learn per-part data. */
-		mode?: 'plates' | 'template';
+		mode?: 'plates' | 'template' | 'printer';
+		/** 'printer' mode: the workspace printer the file was sliced for (404 for a foreign one). */
+		printerId?: string;
+		/** 'printer' mode: also use the figures for the workspace's other printers of the same model. */
+		alsoSameModel?: boolean;
 		/** Template mode: arrange the plates for the build's printer right away with the learned data. */
 		arrange?: boolean;
 		/** Object keys whose twins are not added: the object stays on the one part it is mapped to. */
@@ -447,7 +451,7 @@ export const applyPlateUpload = (
 		plates: number;
 		skipped: number;
 		convertedRuns: number;
-		mode: 'plates' | 'template';
+		mode: 'plates' | 'template' | 'printer';
 		learned: number;
 		arranged: boolean;
 		twinPlates: { plate: number; parts: string[]; runsPerPart: number; totalRuns: number }[];
@@ -458,6 +462,14 @@ export const applyPlateUpload = (
 		ownFigurePlates?: number;
 		/** 'template': parts whose pieces per plate were recorded with this apply (the maker confirmed them). */
 		pieceParts?: number;
+		/** 'printer': what became figures of which plate, and the file plates left out. */
+		printerFigures?: {
+			printer: string;
+			printerId: string;
+			also: string[];
+			matched: { file: number; plate: number; estSeconds: number | null; grams: number | null }[];
+			unmatched: number[];
+		};
 	}>('POST', `${b(buildId)}/plates/upload/${encodeURIComponent(uploadId)}/apply`, body);
 /** Forget the per-part data learned from a sliced file (plates stay). */
 export const forgetPrintTemplate = (buildId: string) =>
