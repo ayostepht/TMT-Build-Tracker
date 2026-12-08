@@ -22,3 +22,20 @@ export function nextUpPlate(view: BuildView, printerId?: string | null): Plate |
 	}
 	return sorted.find((p) => ready(view, p)) ?? null;
 }
+
+/**
+ * One entry per workspace printer that has a planned plate with something left to print: that
+ * printer's lowest-numbered such plate. Printers keep the order of `view.planPrinters`; empty when
+ * nothing is planned (the card then shows only the plain "Next up").
+ */
+export function nextUpByPrinter(
+	view: BuildView
+): { printer: string; name: string; plate: Plate }[] {
+	const sorted = [...view.plates].sort((a, b) => a.number - b.number);
+	const out: { printer: string; name: string; plate: Plate }[] = [];
+	for (const pr of view.planPrinters ?? []) {
+		const plate = sorted.find((p) => p.plannedPrinterId === pr.id && ready(view, p));
+		if (plate) out.push({ printer: pr.id, name: pr.name, plate });
+	}
+	return out;
+}

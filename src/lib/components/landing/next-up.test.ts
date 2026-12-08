@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BuildView } from '#lib/domain/types.ts';
-import { nextUpPlate } from './next-up.ts';
+import { nextUpByPrinter, nextUpPlate } from './next-up.ts';
 
 function view(plates: { n: number; parts: string[] }[], status: Record<string, string>) {
 	return {
@@ -68,5 +68,33 @@ describe('nextUpPlate with a printer', () => {
 		const v = planned(three(), { 2: 'p1' });
 		v.state.b = { status: 'Printing' } as never;
 		expect(nextUpPlate(v, 'p1')?.number).toBe(1);
+	});
+});
+
+describe('nextUpByPrinter', () => {
+	it('lists each planned printer with its first plate left, in printer order', () => {
+		const v = view(
+			[
+				{ n: 1, parts: ['a'] },
+				{ n: 2, parts: ['b'] },
+				{ n: 3, parts: ['c'] },
+				{ n: 4, parts: ['d'] }
+			],
+			{ a: 'Printed', b: 'To print', c: 'Reprint', d: 'To print' }
+		);
+		const plans: Record<number, string> = { 1: 'p1', 2: 'p2', 3: 'p1', 4: 'p1' };
+		for (const p of v.plates) p.plannedPrinterId = plans[p.number];
+		v.planPrinters = [
+			{ id: 'p1', name: 'Workshop P1S' },
+			{ id: 'p2', name: 'Garage' },
+			{ id: 'p3', name: 'Idle' }
+		] as BuildView['planPrinters'];
+		expect(nextUpByPrinter(v).map((e) => [e.name, e.plate.number])).toEqual([
+			['Workshop P1S', 3],
+			['Garage', 2]
+		]);
+	});
+	it('is empty when nothing is planned', () => {
+		expect(nextUpByPrinter(view([{ n: 1, parts: ['a'] }], { a: 'To print' }))).toEqual([]);
 	});
 });
