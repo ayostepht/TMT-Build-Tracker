@@ -3,6 +3,7 @@
  * calendar dates; the week is Monday to Sunday in the VIEWER's time zone. Blocks are minutes of the day
  * (0..1440) on the viewer's wall clock, merged across printers. No DB, Svelte or Node imports.
  */
+import { summarizeSchedule } from '../domain/schedule-summary.ts';
 import {
 	attendedIntervals,
 	clockIn,
@@ -63,6 +64,8 @@ export interface CalDay {
 	changed: boolean;
 	/** The printers with hours do not agree. */
 	differs: boolean;
+	/** No printer has any hours: someone is assumed to be there all day. */
+	always: boolean;
 	perPrinter: PrinterDay[];
 }
 
@@ -183,6 +186,7 @@ export function buildDay(
 		out: live.length > 0 && live.every((p) => p.state === 'out'),
 		changed: live.some((p) => p.state != null),
 		differs,
+		always: live.length === 0,
 		perPrinter
 	};
 }
@@ -195,13 +199,17 @@ export function hasAnyHours(printers: readonly CalPrinter[]): boolean {
 /** "18:00–22:00, 07:00–08:00", "Out" or "No hours". */
 export function daySummary(day: CalDay): string {
 	if (day.out) return 'Out';
+	if (day.always) return 'Always available';
 	if (!day.blocks.length) return 'No hours';
 	return day.blocks.map(blockText).join(', ');
 }
 
 /** The accessible name of a day button: "Wed 10 Dec, 18:00–22:00, changed". */
 export function dayAria(day: CalDay): string {
-	const parts = [day.label, daySummary(day).toLowerCase() === 'out' ? 'out' : daySummary(day)];
+	const parts = [
+		day.label,
+		day.out || day.always ? daySummary(day).toLowerCase() : daySummary(day)
+	];
 	if (day.changed && !day.out) parts.push('changed');
 	if (day.differs) parts.push('differs by printer');
 	if (day.past) parts.push('past');
@@ -276,4 +284,51 @@ export function skippedLine(ids: readonly string[], printers: readonly CalPrinte
 	if (!ids.length) return '';
 	const names = ids.map((id) => printers.find((p) => p.id === id)?.name ?? 'a printer');
 	return `Not changed for ${names.join(', ')}: no hours or time zone set. Set their usual hours first.`;
+}
+
+/** The weekly hours the "Usual hours" editor starts from: the first printer that has any. */
+export function usualSource(printers: readonly CalPrinter[]): PrinterSchedule | null {
+	return printers.find((p) => p.schedule?.windows.length)?.schedule ?? null;
+}
+
+/** True when the printers' weekly hours are not all the same (a printer with none counts as different). */
+export function usualDiffers(printers: readonly CalPrinter[]): boolean {
+	if (printers.length < 2) return false;
+	const sig = (p: CalPrinter) =>
+		JSON.stringify(
+			(p.schedule?.windows ?? [])
+				.map((w) => `${[...w.days].sort((a, b) => a - b).join('')}|${w.start}|${w.end}`)
+				.sort()
+		);
+	return printers.some((p) => sig(p) !== sig(printers[0]));
+}
+
+/** What the editor offers when nobody has weekly hours yet: nothing is saved until Save. */
+export const SUGGESTED_WINDOWS = [
+	{ days: [1, 2, 3, 4, 5], start: '17:00', end: '22:00' },
+	{ days: [0, 6], start: '09:00', end: '22:00' }
+];
+
+/**
+ * One line for the Plan settings button: "Weekdays 17:00–22:00 · 1 day off this week · 2 builds", or
+ * "Not set: always available".
+ */
+export function hoursSummary(
+	printers: readonly CalPrinter[],
+	now: number,
+	viewerTz: string,
+	builds = 1
+): string {
+	const parts: string[] = [];
+	const src = usualSource(printers);
+	if (src) parts.push(summarizeSchedule({ windows: src.windows }, now));
+	else if (!hasAnyHours(printers)) parts.push('Not set: always available');
+	const today = dateIn(now, viewerTz);
+	const week = weekDates(0, now, viewerTz).map((d) => buildDay(printers, d, viewerTz, today));
+	const off = week.filter((d) => d.out && !d.past).length;
+	const chg = week.filter((d) => d.changed && !d.out && !d.past).length;
+	if (off) parts.push(`${off} ${off === 1 ? 'day' : 'days'} off this week`);
+	if (chg) parts.push(`${chg} ${chg === 1 ? 'day' : 'days'} changed this week`);
+	if (builds > 1) parts.push(`${builds} builds`);
+	return parts.join(' · ');
 }

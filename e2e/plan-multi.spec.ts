@@ -1,5 +1,13 @@
 import { expect, test } from './fixtures';
-import { createBuild, invite, joinViaInvite, ownerWithBuild, uniqueEmail } from './helpers';
+import {
+	closePlanSettings,
+	createBuild,
+	invite,
+	joinViaInvite,
+	openPlanSettings,
+	ownerWithBuild,
+	uniqueEmail
+} from './helpers';
 import type { Page } from '@playwright/test';
 
 // One shared plan per workspace: two builds in one workspace plan around each other on a printer, the
@@ -50,6 +58,7 @@ test('two builds share the printer: the first goes first, reordering swaps them,
 
 	// The second build's plan: it waits for the first build's prints on the one printer.
 	await openPlan(page, second);
+	await openPlanSettings(page, 'builds');
 	const order = page.getByTestId('plan-builds');
 	await expect(order).toBeVisible();
 	await expect(page.getByTestId('plan-build')).toHaveCount(2);
@@ -73,7 +82,7 @@ test('two builds share the printer: the first goes first, reordering swaps them,
 	expect(new Set(api.units.map((u) => u.buildId))).toEqual(new Set([first]));
 	expect(new Set(api.units.map((u) => u.priority))).toEqual(new Set([0]));
 
-	// Move this build up: it now goes first and the other build is what it waits behind.
+	// Move this build up (in the dialog, the plan updates behind it): it now goes first and the other build is what it waits behind.
 	await page.getByTestId('plan-build-up').nth(1).click();
 	await expect(page.getByTestId('plan-build').first()).toContainText('(this build)');
 	await expect(page.getByTestId('plan-row').first().locator('.plv-r2')).toContainText('Starts now');
@@ -82,6 +91,7 @@ test('two builds share the printer: the first goes first, reordering swaps them,
 
 	// The other build's plan agrees after a reload: it is second now.
 	await openPlan(page, first);
+	await openPlanSettings(page, 'builds');
 	await expect(page.getByTestId('plan-build').nth(1)).toContainText('(this build)');
 	await expect(page.getByTestId('plan-state').first()).toContainText('Planned for Second chair');
 	await expect(page.getByTestId('plan-row').first().locator('.plv-r2')).not.toContainText(
@@ -93,6 +103,7 @@ test('two builds share the printer: the first goes first, reordering swaps them,
 	await page.getByTestId('plan-build-up').nth(1).click();
 	await expect(page.getByTestId('plan-build').first()).toContainText('(this build)');
 	await expect(page.getByTestId('plan-row').first().locator('.plv-r2')).toContainText('Starts now');
+	await closePlanSettings(page);
 });
 
 test('the order is for editors: a viewer reads the list without buttons and the API refuses the write', async ({
@@ -112,6 +123,7 @@ test('the order is for editors: a viewer reads the list without buttons and the 
 	const v = await joinViaInvite(browser, link, 'Vera Viewer', email);
 	try {
 		await openPlan(v.page, second);
+		await openPlanSettings(v.page, 'builds');
 		await expect(v.page.getByTestId('plan-build')).toHaveCount(2);
 		for (const id of ['plan-build-up', 'plan-build-down'])
 			await expect(v.page.getByTestId(id)).toHaveCount(0);

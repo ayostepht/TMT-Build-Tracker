@@ -11,6 +11,9 @@ import {
 	daySummary,
 	fmtMin,
 	hasAnyHours,
+	hoursSummary,
+	usualDiffers,
+	usualSource,
 	mondayOf,
 	scaleFor,
 	seedWindows,
@@ -202,5 +205,39 @@ describe('editing', () => {
 		const ps = [printer('a', null), printer('b', null)];
 		expect(skippedLine([], ps)).toBe('');
 		expect(skippedLine(['b'], ps)).toContain('Not changed for b');
+	});
+});
+
+describe('always available and the summary', () => {
+	it('marks every day always available when no printer has hours', () => {
+		const d = buildDay([printer('n', null)], '2026-12-10', TZ, '2026-12-08');
+		expect(d.always).toBe(true);
+		expect(daySummary(d)).toBe('Always available');
+		expect(dayAria(d)).toBe('Thu 10 Dec, always available');
+		expect(buildDay([printer('a', weekdays)], '2026-12-10', TZ, '2026-12-08').always).toBe(false);
+	});
+	it('reads the button summary', () => {
+		expect(hoursSummary([printer('n', null)], NOW, TZ)).toBe('Not set: always available');
+		const s: PrinterSchedule = {
+			...weekdays,
+			overrides: [
+				{ date: '2026-12-11', windows: [] },
+				{ date: '2026-12-12', windows: [{ start: '09:00', end: '10:00' }] },
+				{ date: '2026-12-08', windows: [] } // past: not counted
+			]
+		};
+		expect(hoursSummary([printer('a', s)], NOW, TZ, 2)).toBe(
+			'Weekdays 18:00–22:00 · 1 day off this week · 1 day changed this week · 2 builds'
+		);
+		expect(hoursSummary([printer('a', weekdays)], NOW, TZ)).toBe('Weekdays 18:00–22:00');
+	});
+	it('finds the usual-hours source and whether printers differ', () => {
+		const a = printer('a', null);
+		const b = printer('b', weekdays);
+		expect(usualSource([a, b])).toBe(weekdays);
+		expect(usualSource([a])).toBeNull();
+		expect(usualDiffers([a, b])).toBe(true);
+		expect(usualDiffers([b, printer('c', { ...weekdays })])).toBe(false);
+		expect(usualDiffers([b])).toBe(false);
 	});
 });

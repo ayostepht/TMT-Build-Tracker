@@ -1,5 +1,12 @@
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, ownerWithBuild, uniqueEmail } from './helpers';
+import {
+	closePlanSettings,
+	invite,
+	joinViaInvite,
+	openPlanSettings,
+	ownerWithBuild,
+	uniqueEmail
+} from './helpers';
 import type { Page } from '@playwright/test';
 
 // Print planner, filament: the plan keeps a running total of grams and leaves a plate that would run a
@@ -70,10 +77,18 @@ const groupOf = (page: Page, role: string) =>
 const planRow = (page: Page, plate: number) =>
 	page.locator(`[data-testid="plan-row"][data-plate="${plate}"]`);
 /** The plate is in the plan: a row on a printer, or (the queue is long) in "Beyond two weeks"; not waiting. */
-const inPlan = (page: Page, plate: number) =>
-	planRow(page, plate)
-		.or(page.locator(`[data-testid="plan-beyond"] li[data-plate="${plate}"]`))
-		.first();
+async function expectInPlan(page: Page, plate: number) {
+	if (await planRow(page, plate).count()) return;
+	await openPlanSettings(page, 'notplanned');
+	await expect(page.locator(`[data-testid="plan-beyond"] li[data-plate="${plate}"]`)).toBeVisible();
+	await closePlanSettings(page);
+}
+/** The plate is not in "Waiting for filament" (the dialog's Filament tab). */
+async function expectNotWaiting(page: Page, plate: number) {
+	await openPlanSettings(page, 'filament');
+	await expect(waitRow(page, plate)).toHaveCount(0);
+	await closePlanSettings(page);
+}
 /** Open every printer's full list of rows (a card shows its first three). */
 async function showAll(page: Page) {
 	for (const b of await page.getByTestId('plan-full').all())
@@ -88,6 +103,10 @@ test('a plate that would run a filament out waits, with how much is left, and pl
 	const { buildId, v } = await setup(page, 'planfil-stock', 400, 0.3);
 	await openPlan(page, buildId);
 
+	// The Plan view says what is held back, and the count opens the dialog on that tab.
+	await expect(page.getByTestId('count-filament')).toContainText(/waiting for filament/);
+	await page.getByTestId('count-filament').click();
+	await expect(page.getByTestId('ps-tab-filament')).toHaveAttribute('aria-selected', 'true');
 	const waiting = page.getByTestId('plan-waiting');
 	await expect(waiting).toBeVisible();
 	await expect(waiting.getByRole('heading', { name: 'Waiting for filament' })).toBeVisible();
@@ -100,6 +119,7 @@ test('a plate that would run a filament out waits, with how much is left, and pl
 	// A shortage has no switch, only the small text button.
 	await expect(block.getByTestId('on-hand-toggle')).toHaveCount(0);
 	await expect(block.getByTestId('plan-wait-mark')).toBeVisible();
+	await closePlanSettings(page);
 	await showAll(page);
 	await expect(planRow(page, 1)).toHaveCount(0);
 
@@ -109,7 +129,7 @@ test('a plate that would run a filament out waits, with how much is left, and pl
 	await page.reload();
 	await settled(page);
 	await expect(page.getByTestId('plan-row').first()).toBeVisible();
-	await expect(waitRow(page, 1)).toHaveCount(0);
+	await expectNotWaiting(page, 1);
 
 	// Plenty of stock plans them again.
 	for (const f of v.filaments)
@@ -117,8 +137,11 @@ test('a plate that would run a filament out waits, with how much is left, and pl
 	await page.reload();
 	await settled(page);
 	await showAll(page);
-	await expect(inPlan(page, 1)).toBeVisible();
+	await expectInPlan(page, 1);
+	await openPlanSettings(page, 'filament');
 	await expect(page.getByTestId('plan-waiting')).toHaveCount(0);
+	await expect(page.getByTestId('plan-waiting-none')).toBeVisible();
+	await closePlanSettings(page);
 });
 
 test('Not on hand on the Filament card holds the prints that need it; the list toggle puts it back', async ({
@@ -148,6 +171,7 @@ test('Not on hand on the Filament card holds the prints that need it; the list t
 
 	// Plan: plate 1 waits, with "Not on hand" as the reason and a toggle right there.
 	await openPlan(page, buildId);
+	await openPlanSettings(page, 'filament');
 	const block = groupOf(page, role);
 	await expect(block).toHaveCount(1);
 	await expect(block.getByTestId('plan-wait-state')).toContainText('Not on hand');
@@ -155,22 +179,21 @@ test('Not on hand on the Filament card holds the prints that need it; the list t
 	await expect(block.getByTestId('on-hand-toggle')).toHaveCount(1);
 	await expect(block.getByTestId('plan-wait-line')).toContainText(/plates? wait/);
 	await expect(waitRow(page, 1).first()).toBeAttached();
+	await closePlanSettings(page);
 	await showAll(page);
 	await expect(planRow(page, 1)).toHaveCount(0);
-	if (
-		testInfo.project.name.toLowerCase().includes('mobile') ||
-		(page.viewportSize()?.width ?? 0) < 900
-	) {
-		await page.getByTestId('plan-waiting').scrollIntoViewIfNeeded();
-	}
-	// A plate in the block opens it on the Parts view.
+	// A plate in the block opens it on the Parts view (and closes the dialog).
+	await openPlanSettings(page, 'filament');
 	await block.getByTestId('plan-wait-plate').first().click();
+	await expect(page.getByTestId('plan-settings')).toBeHidden();
 	await expect(page).toHaveURL(/#plate-\d+$/);
 	await openPlan(page, buildId);
+	await openPlanSettings(page, 'filament');
 	await block.getByTestId('on-hand-toggle').uncheck();
 	await expect(waitRow(page, 1)).toHaveCount(0);
+	await closePlanSettings(page);
 	await showAll(page);
-	await expect(inPlan(page, 1)).toBeVisible();
+	await expectInPlan(page, 1);
 	expect((await viewOf(page, buildId)).filaments.find((f) => f.key === role)).toMatchObject({
 		notOnHand: false,
 		backOn: null
@@ -210,9 +233,9 @@ test('with a date the prints are planned from that day; a past date is cleared; 
 	// A date three days out: not waiting, and plate 1 does not start before it.
 	expect((await send(page, 'PUT', url, { notOnHand: true, backOn: day(3) })).ok()).toBe(true);
 	await openPlan(page, buildId);
-	await expect(waitRow(page, 1)).toHaveCount(0);
+	await expectNotWaiting(page, 1);
 	await showAll(page);
-	await expect(inPlan(page, 1)).toBeVisible();
+	await expectInPlan(page, 1);
 	if (await planRow(page, 1).count())
 		expect(await planRow(page, 1).first().innerText()).not.toMatch(/Today|Starts now/);
 
@@ -234,6 +257,7 @@ test('with a date the prints are planned from that day; a past date is cleared; 
 		// On the Plan view a viewer sees the waiting block, without a switch or a mark button.
 		await send(page, 'PUT', url, { notOnHand: true });
 		await openPlan(vw.page, buildId);
+		await openPlanSettings(vw.page, 'filament');
 		await expect(groupOf(vw.page, role)).toBeVisible();
 		await expect(groupOf(vw.page, role)).toContainText('Not on hand');
 		await expect(vw.page.getByTestId('on-hand-toggle')).toHaveCount(0);

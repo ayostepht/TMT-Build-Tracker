@@ -6,7 +6,6 @@
 		MAX_OVERRIDE_WINDOWS,
 		type OverrideWindow
 	} from '#lib/domain/schedule-windows.ts';
-	import PrinterScheduleSheet from './PrinterScheduleSheet.svelte';
 	import {
 		MAX_WEEKS_AHEAD,
 		blockSpan,
@@ -38,6 +37,7 @@
 		now,
 		viewerTz,
 		hideTitle = false,
+		onusual,
 		onsaved
 	}: {
 		printers: PrinterPublic[];
@@ -48,6 +48,8 @@
 		viewerTz?: string;
 		/** The host already shows the title (a disclosure summary): keep it for screen readers only. */
 		hideTitle?: boolean;
+		/** "Set your usual hours": the host switches to its usual-hours editor. */
+		onusual?: () => void;
 		onsaved?: () => void;
 	} = $props();
 
@@ -154,9 +156,6 @@
 		}
 		void save(checked.windows);
 	}
-
-	let setupOpen = $state(false);
-	const first = $derived(printers[0]);
 </script>
 
 <section class="pcal" aria-labelledby="{uid}-t" data-testid="plan-calendar">
@@ -168,97 +167,96 @@
 					someone can be at the printers.{/if}
 			</p>
 		</div>
-		{#if any}
-			<div class="pcal-nav" role="group" aria-label="Week">
-				<button
-					type="button"
-					class="btn ghost sm pcal-step"
-					aria-label="Previous week"
-					data-testid="pcal-prev"
-					disabled={offset <= 0}
-					onclick={() => (offset = clampWeek(offset - 1))}>‹</button
-				>
-				<span class="pcal-range" data-testid="pcal-range" aria-live="polite"
-					>{weekLabel(dates[0])}</span
-				>
-				<button
-					type="button"
-					class="btn ghost sm pcal-step"
-					aria-label="Next week"
-					data-testid="pcal-next"
-					disabled={offset >= MAX_WEEKS_AHEAD}
-					onclick={() => (offset = clampWeek(offset + 1))}>›</button
-				>
-			</div>
-		{/if}
+		<div class="pcal-nav" role="group" aria-label="Week">
+			<button
+				type="button"
+				class="btn ghost sm pcal-step"
+				aria-label="Previous week"
+				data-testid="pcal-prev"
+				disabled={offset <= 0}
+				onclick={() => (offset = clampWeek(offset - 1))}>‹</button
+			>
+			<span class="pcal-range" data-testid="pcal-range" aria-live="polite"
+				>{weekLabel(dates[0])}</span
+			>
+			<button
+				type="button"
+				class="btn ghost sm pcal-step"
+				aria-label="Next week"
+				data-testid="pcal-next"
+				disabled={offset >= MAX_WEEKS_AHEAD}
+				onclick={() => (offset = clampWeek(offset + 1))}>›</button
+			>
+		</div>
 	</header>
 
 	{#if !any}
-		<div class="pcal-empty" data-testid="pcal-empty">
-			<p>No hours set: the plan assumes someone is always there.</p>
-			{#if canEdit && first}
-				<button
-					type="button"
-					class="btn sm"
-					data-testid="pcal-setup"
-					onclick={() => (setupOpen = true)}>Set usual hours</button
-				>
-			{/if}
-		</div>
-	{:else}
-		<div class="pcal-board">
-			<div class="pcal-axis" aria-hidden="true">
-				{#each tickList as t, i (t.h)}
-					<span
-						class="pcal-tick"
-						class:pcal-tick-first={i === 0}
-						class:pcal-tick-last={i === tickList.length - 1}
-						style="--at: {t.at}%">{String(t.h).padStart(2, '0')}</span
-					>
-				{/each}
-			</div>
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div class="pcal-days" ontouchstart={ts} ontouchend={te} data-testid="pcal-days">
-				{#each days as d (d.date)}
-					<button
+		<p class="pcal-always-note" data-testid="pcal-empty">
+			No hours set: the plan assumes someone is always there.
+			{#if canEdit}
+				{#if onusual}<button
 						type="button"
-						class="pcal-day"
-						class:pcal-today={d.today}
-						class:pcal-out={d.out}
-						class:pcal-changed={d.changed && !d.out}
-						disabled={d.past}
-						aria-label={dayAria(d)}
-						data-testid="pcal-day"
-						data-date={d.date}
-						onclick={() => openDay(d)}
+						class="pcal-link"
+						data-testid="pcal-setup"
+						onclick={onusual}>Set your usual hours</button
 					>
-						<span class="pcal-dh">
-							<b>{d.label.slice(0, 3)}</b>
-							<span class="pcal-dn">{d.label.slice(4)}</span>
-							{#if d.out}<span class="pcal-tag pcal-tag-out">Out</span>{:else if d.changed}<span
-									class="pcal-tag pcal-tag-chg">Changed</span
-								>{/if}
-						</span>
-						<span class="pcal-track" aria-hidden="true">
-							{#each tickList as t (t.h)}<i class="pcal-grid" style="--at: {t.at}%"></i>{/each}
-							{#each d.blocks as b (b.start)}
-								{@const s = blockSpan(b, scale)}
-								<span class="pcal-block" style="--a: {s.a}%; --w: {s.w}%">{blockText(b)}</span>
-							{/each}
-						</span>
-						<span class="pcal-sum">
-							{daySummary(d)}{#if d.differs}<span class="pcal-diff">differs by printer</span>{/if}
-						</span>
-					</button>
-				{/each}
-			</div>
-		</div>
-		<p class="pcal-legend">
-			<span class="pcal-key pcal-key-on"></span> someone is there
-			<span class="pcal-key pcal-key-chg"></span> changed
-			<span class="pcal-key pcal-key-out"></span> out
+					or tap a day.{:else}Tap a day to change it.{/if}
+			{/if}
 		</p>
 	{/if}
+	<div class="pcal-board">
+		<div class="pcal-axis" aria-hidden="true">
+			{#each tickList as t, i (t.h)}
+				<span
+					class="pcal-tick"
+					class:pcal-tick-first={i === 0}
+					class:pcal-tick-last={i === tickList.length - 1}
+					style="--at: {t.at}%">{String(t.h).padStart(2, '0')}</span
+				>
+			{/each}
+		</div>
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div class="pcal-days" ontouchstart={ts} ontouchend={te} data-testid="pcal-days">
+			{#each days as d (d.date)}
+				<button
+					type="button"
+					class="pcal-day"
+					class:pcal-today={d.today}
+					class:pcal-out={d.out}
+					class:pcal-always={d.always}
+					class:pcal-changed={d.changed && !d.out}
+					disabled={d.past}
+					aria-label={dayAria(d)}
+					data-testid="pcal-day"
+					data-date={d.date}
+					onclick={() => openDay(d)}
+				>
+					<span class="pcal-dh">
+						<b>{d.label.slice(0, 3)}</b>
+						<span class="pcal-dn">{d.label.slice(4)}</span>
+						{#if d.out}<span class="pcal-tag pcal-tag-out">Out</span>{:else if d.changed}<span
+								class="pcal-tag pcal-tag-chg">Changed</span
+							>{/if}
+					</span>
+					<span class="pcal-track" aria-hidden="true">
+						{#each tickList as t (t.h)}<i class="pcal-grid" style="--at: {t.at}%"></i>{/each}
+						{#each d.blocks as b (b.start)}
+							{@const s = blockSpan(b, scale)}
+							<span class="pcal-block" style="--a: {s.a}%; --w: {s.w}%">{blockText(b)}</span>
+						{/each}
+					</span>
+					<span class="pcal-sum">
+						{daySummary(d)}{#if d.differs}<span class="pcal-diff">differs by printer</span>{/if}
+					</span>
+				</button>
+			{/each}
+		</div>
+	</div>
+	<p class="pcal-legend">
+		<span class="pcal-key pcal-key-on"></span> someone is there
+		<span class="pcal-key pcal-key-chg"></span> changed
+		<span class="pcal-key pcal-key-out"></span> out
+	</p>
 
 	{#if note}<p class="pcal-note" role="status" data-testid="pcal-note">{note}</p>{/if}
 </section>
@@ -281,9 +279,11 @@
 			</header>
 			<div class="ds-modal__body pcal-sh-body">
 				<p class="pcal-sh-lead">
-					{#if editDay.out}Out this day.{:else if editDay.changed}Changed from the usual hours: {daySummary(
+					{#if editDay.out}Out this day.{:else if editDay.always}Always available: nobody's hours
+						are set. Mark the day out, or add the hours someone is there.{:else if editDay.changed}Changed
+						from the usual hours: {daySummary(editDay)}.{:else}Usual hours: {daySummary(
 							editDay
-						)}.{:else}Usual hours: {daySummary(editDay)}.{/if}
+						)}.{/if}
 					{#if canEdit}Saving changes this day on every printer.{/if}
 				</p>
 
@@ -389,17 +389,6 @@
 	{/if}
 </dialog>
 
-{#if setupOpen && first}
-	<PrinterScheduleSheet
-		bind:open={setupOpen}
-		printerId={first.id}
-		printerName={first.name}
-		schedule={first.planner.schedule}
-		defaults={first.planner.defaults}
-		onsaved={() => onsaved?.()}
-	/>
-{/if}
-
 <style>
 	.pcal {
 		display: grid;
@@ -449,18 +438,28 @@
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
-	.pcal-empty {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--sp-4);
-		padding: var(--sp-5);
-		border: 1px dashed var(--line);
-		border-radius: var(--r-md);
-	}
-	.pcal-empty p {
+	.pcal-always-note {
 		margin: 0;
-		color: var(--muted);
+		padding: var(--sp-4) var(--sp-5);
+		border: 1px dashed var(--plan-band-edge);
+		border-radius: var(--r-md);
+		background: var(--plan-band);
+		font-size: var(--fs-sm);
+	}
+	.pcal-link {
+		border: 0;
+		padding: 0;
+		background: none;
+		color: var(--accent);
+		font: inherit;
+		font-weight: 600;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.pcal-always .pcal-track {
+		background: var(--plan-band);
+		outline: 1px dashed var(--plan-band-edge);
+		outline-offset: -1px;
 	}
 
 	/* phone: one row per day, hours run left to right */
