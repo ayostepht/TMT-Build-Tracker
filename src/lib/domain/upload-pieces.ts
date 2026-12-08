@@ -244,8 +244,8 @@ const MENU = 'Use "Pieces on this plate…" in the part\'s menu on the Print tab
  * stands for (`matchedPlates`), `live` = part slugs on a live printer job. A part is offered when it has two
  * or more pieces, is not custom, sits on two or more plates, every one of them was matched and prints once
  * (the same rule as `splitCandidates`), and nothing has been done with it: To print or Reprint, no piece
- * ticked, no print log, not on the printer. A part the file touches (some holding plate was matched) that
- * fails a rule is left as it is and gets a note. Pure; the review and the server use it.
+ * ticked (by hand or by a print log, `logTicks`), no print log, not on the printer. A part the file
+ * touches (some holding plate was matched) that fails a rule is left as it is and gets a note. Pure; the review and the server use it.
  */
 export function keepPlatePieces(
 	view: BuildView,
@@ -285,7 +285,7 @@ export function keepPlatePieces(
 				? 'printing now'
 				: st.status === 'Printed'
 					? 'already marked printed'
-					: Object.values(st.comps ?? {}).some(Boolean)
+					: Object.values(st.comps ?? {}).some(Boolean) || (st.logTicks?.length ?? 0) > 0
 						? 'partly ticked off'
 						: partRuns(view, part.slug).length
 							? 'in the print log'

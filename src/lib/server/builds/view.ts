@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { MAX_PIECES, tickLoggedPieces } from '#lib/domain/actions.ts';
 import { copiesTotal } from '#lib/domain/copies-total.ts';
 import { readLegacyRuns, readLegacyState } from '#lib/domain/plate-pieces.ts';
+import { joinLogTicks, splitLogTicks } from '#lib/domain/log-ticks.ts';
 import { filterSteps } from '#lib/domain/assembly.ts';
 import { CUSTOM_SECTION, isCustomSource } from '#lib/domain/custom.ts';
 import { linkedRunGrams } from '#lib/domain/accounting.ts';
@@ -506,13 +507,16 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 	const state: Record<string, PartState> = {};
 	for (const s of partRows) {
 		if (inactive.has(s.partSlug)) continue;
+		// The record of ticks a whole-plate log set rides in the stored ticks (`log-ticks.ts`).
+		const { comps, logTicks } = splitLogTicks(s.comps);
 		state[s.partSlug] = {
 			slug: s.partSlug,
 			status: s.status as PartStatus,
 			startedAt: s.startedAt ? s.startedAt.toISOString() : null,
 			printedOn: s.printedOn,
 			runEstSeconds: s.runEstSeconds,
-			comps: s.comps,
+			comps,
+			...(logTicks.length ? { logTicks } : {}),
 			printingComps: s.printingComps?.length ? s.printingComps : null,
 			assigneeUserId: s.assigneeUserId,
 			manualGrams: s.manualGrams,
@@ -965,7 +969,8 @@ export function applyPatches(db: Db, buildId: string, patches: PartPatch[], now:
 		if ('startedAt' in p) set.startedAt = p.startedAt ? new Date(p.startedAt) : null;
 		if ('printedOn' in p) set.printedOn = p.printedOn ?? null;
 		if ('runEstSeconds' in p) set.runEstSeconds = p.runEstSeconds ?? null;
-		if (p.comps !== undefined) set.comps = p.comps;
+		// The record of a whole-plate log's ticks is stored with them; a write without it ends it.
+		if (p.comps !== undefined) set.comps = joinLogTicks(p.comps, p.logTicks);
 		if ('printingComps' in p) set.printingComps = p.printingComps?.length ? p.printingComps : null;
 		if ('assigneeUserId' in p) set.assigneeUserId = p.assigneeUserId ?? null;
 		if ('manualGrams' in p) set.manualGrams = p.manualGrams ?? null;
