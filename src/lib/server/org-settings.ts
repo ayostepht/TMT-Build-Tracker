@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from './db';
 import { keptByPrinterName } from '#lib/domain/spoolman.ts';
+import { validateSchedule, type PrinterSchedule } from '#lib/domain/schedule-windows.ts';
 import { organizationSettings, printers } from './db/schema';
 
 export interface OrgSettings {
@@ -245,6 +246,50 @@ export function setExpected(
 		if (e) all[printerId] = e;
 		else delete all[printerId];
 		settings.expected = all;
+		return {};
+	});
+}
+
+/**
+ * Print planner, Phase 3a: each printer's "when can someone be here?" schedule, stored in the settings
+ * json as `planner.printers[printerId]`. Entries that no longer validate are ignored on read.
+ */
+type PlannerSettings = { printers?: Record<string, unknown> };
+
+export function getPrinterSchedules(db: Db, orgId: string): Record<string, PrinterSchedule> {
+	const r = db
+		.select({ s: organizationSettings.settings })
+		.from(organizationSettings)
+		.where(eq(organizationSettings.organizationId, orgId))
+		.get();
+	const raw = ((r?.s ?? {}) as { planner?: PlannerSettings }).planner?.printers;
+	const out: Record<string, PrinterSchedule> = {};
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+	for (const [id, v] of Object.entries(raw)) {
+		const c = validateSchedule(v);
+		if (c.ok) out[id] = c.schedule;
+	}
+	return out;
+}
+
+/**
+ * Set (a validated schedule) or clear (null) one printer's schedule. The caller checks the printer
+ * belongs to the workspace and validates; clearing never needs the printer (that is how a deleted
+ * printer's entry is pruned).
+ */
+export function setPrinterSchedule(
+	db: Db,
+	orgId: string,
+	printerId: string,
+	schedule: PrinterSchedule | null
+): void {
+	upsert(db, orgId, (settings) => {
+		const planner = { ...((settings.planner as PlannerSettings | undefined) ?? {}) };
+		const all = { ...(planner.printers ?? {}) };
+		if (schedule) all[printerId] = schedule;
+		else delete all[printerId];
+		planner.printers = all;
+		settings.planner = planner;
 		return {};
 	});
 }

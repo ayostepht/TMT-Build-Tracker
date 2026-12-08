@@ -1,3 +1,4 @@
+import type { PrinterSchedule } from '#lib/domain/schedule-windows.ts';
 import type { ConnectionOptionView } from '#lib/printers/connection-options.ts';
 import type {
 	PrinterExpectedView,
@@ -1140,6 +1141,18 @@ export const discoverPrinters = (org: string) =>
 	call<{ found: DiscoveredPrinterDto[] }>('POST', '/api/printers/discover', {
 		organizationId: org
 	});
+/** Print planner: one printer's "when can someone be here?" schedule; `null` clears it. */
+export const getPrinterSchedule = (printerId: string) =>
+	call<{ schedule: PrinterSchedule | null; canEdit: boolean }>(
+		'GET',
+		`/api/printers/${encodeURIComponent(printerId)}/schedule`
+	);
+export const putPrinterSchedule = (printerId: string, schedule: PrinterSchedule | null) =>
+	call<{ schedule: PrinterSchedule | null }>(
+		'PUT',
+		`/api/printers/${encodeURIComponent(printerId)}/schedule`,
+		{ schedule }
+	);
 export const buildPrinterJobs = (buildId: string) =>
 	call<{
 		organizationId: string;
