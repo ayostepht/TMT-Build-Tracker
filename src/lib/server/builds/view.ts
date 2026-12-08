@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { MAX_PIECES, tickLoggedPieces } from '#lib/domain/actions.ts';
 import { copiesTotal } from '#lib/domain/copies-total.ts';
 import { readLegacyRuns, readLegacyState } from '#lib/domain/plate-pieces.ts';
-import { joinLogTicks, splitLogTicks } from '#lib/domain/log-ticks.ts';
+import { capLogTicks, joinLogTicks, splitLogTicks } from '#lib/domain/log-ticks.ts';
 import { filterSteps } from '#lib/domain/assembly.ts';
 import { CUSTOM_SECTION, isCustomSource } from '#lib/domain/custom.ts';
 import { linkedRunGrams } from '#lib/domain/accounting.ts';
@@ -509,7 +509,11 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 	for (const s of partRows) {
 		if (inactive.has(s.partSlug)) continue;
 		// The record of ticks a whole-plate log set rides in the stored ticks (`log-ticks.ts`).
-		const { comps, logTicks } = splitLogTicks(s.comps);
+		const split = splitLogTicks(s.comps);
+		const comps = split.comps;
+		// A record index past the part's pieces (corrupt or crafted row) is dropped, never a phantom tick.
+		const pieceCount = parts.find((p) => p.slug === s.partSlug)?.components.length ?? 0;
+		const logTicks = capLogTicks(split.logTicks, pieceCount);
 		state[s.partSlug] = {
 			slug: s.partSlug,
 			status: s.status as PartStatus,
@@ -809,6 +813,10 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		.filter((p) => skippedSlugs.has(p.slug))
 		.map((p) => {
 			const pl = plateOf(p.slug);
+			const on = rawPlates
+				.filter((x) => x.parts.includes(p.slug))
+				.map((x) => ({ number: x.number, name: x.name ?? null }))
+				.sort((a, b) => a.number - b.number);
 			return {
 				slug: p.slug,
 				name: p.name,
@@ -816,6 +824,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 				status: (stateOf(p.slug)?.status ?? 'To print') as PartStatus,
 				plateNumber: pl?.number ?? null,
 				plateName: pl?.name ?? null,
+				plates: on,
 				custom: customSlugs.has(p.slug)
 			};
 		});

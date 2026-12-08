@@ -229,6 +229,16 @@ describe('writes that do not know the record', () => {
 	});
 });
 
+describe('a record index past the part', () => {
+	it('is dropped when the build loads, so a corrupt or crafted log:<i> key makes no phantom tick', () => {
+		setStored({ '0': true, 'log:0': true, 'log:8': true, 'log:9': true, 'log:9999': true });
+		expect(logTicks()).toEqual([0, 8]);
+		expect(ticked()).toEqual([0]);
+		setStored({ 'log:50': true });
+		expect(logTicks()).toBeUndefined();
+	});
+});
+
 describe('rollback to the previous image', () => {
 	it('reads rows written here the way the old code does: only numeric keys are pieces, every value is a boolean', () => {
 		tickBy(0, true);

@@ -1,6 +1,6 @@
 # Environment reference
 
-Every setting is an environment variable on the container (`-e`, `--env-file`, the `environment:` block of Compose, or a Variable in the Unraid template). Empty optional variables behave as if unset. The image already sets `NODE_ENV=production`, `BODY_SIZE_LIMIT=1100M`, `KEEP_ALIVE_TIMEOUT=130`, `PORT=3000`, `HOST=0.0.0.0`, `DATABASE_URL=/data/tmt.db` and `KITPACK_DIR=/app/kitpacks`.
+Every setting is an environment variable on the container (`-e`, `--env-file`, the `environment:` block of Compose, or a Variable in the Unraid template). Empty optional variables behave as if unset. The image already sets `NODE_ENV=production`, `BODY_SIZE_LIMIT=1100M`, `KEEP_ALIVE_TIMEOUT=130`, `SHUTDOWN_TIMEOUT=5`, `PORT=3000`, `HOST=0.0.0.0`, `DATABASE_URL=/data/tmt.db` and `KITPACK_DIR=/app/kitpacks`.
 
 `docker-compose.example.yml` and `.env.example` list the same variables as commented examples.
 

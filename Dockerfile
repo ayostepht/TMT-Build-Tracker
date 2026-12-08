@@ -51,7 +51,12 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     DATABASE_URL=/data/tmt.db \
     KITPACK_DIR=/app/kitpacks \
-    KEEP_ALIVE_TIMEOUT=130
+    KEEP_ALIVE_TIMEOUT=130 \
+    SHUTDOWN_TIMEOUT=5
+# SHUTDOWN_TIMEOUT (seconds, read by adapter-node): on SIGTERM the server stops accepting
+# connections and waits this long for open requests (e.g. an upload) before dropping them.
+# adapter-node's default is 30, but `docker stop` SIGKILLs after 10 s; the app itself exits at
+# the latest after 8 s (src/lib/server/shutdown.ts).
 # KEEP_ALIVE_TIMEOUT (seconds, read by adapter-node): Node closes an idle keep-alive connection
 # 1 s after this value (default 5 s). A reverse proxy that reuses the connection just as the server
 # closes it gives the visitor a 502. The proxies' idle limits for upstream connections are 60 s

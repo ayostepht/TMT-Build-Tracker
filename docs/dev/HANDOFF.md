@@ -188,31 +188,36 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy, 2026-12-08 04:35 UTC;
-   #89 planner version 4 since the eighteenth, #91 camera-streamer MJPEG; rollback
-   `sha-c0d273b`). The maintainer tested both signed in on 2026-12-08: "it all passes". The
-   coordinator hooks are merged there too (#94, `main` afcd7a3, no deploy needed).
-2. Test copy: r84 = `edge` 6c8a874 (#211, verified by the maintainer; digest
-   `sha256:2e7b9815e460…`); no pull request open here; no merge
-   freeze.
-3. Since r84, `edge` has only docs and the coordinator hooks (#214, #216): nothing to deploy.
-4. Port to the hosted edition, not started: a one-live-job-per-printer guard of its own
-   (#182 relies on SQLite's single writer).
-5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 since
-   2026-12-07, written from the State notes above, not from a read of the code: the owning
-   agents correct them when they next touch those areas.
-6. Small, not started: a shutdown handler (#181's finding); the "Not printing (N)" list
-   names only the first plate of a split part; the maintainer has not yet tried the job-only
-   Now printing card of #183.
-7. **Release 0.10.1 is out (2026-12-08).** Tag `v0.10.1` on `main` ee0087b (merge commit of
-   #219, promote of `edge` 0dba506, release pull request #218); `latest`, `0.10.1` and `0.10`
-   share digest `sha256:6a65e6d1f793…` (amd64 and arm64). No migration;
-   `fixtures/v0.10.1/` is frozen now. Native arm64 runner: dropped (maintainer, 2026-12-08:
-   not needed; the image build takes about 6 minutes).
-8. Hosted `main` is protected since 2026-12-08 (maintainer: "your call"): pull request
-   required (0 approvals), rules apply to admins, `check, lint, unit`, `e2e` and
-   `docker build (no push)` required and up to date, no force-push or deletion. The hosted
-   `CLAUDE.md` says so since its #90.
+1. **Test copy: r85 = `edge` ddd36cb** (2026-12-08 08:21 UTC, `deploy-test` hook, health ok,
+   no migration, journal 8; digest `sha256:05d790b6aad5…`; rollback: restore
+   `tmt-backup-pre-20261208-082108-ddd36cb.db` and pin the r84 digest
+   `sha256:2e7b9815e460…`). Contains #221 (e2e for the Files tab piece counts), #223 ("Not
+   printing" names every plate of a split part), #224 (the container stops promptly on
+   `docker stop`), #225 (building the image from source downloads the kit pack again). For
+   the maintainer to check, signed in: a split part under "Not printing" reads "Plates 17 and
+   18"; nothing else changes on screen. Not a deploy on its own: no merge freeze.
+2. **Planner prototype, for the maintainer's review, not to merge without it:** design
+   #222 (`docs/dev/plans/print-planner.md`, open questions in its section 6, every
+   recommended answer taken), Phase 1 on branch `feat/planned-printer` (migration
+   `0008_print_plan`: tables `build_plate_plans`, `build_plate_printer_figures`; plan sheet,
+   planned-printer chip, Print toolbar printer filter, Next-up lines per printer, planned
+   printer as a job-linking tie-break and preselected in "Start on printer"). Its e2e spec
+   `e2e/plan-printer.spec.ts`, the verifier and a security review run before its pull
+   request opens. New features start here and go to the hosted edition only on the
+   maintainer's word (maintainer, 2026-12-08).
+3. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy). Since then `main` has
+   the coordinator hooks (#94) and #95 (a printer never shows two running jobs: per-printer
+   advisory lock, no migration; review findings fixed in it). #95 waits for the
+   maintainer's OK to go live (a READY block when asked).
+4. Release 0.10.1 is out (2026-12-08): tag `v0.10.1` on `main` ee0087b; `latest`, `0.10.1`,
+   `0.10` share digest `sha256:6a65e6d1f793…`. Native arm64 runner dropped.
+5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 written
+   from the State notes; the owning agents correct them when they next touch those areas.
+6. Small, not started: the maintainer has not yet tried the job-only Now printing card of
+   #183; BuildHeader missing-weight hint; wizard "Skip setup" clipped at 390 px; the
+   workspace page loads every build's full view per request; cap `log:<i>` indexes.
+7. Hosted `main` and `edge` are protected (pull request, admins included, required checks
+   up to date). The coordinator merges every pull request, one at a time.
 
 ## Notes for the next orchestrator and its agents
 
