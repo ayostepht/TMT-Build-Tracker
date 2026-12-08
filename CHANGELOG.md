@@ -6,6 +6,10 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Fixed
+
+- **"Not printing" names every plate of a split part.** A part whose pieces are on several plates now reads "Plates 2 and 5" in the list, not only its first plate. No database migration.
+
 ## [0.10.1] - 2026-12-08
 
 **Upgrading:** back up your `/data` folder first, as for any update. This release has no database migrations, so nothing in your data changes, and going back to 0.10.0 is possible without restoring the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).

@@ -254,3 +254,13 @@ test('a viewer cannot change the assignment and has no sheet', async ({ page, br
 		await joiner.context.close();
 	}
 });
+
+test('"Not printing" names every plate a split part is on', async ({ page }) => {
+	const { buildId } = await splitBuild(page, 'ppskip');
+	const { b } = await openPrint(page, buildId);
+	await chooseExtra(b.getByTestId('part-status'), 'part-skip');
+	await page.getByTestId('not-printing').locator('summary').click();
+	await expect(page.getByTestId('not-printing-row').filter({ hasText: 'Harness' })).toContainText(
+		`Plates ${A} and ${B}`
+	);
+});
