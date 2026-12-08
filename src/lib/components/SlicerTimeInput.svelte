@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import { fmtHM, parseSlicerTime } from '#lib/domain/format.ts';
 	import { followProp } from './follow-prop.svelte.ts';
 
@@ -20,7 +19,9 @@
 	} = $props();
 
 	let bad = $state(false);
-	// The box follows `value` except while the maker is typing in it (see `followProp`).
+	// The box follows `value` except while the maker is typing in it (see `followProp`). It has no `value`
+	// attribute on purpose: Svelte re-applies a templated `value` whenever another attribute of the input
+	// (the placeholder, after a save) changes in the same refresh, which emptied a box being typed in.
 	let el = $state<HTMLInputElement>();
 	const follow = followProp(
 		() => el,
@@ -55,7 +56,6 @@
 		class="time-in"
 		{placeholder}
 		bind:this={el}
-		value={untrack(() => (value ? fmtHM(value) : ''))}
 		{disabled}
 		aria-invalid={bad}
 		oninput={follow.input}
