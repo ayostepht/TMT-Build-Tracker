@@ -19,8 +19,8 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 ## State
 
 - **Ports from the hosted edition, merged 2026-12-08 (no migration in any; on the test copy
-  as r83 = `edge` 185f397 since 02:15 UTC, one batched deploy; the maintainer's checks are
-  not reported yet):**
+  as r83 = `edge` 185f397 since 02:15 UTC, one batched deploy; checked by the maintainer
+  signed in the same day: "Checks are good"):**
   - **#205** (7fbbb3c; hosted #67): the Now printing panel shows "Chamber NN°" for every
     adapter that reports one; Moonraker picks one chamber object (`pickChamberObject`: name,
     then kind, then alphabetical). Not run against a real printer.
@@ -48,9 +48,10 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   the one before, so an in-between commit may have no `sha-` image (ea58915 has none). A docs commit
   to `edge` still puts open pull requests behind (strict protection): hold docs until code
   pull requests in flight have merged. Follow-up, not started: build the arm64 image on a
-  native runner. For the maintainer to decide (GitHub settings, asked 2026-12-06, no answer
-  yet): `edge` protection does not apply to admins and does not require pull requests, so
-  nothing forces a review of workflow changes.
+  native runner. **`edge` protection since 2026-12-08**
+  (maintainer: "Yes"): pull request required (0 approvals), rules apply to admins, `test`
+  and `e2e` required and up to date, no force-push or deletion. Docs go through pull
+  requests too.
 - **Tires in any batch; number of prints per plate (2026-12-06).** Merged: #167 (8f205aa, into
   `edge`; no migration), on the test copy since r77. "Printing" on the Tires row asks how many
   tires are in this print. **Merged: #168** (ea58915; no migration; on the test copy since r78):
@@ -171,30 +172,29 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   confirmed by the maintainer signed in);
   nothing waits to be pulled. No pull request is open there and no facilitator is running. #67, #68, #72
   and #77 apply to the self-hosted edition and are ported here as #205 to #208; the hosted edition still
-  needs #186 from here and a one-live-job guard of its own. The maintainer said no to
-  starting the #186 port on 2026-12-07: it waits for their word.
+  needs #186 from here and a one-live-job guard of its own. The #186 port started on
+  2026-12-08 on the maintainer's word.
 
 ## Next step
 
-1. **The maintainer checks r83 signed in:** the chamber line on a live print; a split
-   part's row grams and the Files tab pieces count; "Keep my plates" with the pieces list on
-   a re-upload; delete a whole-plate Success log and see its ticks cleared while hand ticks
-   stay.
+1. **Port of #186 to the hosted edition in flight** (maintainer, 2026-12-08: "you can
+   port"): one facilitator in the hosted repository; planner version 4 and the
+   stored-version compare together.
 2. Test copy: r83 = `edge` 185f397 (image `sha-185f397`, digest `sha256:f2be945fb092…`;
    backup `tmt-backup-pre-20261208-021455-185f397.db`); no pull request open here; no merge
    freeze.
 3. Hosted: nothing waits to be pulled or merged; its #81 and #82 are confirmed by the
    maintainer.
-4. Ports, each its own pull request and facilitator: to the hosted edition #186 (version
-   bump and stored-version compare together; not before the maintainer says so).
+4. Port to the hosted edition, not started: a one-live-job-per-printer guard of its own
+   (#182 relies on SQLite's single writer).
 5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 since
    2026-12-07, written from the State notes above, not from a read of the code: the owning
    agents correct them when they next touch those areas.
 6. Small, not started: a shutdown handler (#181's finding); the "Not printing (N)" list
    names only the first plate of a split part; the maintainer has not yet tried the job-only
    Now printing card of #183.
-7. For the maintainer's own word: a 0.10.1 release, `edge` protection settings, a native
-   arm64 runner.
+7. For the maintainer's own word: a 0.10.1 release, a native arm64 runner, and branch
+   protection for the hosted repository's `main` (none at all today; proposed 2026-12-08).
 
 ## Notes for the next orchestrator and its agents
 
