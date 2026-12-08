@@ -38,9 +38,10 @@ left on each, questions waiting for the maintainer, and the exact next step. Rew
 place (it describes now, not history; durable facts go to STATUS). Update and push it
 whenever a pull request opens or merges, a plan or decision changes, before a context reset
 and at the end of the session. Never keep it only in the scratchpad or a worktree: those
-are lost when a cloud container ends or a chat is archived. Commit it straight to `edge`
-when protection allows (docs-only under `docs/dev/`); otherwise push it on a
-`docs/handoff-…` branch with a pull request into `edge` and say so to the maintainer. It
+are lost when a cloud container ends or a chat is archived. Push it on a `docs/…` branch
+with a pull request into `edge` (the docs-only CI fast path takes about 35 s) and merge it
+yourself when the checks are green; hold it while code pull requests are open, or fold it
+into the next one. It
 is public like the rest of the repo: no private values, no machine paths that only exist in
 one container (name branches, not worktree folders), no unfixed security problems.
 
@@ -71,8 +72,10 @@ work lands:
   they merge it with a merge commit (maintainer, 2026-11-13: keep `main` clean). A new
   agent-only file goes into that list; public files (README, guides, CONTRIBUTING) must not
   link to excluded files except through `blob/edge/…` URLs. A pull request opened by anyone else,
-  Dependabot included, is merged only on the maintainer's go-ahead. Docs-only commits
-  under `docs/dev/` may go straight to `edge` when protection allows it. Never force-push.
+  Dependabot included, is merged only on the maintainer's go-ahead. Nothing goes
+  straight to `edge`, docs included: since 2026-12-08 its protection requires a pull
+  request (0 approvals) and applies to admins (maintainer, 2026-12-08), so every change runs
+  the `test` and `e2e` checks first. Never force-push.
 - **Images.** CI publishes `edge` (+ `sha-<short>`) from every push to the `edge` branch,
   only `sha-<short>` from a push to `main`, and `latest` plus `X.Y.Z` / `X.Y` only from a
   release tag `vX.Y.Z`. Tagging a release is the maintainer's call. Testers run `latest`;

@@ -11,8 +11,8 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
   2026-12-08 02:15 UTC, one batched deploy through the `deploy-test` hook): ports of the
   hosted edition's #67, #77, #68 and #72 as #205 (chamber temperature), #206 ("Keep my plates"
   pieces), #207 (split part row grams, Files tab pieces count) and #208 (a deleted print log
-  clears exactly its ticks). No migration (journal stays at 8). Hook: health ok. Signed-in
-  checks are the maintainer's, not yet reported. Rollback: restore
+  clears exactly its ticks). No migration (journal stays at 8). Hook: health ok. The
+  maintainer checked it signed in on 2026-12-08: "Checks are good". Rollback: restore
   `tmt-backup-pre-20261208-021455-185f397.db` and pin the r82 digest `sha256:50682d3db744…`.
 - **r82** (published `sha-79a6643` = `edge` 79a6643 = #192 "A finished build returns to the
   printing phase when something is left to print", digest `sha256:50682d3db744…d387e54fbe`,
