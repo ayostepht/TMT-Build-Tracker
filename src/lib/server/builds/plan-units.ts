@@ -1,0 +1,175 @@
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { inputPrinters } from '#lib/components/plan-view.ts';
+import { planInputs, type PlanJob } from '#lib/domain/plan-input.ts';
+import type { PlanUnit } from '#lib/domain/planner.ts';
+import type { Db } from '../db';
+import { buildParts, printRuns, printerJobs } from '../db/schema';
+import { getPlannerBuildOrder } from '../org-settings';
+import { listPublic } from '../printers/store';
+import { buildRows, type BuildRow } from './list';
+import { loadBuildView } from './view';
+
+/**
+ * One shared plan per workspace: what the plan of one build needs to know about the workspace's OTHER
+ * active builds. The units are made here, with `planInputs` on each build's own view (one code path, no
+ * printer-specific seconds on the client), and tagged with `buildId`, `buildName` and `priority` (0 = the
+ * build that gets the printers first, counting the build being looked at).
+ *
+ * Caps, so one request stays small: at most MAX_PLAN_BUILDS other builds and MAX_PLAN_UNITS units in all,
+ * and at most MAX_PLAN_SCAN builds are even looked at. Past a cap the LATER builds (lowest priority) are
+ * left out whole, never part of one, and `truncated` says so: the plan then only knows the first builds
+ * and prints of the others are not held back for.
+ */
+export const MAX_PLAN_BUILDS = 10;
+export const MAX_PLAN_UNITS = 2000;
+export const MAX_PLAN_SCAN = 25;
+
+export interface PlanOrderEntry {
+	id: string;
+	name: string;
+	/** The build the request is for. */
+	self: boolean;
+}
+
+export interface WorkspacePlanUnits {
+	units: PlanUnit[];
+	/** The build the request is for: where it stands in the order (0 = first). */
+	selfPriority: number;
+	/** The builds in the plan, in priority order, the caller's build included. */
+	order: PlanOrderEntry[];
+	truncated: boolean;
+}
+
+/** When each build first printed anything (ms): its first run, linked job or started part. */
+function firstStarted(db: Db, ids: string[]): Map<string, number> {
+	const out = new Map<string, number>();
+	if (!ids.length) return out;
+	const note = (id: string | null, at: unknown) => {
+		const n = Number(at);
+		if (id && Number.isFinite(n) && n > 0) out.set(id, Math.min(out.get(id) ?? Infinity, n));
+	};
+	for (const r of db
+		.select({ id: printRuns.buildId, at: sql<number>`min(${printRuns.createdAt})` })
+		.from(printRuns)
+		.where(inArray(printRuns.buildId, ids))
+		.groupBy(printRuns.buildId)
+		.all())
+		note(r.id, r.at);
+	for (const r of db
+		.select({ id: printerJobs.buildId, at: sql<number>`min(${printerJobs.startedAt})` })
+		.from(printerJobs)
+		.where(inArray(printerJobs.buildId, ids))
+		.groupBy(printerJobs.buildId)
+		.all())
+		note(r.id, r.at);
+	for (const r of db
+		.select({ id: buildParts.buildId, at: sql<number>`min(${buildParts.startedAt})` })
+		.from(buildParts)
+		.where(inArray(buildParts.buildId, ids))
+		.groupBy(buildParts.buildId)
+		.all())
+		note(r.id, r.at);
+	return out;
+}
+
+/**
+ * Builds in priority order: the saved `planner.buildOrder` first, then the rest by the time their first
+ * print started (builds that have not started follow), then by creation time, then id.
+ */
+export function orderBuilds(db: Db, orgId: string, rows: readonly BuildRow[]): BuildRow[] {
+	const saved = getPlannerBuildOrder(db, orgId);
+	const rank = new Map(saved.map((id, i) => [id, i]));
+	const started = firstStarted(
+		db,
+		rows.map((r) => r.id)
+	);
+	return [...rows].sort((a, b) => {
+		const ra = rank.get(a.id);
+		const rb = rank.get(b.id);
+		if (ra != null || rb != null) {
+			if (ra == null) return 1;
+			if (rb == null) return -1;
+			return ra - rb;
+		}
+		return (
+			(started.get(a.id) ?? Infinity) - (started.get(b.id) ?? Infinity) ||
+			a.created - b.created ||
+			(a.id < b.id ? -1 : 1)
+		);
+	});
+}
+
+/** Plan units of the workspace's other active builds. `excludeId` is the build whose plan this is. */
+export function workspacePlanUnits(
+	db: Db,
+	orgId: string,
+	userId: string,
+	excludeId: string | null,
+	now: number
+): WorkspacePlanUnits {
+	// Active: not a draft (buildRows leaves drafts out), not finished. The caller's own build always counts.
+	const rows = buildRows(db, [orgId]).filter((r) => !r.finished || r.id === excludeId);
+	const printers = listPublic(db, orgId, false);
+	const planPrinters = inputPrinters(printers, now);
+	const sec = new Map(printers.map((p) => [p.id, p.status?.remainingSec]));
+
+	const units: PlanUnit[] = [];
+	const order: PlanOrderEntry[] = [];
+	let selfPriority: number | null = null;
+	let truncated = false;
+	let scanned = 0;
+	let others = 0;
+
+	for (const row of orderBuilds(db, orgId, rows)) {
+		if (row.id === excludeId) {
+			selfPriority = order.length;
+			order.push({ id: row.id, name: row.name, self: true });
+			continue;
+		}
+		if (others >= MAX_PLAN_BUILDS || scanned >= MAX_PLAN_SCAN) {
+			truncated = true;
+			break;
+		}
+		scanned++;
+		const view = loadBuildView(db, row.id, userId);
+		if (!view) continue;
+		const jobs: PlanJob[] = db
+			.select({
+				printerId: printerJobs.printerId,
+				plate: printerJobs.plateNumber,
+				slugs: printerJobs.partSlugs
+			})
+			.from(printerJobs)
+			.where(
+				and(eq(printerJobs.buildId, row.id), inArray(printerJobs.status, ['printing', 'paused']))
+			)
+			.all()
+			.map((j) => {
+				const rem = sec.get(j.printerId);
+				return {
+					printerId: j.printerId,
+					plate: j.plate,
+					slugs: j.slugs ?? undefined,
+					remainingSec: typeof rem === 'number' && Number.isFinite(rem) ? rem : null
+				};
+			});
+		const mine = planInputs(view, planPrinters, { now, jobs }).units;
+		if (!mine.length) continue; // nothing left to print: not part of the plan
+		if (units.length + mine.length > MAX_PLAN_UNITS) {
+			truncated = true;
+			break;
+		}
+		const priority = order.length;
+		order.push({ id: row.id, name: view.build.name, self: false });
+		others++;
+		for (const u of mine)
+			units.push({ ...u, buildId: row.id, buildName: view.build.name, priority });
+	}
+	// The caller's build was not reached (a cap cut the list short): it follows every build included.
+	if (selfPriority == null && excludeId) {
+		selfPriority = order.length;
+		const self = rows.find((r) => r.id === excludeId);
+		if (self) order.push({ id: self.id, name: self.name, self: true });
+	}
+	return { units, selfPriority: selfPriority ?? order.length, order, truncated };
+}

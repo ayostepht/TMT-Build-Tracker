@@ -263,7 +263,7 @@ export function setExpected(
  * Print planner, Phase 3a: each printer's "when can someone be here?" schedule, stored in the settings
  * json as `planner.printers[printerId]`. Entries that no longer validate are ignored on read.
  */
-type PlannerSettings = { printers?: Record<string, unknown> };
+type PlannerSettings = { printers?: Record<string, unknown>; buildOrder?: unknown };
 
 export function getPrinterSchedules(db: Db, orgId: string): Record<string, PrinterSchedule> {
 	const r = db
@@ -351,4 +351,33 @@ export function setScheduleOverride(
 	const same = JSON.stringify(cur) === JSON.stringify(next.schedule);
 	if (!same) setPrinterSchedule(db, orgId, printerId, next.schedule);
 	return { ok: true, schedule: next.schedule, changed: !same };
+}
+
+/** Most build ids the saved plan order keeps. */
+export const MAX_BUILD_ORDER = 200;
+
+/**
+ * Print planner, one shared plan per workspace: the builds' priority order, first = gets the printers
+ * first, stored as `planner.buildOrder` (build ids). Builds not listed follow in the default order.
+ */
+export function getPlannerBuildOrder(db: Db, orgId: string): string[] {
+	const r = db
+		.select({ s: organizationSettings.settings })
+		.from(organizationSettings)
+		.where(eq(organizationSettings.organizationId, orgId))
+		.get();
+	const raw = ((r?.s ?? {}) as { planner?: PlannerSettings }).planner?.buildOrder;
+	return Array.isArray(raw)
+		? [...new Set(raw.filter((x): x is string => typeof x === 'string'))].slice(0, MAX_BUILD_ORDER)
+		: [];
+}
+
+/** Replace the saved build order (the caller validates the ids); keeps `planner.printers`. */
+export function setPlannerBuildOrder(db: Db, orgId: string, ids: string[]): void {
+	upsert(db, orgId, (settings) => {
+		const planner = { ...((settings.planner as PlannerSettings | undefined) ?? {}) };
+		planner.buildOrder = [...new Set(ids)].slice(0, MAX_BUILD_ORDER);
+		settings.planner = planner;
+		return {};
+	});
 }

@@ -1,3 +1,4 @@
+import type { PlanUnit } from '#lib/domain/planner.ts';
 import type { PrinterSchedule } from '#lib/domain/schedule-windows.ts';
 import type { ConnectionOptionView } from '#lib/printers/connection-options.ts';
 import type {
@@ -1182,6 +1183,26 @@ export const putScheduleOverride = (
 		`/api/printers/${encodeURIComponent(printerId)}/schedule/override`,
 		body
 	);
+/**
+ * Print planner, one shared plan per workspace: the plan units of the workspace's other active builds
+ * (`exclude` = the build whose plan this is) with the priority order. `selfPriority` is where `exclude`
+ * stands (0 = first); `truncated` says later builds were left out (the server's caps).
+ */
+export const getWorkspacePlanUnits = (orgId: string, exclude: string) =>
+	call<{
+		units: PlanUnit[];
+		selfPriority: number;
+		order: { id: string; name: string; self: boolean }[];
+		truncated: boolean;
+	}>(
+		'GET',
+		`/api/workspaces/${encodeURIComponent(orgId)}/plan-units?exclude=${encodeURIComponent(exclude)}`
+	);
+/** Print planner: save the builds' priority order (build ids, first = gets the printers first). Editors. */
+export const putPlanOrder = (orgId: string, order: string[]) =>
+	call<{ order: string[] }>('PUT', `/api/workspaces/${encodeURIComponent(orgId)}/plan-order`, {
+		order
+	});
 export const buildPrinterJobs = (buildId: string) =>
 	call<{
 		organizationId: string;

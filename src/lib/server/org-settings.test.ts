@@ -8,7 +8,9 @@ import {
 	ledgerRole,
 	prelinkLedgerKey,
 	setDeduction,
+	getPlannerBuildOrder,
 	getPrinterSchedules,
+	setPlannerBuildOrder,
 	setOrgSettings,
 	setPrinterKeptBy,
 	setPrinterSchedule,
@@ -205,5 +207,25 @@ describe('setScheduleOverride', () => {
 			overrides: [{ date: '2000-01-01', windows: [] }]
 		});
 		expect(getPrinterSchedules(db, 'org1').p1.overrides).toBeUndefined();
+	});
+});
+
+describe('planner build order', () => {
+	it('is empty until saved, de-duplicated, and kept next to the printer schedules', () => {
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual([]);
+		const base = { tz: 'UTC', windows: [{ days: [1], start: '07:00', end: '08:00' }] };
+		setPrinterSchedule(db, 'org1', 'p1', base);
+		setPlannerBuildOrder(db, 'org1', ['b2', 'b1', 'b2']);
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual(['b2', 'b1']);
+		expect(getPrinterSchedules(db, 'org1').p1).toBeTruthy();
+		// a later schedule write does not drop the order
+		setPrinterSchedule(db, 'org1', 'p1', null);
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual(['b2', 'b1']);
+	});
+	it('ignores anything that is not a list of strings', () => {
+		db.insert(organizationSettings)
+			.values({ organizationId: 'org1', settings: { planner: { buildOrder: 'x' } } })
+			.run();
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual([]);
 	});
 });

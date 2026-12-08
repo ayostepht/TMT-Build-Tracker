@@ -10,7 +10,8 @@ import {
 	type PlanResult,
 	type PlanRow,
 	type PlanUnit,
-	type PlannerPrinter
+	type PlannerPrinter,
+	unitUid
 } from '#lib/domain/planner.ts';
 import { dayKeyIn, firstAttended } from '#lib/domain/schedule-windows.ts';
 import type { BuildView, Plate } from '#lib/domain/types.ts';
@@ -72,16 +73,16 @@ export function planJobs(
 		});
 }
 
-/** `unitKey -> printerId` of a plan. */
+/** `unitUid -> printerId` of a plan (keys repeat between builds). */
 export function assignmentsOf(plan: PlanResult): Map<string, string> {
 	const m = new Map<string, string>();
-	for (const l of plan.lanes) for (const r of l.rows) m.set(r.unitKey, l.printerId);
+	for (const l of plan.lanes) for (const r of l.rows) m.set(unitUid(r), l.printerId);
 	return m;
 }
 
 /** The lanes' printers and orders as one string: equal strings mean the same plan shape. */
 const shape = (plan: PlanResult) =>
-	plan.lanes.map((l) => `${l.printerId}=${l.rows.map((r) => r.unitKey).join(',')}`).join('|');
+	plan.lanes.map((l) => `${l.printerId}=${l.rows.map(unitUid).join(',')}`).join('|');
 
 /**
  * Plan, but keep what is already shown when a fresh plan is not clearly better. The fresh plan is
@@ -100,7 +101,7 @@ export function planStable(
 	if (!prev || shape(prev) === shape(fresh)) return fresh;
 	const before = assignmentsOf(prev);
 	const pinned = units.map((u) =>
-		u.pinned || !before.has(u.key) ? u : { ...u, pinned: before.get(u.key) }
+		u.pinned || !before.has(unitUid(u)) ? u : { ...u, pinned: before.get(unitUid(u)) }
 	);
 	const kept = planPrints(pinned, printers, opts);
 	const same =
@@ -109,6 +110,68 @@ export function planStable(
 		Math.abs((kept.projectedFinish ?? opts.now) - (fresh.projectedFinish ?? opts.now)) <
 			thresholdMs;
 	return same && kept.complete === fresh.complete ? { ...kept } : fresh;
+}
+
+/**
+ * The part of a (shared) plan that belongs to the build being looked at: only its rows, misses and
+ * finish. `ownBusyEnd` is when this build's own live jobs end (a plan of one build already is its own).
+ * Rows of other builds are `buildId`-tagged and never reach this build's Plan view, chips or accept.
+ */
+export function ownPlan(plan: PlanResult, ownBusyEnd: number | null): PlanResult {
+	const mine = <T extends { buildId?: string }>(x: T) => !x.buildId;
+	if (
+		plan.lanes.every((l) => l.rows.every(mine)) &&
+		plan.unplaced.every(mine) &&
+		plan.beyondHorizon.every(mine)
+	)
+		return plan;
+	const lanes = plan.lanes.map((l) => ({ ...l, rows: l.rows.filter(mine) }));
+	const unplaced = plan.unplaced.filter(mine);
+	const beyondHorizon = plan.beyondHorizon.filter(mine);
+	let finish = ownBusyEnd;
+	for (const l of lanes) for (const r of l.rows) finish = Math.max(finish ?? 0, r.end);
+	return {
+		lanes,
+		unplaced,
+		beyondHorizon,
+		projectedFinish: finish,
+		complete: !unplaced.length && !beyondHorizon.length
+	};
+}
+
+export interface BusySpan {
+	buildId: string;
+	buildName: string;
+	start: number;
+	end: number;
+}
+
+/** Gaps shorter than this between one build's rows on a printer read as one span. */
+const SPAN_JOIN_MS = 30 * 60_000;
+
+/** The printer's time other builds hold in the plan, one span per run of their back-to-back prints. */
+export function busySpans(rows: readonly PlanRow[]): BusySpan[] {
+	const out: BusySpan[] = [];
+	for (const r of [...rows].filter((x) => x.buildId).sort((a, b) => a.start - b.start)) {
+		const last = out[out.length - 1];
+		if (last && last.buildId === r.buildId && r.start - last.end <= SPAN_JOIN_MS)
+			last.end = Math.max(last.end, r.end);
+		else
+			out.push({
+				buildId: r.buildId!,
+				buildName: r.buildName ?? 'another build',
+				start: r.start,
+				end: r.end
+			});
+	}
+	return out;
+}
+
+/** "Chair B until Tue 07:00", or "Chair B Tue 19:00 to Wed 07:00" when it has not started yet. */
+export function busyLabel(b: BusySpan, now: number, tz: string): string {
+	return b.start <= now + 60_000
+		? `${b.buildName} until ${whenLabel(b.end, now, tz)}`
+		: `${b.buildName} ${whenLabel(b.start, now, tz)} to ${whenLabel(b.end, now, tz)}`;
 }
 
 /** The plate a row belongs to, when it exists. */

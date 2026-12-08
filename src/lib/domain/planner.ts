@@ -3,6 +3,14 @@
  * Pure and deterministic for a fixed `now`: an event-driven greedy "minimum idle, then longest first".
  * It knows nothing about BuildView; `plan-input.ts` turns a build and its printers into these inputs.
  *
+ * Several builds in one plan (one shared plan per workspace): units of other builds carry `buildId`,
+ * `buildName` and `priority` (0 = first). Among the candidates at a start instant the highest-priority
+ * build's unit wins, unless a lower-priority unit wastes more than `GAP_FILL_MS` less idle time (the night
+ * slot nothing of the first build fits goes to the second build's long plate). A lower-priority unit is
+ * also held back when it would keep a higher-priority unit waiting on a mutex group. Mutex groups and unit
+ * keys are per build. Units with no `buildId` (the build being looked at) behave exactly as in a plan of
+ * one build.
+ *
  * The printer type here is `PlannerPrinter` (not `PlanPrinter`): `types.ts` already exports a
  * `PlanPrinter` for the workspace printer list of the view.
  */
@@ -33,7 +41,16 @@ export interface PlanUnit {
 	notBefore?: number;
 	/** Sort key: plate number, then run. */
 	order: number;
+	/** Another build of the workspace (absent = the build the plan is for). Its keys and mutexes are its own. */
+	buildId?: string;
+	buildName?: string;
+	/** Build priority, 0 = first (default 0). */
+	priority?: number;
 }
+
+/** A unit's identity across builds: unit keys only repeat between builds. */
+export const unitUid = (u: { key?: string; unitKey?: string; buildId?: string }): string =>
+	`${u.buildId ? `${u.buildId}\u0001` : ''}${u.key ?? u.unitKey}`;
 
 export interface PlannerPrinter {
 	id: string;
@@ -60,6 +77,9 @@ export interface PlanRow {
 	/** One line for the UI. */
 	reason: string;
 	approx: boolean;
+	/** Set on rows of another build. */
+	buildId?: string;
+	buildName?: string;
 }
 
 export interface PlanLane {
@@ -73,6 +93,8 @@ export interface PlanMiss {
 	plate: number;
 	label: string;
 	reason: string;
+	buildId?: string;
+	buildName?: string;
 }
 
 export interface PlanResult {
@@ -89,6 +111,12 @@ export interface PlanResult {
 }
 
 export const DEFAULT_HORIZON_MS = 14 * 86400_000;
+
+/**
+ * A lower-priority build's unit takes a slot from a higher-priority one only when it wastes this much
+ * less idle time (the "gap-fill" of a shared plan).
+ */
+export const GAP_FILL_MS = 60 * 60_000;
 
 interface Placed {
 	start: number;
@@ -114,12 +142,17 @@ export function planPrints(
 		unitKey: u.key,
 		plate: u.plate,
 		label: u.label,
-		reason
+		reason,
+		...(u.buildId ? { buildId: u.buildId, buildName: u.buildName } : {})
 	});
 
 	// Units that can never be placed: no eligible printer, or the pin cannot be honoured.
 	const todo: PlanUnit[] = [];
-	for (const u of [...units].sort((a, b) => a.order - b.order || (a.key < b.key ? -1 : 1))) {
+	const uidOf = unitUid;
+	const prio = (u: PlanUnit) => u.priority ?? 0;
+	for (const u of [...units].sort(
+		(a, b) => prio(a) - prio(b) || a.order - b.order || (uidOf(a) < uidOf(b) ? -1 : 1)
+	)) {
 		const eligible = Object.keys(u.secondsOn).filter((id) => byId.has(id));
 		if (u.pinned) {
 			if (!byId.has(u.pinned))
@@ -139,7 +172,9 @@ export function planPrints(
 	const freeAt = new Map(printers.map((p) => [p.id, Math.max(now, p.busyUntil ?? now)]));
 	const retired = new Set<string>();
 	const groups = new Map<string, Placed[]>();
-	const left = new Set(todo.map((u) => u.key));
+	const left = new Set(todo.map(uidOf));
+	/** Mutex groups are per build. */
+	const groupKey = (u: PlanUnit, g: string) => (u.buildId ? `${u.buildId}\u0001${g}` : g);
 	const eligibleOn = (u: PlanUnit, id: string) =>
 		!!u.secondsOn[id] && (!u.pinned || u.pinned === id);
 	let projected: number | null = null;
@@ -154,7 +189,7 @@ export function planPrints(
 			if (!Number.isFinite(s)) return Infinity;
 			let moved = false;
 			for (const g of u.mutex)
-				for (const o of groups.get(g) ?? [])
+				for (const o of groups.get(groupKey(u, g)) ?? [])
 					if (s < o.end && s + sec * 1000 > o.start) {
 						s = o.end;
 						moved = true;
@@ -183,7 +218,7 @@ export function planPrints(
 		let best: { p: PlannerPrinter; start: number } | null = null;
 		for (const p of printers) {
 			if (retired.has(p.id) || sitOut.has(p.id)) continue;
-			if (!todo.some((u) => left.has(u.key) && eligibleOn(u, p.id))) continue;
+			if (!todo.some((u) => left.has(uidOf(u)) && eligibleOn(u, p.id))) continue;
 			const start = firstAttended(p.attend, freeAt.get(p.id)!);
 			if (!Number.isFinite(start) || start >= horizonEnd) {
 				retired.add(p.id);
@@ -204,10 +239,12 @@ export function planPrints(
 		}
 		const { p, start } = best;
 
-		const cands = todo.filter((u) => left.has(u.key) && eligibleOn(u, p.id));
+		const cands = todo.filter((u) => left.has(uidOf(u)) && eligibleOn(u, p.id));
 		const open: { u: PlanUnit; sec: number; score: number }[] = [];
 		let nextFree = Infinity;
 		let deferred = false;
+		/** Release times of units that wait on a mutex group, by build priority (for the hold-back below). */
+		const waiting: { prio: number; at: number }[] = [];
 		for (const u of cands) {
 			const sec = u.secondsOn[p.id].seconds;
 			const s = mutexFreeStart(u, p, start, sec);
@@ -225,7 +262,25 @@ export function planPrints(
 						.map(([, v]) => v.seconds)
 				);
 				open.push({ u, sec, score: idle + (sec - fastest) * 1000 });
-			} else nextFree = Math.min(nextFree, s);
+			} else {
+				nextFree = Math.min(nextFree, s);
+				waiting.push({ prio: prio(u), at: s });
+			}
+		}
+		// A lower-priority unit is not started when it would keep a higher-priority unit (waiting on a mutex
+		// group) from starting here when it frees up.
+		if (waiting.length && open.length) {
+			const kept = open.filter(
+				(o) =>
+					!waiting.some(
+						(w) =>
+							w.prio < prio(o.u) &&
+							w.at - start <= GAP_FILL_MS &&
+							start + (o.sec + p.changeoverSec) * 1000 > w.at
+					)
+			);
+			open.length = 0;
+			open.push(...kept);
 		}
 		if (!open.length && deferred) {
 			sitOut.add(p.id);
@@ -244,9 +299,20 @@ export function planPrints(
 				Number(b.u.pinned === p.id) - Number(a.u.pinned === p.id) ||
 				a.u.plate - b.u.plate ||
 				a.u.order - b.u.order ||
-				(a.u.key < b.u.key ? -1 : 1)
+				(uidOf(a.u) < uidOf(b.u) ? -1 : 1)
 		);
-		const { u, sec } = open[0];
+		// Highest-priority build first; a later build's best unit takes the slot only when it wastes
+		// more than GAP_FILL_MS less idle time than what is chosen so far.
+		let chosen = open[0];
+		if (open.some((o) => prio(o.u) !== prio(open[0].u))) {
+			const tiers = [...new Set(open.map((o) => prio(o.u)))].sort((a, b) => a - b);
+			chosen = open.find((o) => prio(o.u) === tiers[0])!;
+			for (const t of tiers.slice(1)) {
+				const best = open.find((o) => prio(o.u) === t)!;
+				if (chosen.score - best.score > GAP_FILL_MS) chosen = best;
+			}
+		}
+		const { u, sec } = chosen;
 		const end = start + sec * 1000;
 		const free = end + p.changeoverSec * 1000;
 		lane.get(p.id)!.rows.push({
@@ -258,21 +324,23 @@ export function planPrints(
 			end,
 			freeAt: free,
 			reason: reasonFor(u, p, printers, end, free, now),
-			approx: u.secondsOn[p.id].approx
+			approx: u.secondsOn[p.id].approx,
+			...(u.buildId ? { buildId: u.buildId, buildName: u.buildName } : {})
 		});
 		for (const g of u.mutex) {
-			if (!groups.has(g)) groups.set(g, []);
-			groups.get(g)!.push({ start, end });
+			const gk = groupKey(u, g);
+			if (!groups.has(gk)) groups.set(gk, []);
+			groups.get(gk)!.push({ start, end });
 		}
 		freeAt.set(p.id, free);
-		left.delete(u.key);
+		left.delete(uidOf(u));
 		sitOut.clear();
 		allowDefer = true;
 		projected = Math.max(projected ?? 0, end);
 	}
 
 	for (const u of todo)
-		if (left.has(u.key)) beyond.push(miss(u, 'Starts after the planning horizon.'));
+		if (left.has(uidOf(u))) beyond.push(miss(u, 'Starts after the planning horizon.'));
 	const days = Math.round((opts.horizonMs ?? DEFAULT_HORIZON_MS) / 86400_000);
 	for (const b of beyond) b.reason = `Would start more than ${days} days from now.`;
 

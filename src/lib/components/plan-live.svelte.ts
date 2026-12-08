@@ -3,15 +3,24 @@
  * view so the two never disagree (print planner Phase 3c/3d): one printer store, one minute tick, one
  * `planStable` (its "keep what is shown" memory included). Create it once, in the component that owns
  * both views, during component initialisation (it registers effects).
+ *
+ * One shared plan per workspace: the other active builds' units come from the server
+ * (`/api/workspaces/[id]/plan-units`, refetched when the view, the printers or an org event changes it, and
+ * every few minutes) and are planned together with this build's by `planPrints`. Everything the build's
+ * screens show (`plan`, `cards`, `changes`, `nextOn`) is this build's share of that plan; the other builds
+ * only appear as `busy` spans on the printer cards. Accept plan still writes this build's plates only.
  */
 import { printerStoreFor } from '#lib/client/printer-store.svelte.ts';
+import { getWorkspacePlanUnits } from '#lib/client/api.ts';
 import { planInputs } from '#lib/domain/plan-input.ts';
-import type { PlanResult } from '#lib/domain/planner.ts';
+import type { PlanResult, PlanUnit } from '#lib/domain/planner.ts';
 import { getBuildCtx } from './build-context.svelte.ts';
 import {
+	busySpans,
 	inputPrinters,
 	inZone,
 	localZone,
+	ownPlan,
 	planChanges,
 	planJobs,
 	planStable,
@@ -43,13 +52,68 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 	);
 	const zoned = $derived(inZone(inputs.printers, tz));
 	const jobs = $derived(planJobs(store.jobs, store.printers, ctx.id));
+
+	// ---- the workspace's other builds (units made by the server), kept for the build on screen only
+	interface Others {
+		buildId: string;
+		units: PlanUnit[];
+		selfPriority: number;
+		order: { id: string; name: string; self: boolean }[];
+		truncated: boolean;
+	}
+	let others = $state<Others | null>(null);
+	let fetchSeq = 0;
+	async function loadOthers() {
+		if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+		const org = ctx.view.build.organizationId;
+		const id = ctx.view.build.id;
+		const my = ++fetchSeq;
+		try {
+			const r = await getWorkspacePlanUnits(org, id);
+			if (my === fetchSeq) others = { buildId: id, ...r };
+		} catch {
+			/* keep the last answer: the plan of this build alone is still right for this build */
+		}
+	}
+	let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		if (!enabled()) return;
+		// Re-run when this build's view, the printers' list or a job changes (the org stream replaces them).
+		void ctx.view;
+		void store.printers;
+		void store.jobs;
+		clearTimeout(reloadTimer);
+		reloadTimer = setTimeout(() => void loadOthers(), 400);
+		return () => clearTimeout(reloadTimer);
+	});
+	$effect(() => {
+		if (!enabled()) return;
+		const t = setInterval(() => void loadOthers(), 3 * 60_000);
+		return () => clearInterval(t);
+	});
+	// An answer fetched for another build (the layout keeps one context across builds) is not used.
+	const mine = $derived(others && others.buildId === ctx.view.build.id ? others : null);
+	const allUnits = $derived.by(() => {
+		if (!mine?.units.length) return inputs.units;
+		return [...inputs.units.map((u) => ({ ...u, priority: mine.selfPriority })), ...mine.units];
+	});
+
 	// What is on screen, kept so a re-plan that is not clearly better leaves the order alone.
 	let shown: PlanResult | null = null;
-	const plan = $derived.by(() => {
-		const r = planStable(inputs.units, zoned, { now: tick }, shown);
+	const full = $derived.by(() => {
+		const r = planStable(allUnits, zoned, { now: tick }, shown);
 		shown = r;
 		return r;
 	});
+	/** When this build's own live jobs and manual prints end (its share of the projected finish). */
+	const ownBusyEnd = $derived.by(() => {
+		let end: number | null = null;
+		for (const j of jobs)
+			if (j.remainingSec != null) end = Math.max(end ?? 0, tick + j.remainingSec * 1000);
+		for (const s of inputs.printingSomewhere) end = Math.max(end ?? 0, s.until);
+		return end;
+	});
+	const plan = $derived(ownPlan(full, ownBusyEnd));
 
 	const cards = $derived(
 		plan.lanes.map((lane) => {
@@ -62,6 +126,8 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 				pub,
 				pl,
 				state,
+				/** Where other builds hold this printer in the plan (compact "Busy with …" line). */
+				busy: busySpans(full.lanes.find((l) => l.printerId === lane.printerId)?.rows ?? []),
 				canStart: state.freeNow && !!first && first.start <= tick + 60_000
 			};
 		})
@@ -95,6 +161,19 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 		get plan() {
 			return plan;
 		},
+		/** The whole shared plan, every build's rows (rows of other builds carry `buildId`). */
+		get full() {
+			return full;
+		},
+		/** The workspace's builds in priority order (this one included); null until fetched. */
+		get order() {
+			return mine?.order ?? null;
+		},
+		get othersTruncated() {
+			return !!mine?.truncated;
+		},
+		/** Refetch the other builds now (after the order was saved). */
+		refresh: loadOthers,
 		get cards() {
 			return cards;
 		},

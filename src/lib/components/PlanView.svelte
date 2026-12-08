@@ -5,6 +5,7 @@
 	import { printersHrefFor } from '#lib/workspace-links.ts';
 	import { getBuildCtx } from './build-context.svelte.ts';
 	import type { PlanLive } from './plan-live.svelte.ts';
+	import PlanBuildOrder from './PlanBuildOrder.svelte';
 	import PlanSheet from './PlanSheet.svelte';
 	import StartOnPrinter from './StartOnPrinter.svelte';
 	import {
@@ -12,6 +13,7 @@
 		acceptAssignments,
 		clockLabel,
 		dateLabel,
+		busyLabel,
 		durLabel,
 		startTarget,
 		whenLabel
@@ -269,6 +271,14 @@
 							<span class="plv-tag">Not connected</span>
 						{/if}
 					</header>
+					{#if c.busy.length}
+						<p class="plv-busy" data-testid="plan-busy">
+							Busy with {c.busy
+								.slice(0, 3)
+								.map((b) => busyLabel(b, tick, tz))
+								.join('; ')}{c.busy.length > 3 ? `; ${c.busy.length - 3} more` : ''}
+						</p>
+					{/if}
 					{#if rows.length}
 						<ol class="plv-rows">
 							{#each rows as r, i (r.unitKey)}
@@ -377,13 +387,17 @@
 			</section>
 		{/if}
 
+		<PlanBuildOrder {live} />
+
 		<details class="plv-how">
 			<summary>How this plan works</summary>
 			<p>
 				It is a quick estimate, not a solver: it fills each printer in turn with the print that
 				wastes the least time waiting for someone, and prefers the printer that prints a plate
-				fastest. It does not know about failed prints, filament stock or spool swaps, plates of
-				other builds, or who is tending which printer. Pin a plate to a printer to hold it there.
+				fastest. When the workspace has other active builds they share the printers: the first build
+				goes first and the others fill the gaps. It does not know about failed prints, filament
+				stock or spool swaps, or who is tending which printer. Pin a plate to a printer to hold it
+				there.
 			</p>
 		</details>
 	{/if}
@@ -539,6 +553,11 @@
 		padding-left: var(--sp-9);
 		display: grid;
 		gap: var(--sp-2);
+		font-size: var(--fs-sm);
+	}
+	.plv-busy {
+		margin: 0;
+		color: var(--muted);
 		font-size: var(--fs-sm);
 	}
 	.plv-how {

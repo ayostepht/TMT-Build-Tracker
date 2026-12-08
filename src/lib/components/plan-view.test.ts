@@ -5,6 +5,9 @@ import type { PrinterPublic } from '#lib/printers/status.ts';
 import { makeView } from '#lib/domain/fixtures.ts';
 import {
 	acceptAssignments,
+	busyLabel,
+	busySpans,
+	ownPlan,
 	inputPrinters,
 	planChanges,
 	inZone,
@@ -270,5 +273,52 @@ describe('planChanges', () => {
 		const busy = planned({ [p[1]]: { plannedPrinterId: other(p[1]) } });
 		busy.state = { ...busy.state, [slug]: { ...busy.state[slug], status: 'Printing' } };
 		expect(planChanges(plan, busy)).toEqual([]);
+	});
+});
+
+describe("shared plan: this build's share and the other builds' spans", () => {
+	const other = (plate: number, secs: Record<string, number>) => ({
+		...unit(plate, secs),
+		buildId: 'B',
+		buildName: 'Chair B',
+		priority: 1
+	});
+	const mine = [unit(1, { a: 2 * H }), unit(2, { a: 2 * H })].map((u) => ({ ...u, priority: 0 }));
+	const both = planPrints(
+		[...mine, other(1, { a: 3 * H }), other(2, { a: 3 * H })],
+		[printer('a')],
+		{
+			now: NOW
+		}
+	);
+
+	it('a plan of one build is its own plan, untouched', () => {
+		const alone = planPrints(mine, [printer('a')], { now: NOW });
+		expect(ownPlan(alone, null)).toBe(alone);
+	});
+	it("keeps only this build's rows, misses and a finish that is its own", () => {
+		const p = ownPlan(both, null);
+		expect(p.lanes[0].rows.map((r) => r.unitKey)).toEqual(['1:1', '2:1']);
+		expect(p.lanes[0].rows.every((r) => !r.buildId)).toBe(true);
+		const last = p.lanes[0].rows[1];
+		expect(p.projectedFinish).toBe(last.end);
+		expect(both.projectedFinish).toBeGreaterThan(last.end);
+		expect(ownPlan(both, last.end + 3600_000).projectedFinish).toBe(last.end + 3600_000);
+	});
+	it("joins one build's back-to-back prints into one span per printer", () => {
+		const spans = busySpans(both.lanes[0].rows);
+		expect(spans).toHaveLength(1);
+		expect(spans[0]).toMatchObject({ buildId: 'B', buildName: 'Chair B' });
+		expect(spans[0].end).toBe(
+			Math.max(...both.lanes[0].rows.filter((r) => r.buildId).map((r) => r.end))
+		);
+		expect(busyLabel(spans[0], NOW, 'UTC')).toMatch(/^Chair B (until|\w+ \d\d:\d\d to) /);
+	});
+	it('stability keeps same-keyed units of two builds apart', () => {
+		const ps = [printer('a'), printer('b')];
+		const units = [...mine, other(1, { a: 3 * H, b: 3 * H }), other(2, { a: 3 * H, b: 3 * H })];
+		const first = planStable(units, ps, { now: NOW }, null);
+		const again = planStable(units, ps, { now: NOW + 60_000 }, first);
+		expect(again.lanes.flatMap((l) => l.rows)).toHaveLength(4);
 	});
 });
