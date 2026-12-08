@@ -282,10 +282,17 @@ Route each to the agent named in brackets.
   secret downloads the pack from the release URL again (the default URL was cut at the
   first `}`); CI uses the API path and never hit it. `e2e/files-plate-pieces.spec.ts` (#221)
   covers the Files tab piece counts.
-- **Print planner** (prototype, 2026-12-08, not merged): design in
-  `docs/dev/plans/print-planner.md` (#222); Phase 1 on `feat/planned-printer` (migration
-  `0008_print_plan`). Waits for the maintainer's review; port to the hosted edition only on
-  the maintainer's word.
+- **Print planner** (#232, merged 2026-12-08 as f341897; migrations `0008_print_plan`,
+  `0009_filament_on_hand`; on the test copy as r88) [build-state, plates-3mf, printers,
+  app-shell]: see `docs/architecture.md` "Print planner". The maintainer approved it in the
+  local preview ("Planner looks good!"). Kept defaults the maintainer may revisit: content
+  matching for per-printer files (#231), the TPU direct-drive list, the 5 min faster-printer
+  threshold, the Next up strip height on phones, faint attended bands on the phone timeline.
+  Open: on a desktop filament row the "Not on hand · back …" badge squeezes the colour name
+  ("Primary P…") [app-shell]; the full e2e suite cascades into sign-up failures from about
+  test 127 when run in one process on the Mac (CI's four shards pass; cause not found)
+  [e2e-playwright]. Design notes stay in `docs/dev/plans/print-planner.md`. Hosted edition:
+  only on the maintainer's word.
 - **Finished builds** (#190, 2026-12-07, on the test copy since r81) [app-shell]: a build is
   finished when its phase is `done` and nothing is left to print (`isFinishedBuild`,
   `BuildRow.finished`); it leaves the nav Builds menu, sits in a collapsed "Finished (n)" group

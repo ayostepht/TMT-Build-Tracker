@@ -7,6 +7,17 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r88** (published `edge` f341897, digest `sha256:5ae5e3e0da11…b70eb`, 2026-12-08 22:25 UTC,
+  `deploy-test` hook after `rehearse-test`): #232, the print planner (schedules and calendar,
+  one plan per workspace, Next up, filament on hand, Plan settings, timeline), with #222, #228
+  and #231 folded in. Migrations 8 → 10 (`0008_print_plan`, `0009_filament_on_hand`), rehearsed
+  on a copy first: health ok. Rollback: restore `tmt-backup-pre-20261208-222541-f341897.db` and
+  pin the r87 digest `sha256:7b0e1387…`.
+- **r87** (published `edge` a6465cf, digest `sha256:7b0e1387…`, 2026-12-08 18:29 UTC,
+  `deploy-test` hook): #234 (Printed by any path ticks every piece; a plate printed N times
+  ticks each print's share) and #235 (U1 on paxx12 camera hint). No migration (journal 8).
+  The maintainer checked it: "good there too". Rollback: restore
+  `tmt-backup-pre-20261208-182926-a6465cf.db` and pin the r86 digest `sha256:e23c76ba1f78…`.
 - **r86** (published `edge` 2698929, digest `sha256:e23c76ba1f78…37f033be`, 2026-12-08 09:30 UTC,
   `deploy-test` hook): #227 (print-log piece ticks capped at the part's piece count) and #229
   (chapter tabs fit on a 360 px phone). No migration (journal stays at 8). Hook: health ok.
