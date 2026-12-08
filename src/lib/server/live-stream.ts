@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from './db';
 import { session } from './db/auth.schema';
+import { shutdownSignal } from './shutdown';
 /**
  * Server-sent-events response shared by the live endpoints.
  *
@@ -60,8 +61,10 @@ export function liveStream<E>(o: LiveStreamOptions<E>): Response {
 				if (!o.allowed()) return cleanup();
 				send(`data: ${JSON.stringify(e)}\n\n`);
 			});
-			if (o.signal.aborted) return cleanup();
-			o.signal.addEventListener('abort', cleanup);
+			// Ends when the client goes away or the server shuts down (which would otherwise wait).
+			const signal = AbortSignal.any([o.signal, shutdownSignal()]);
+			if (signal.aborted) return cleanup();
+			signal.addEventListener('abort', cleanup);
 			send('retry: 3000\n: connected\n\n');
 		},
 		cancel() {

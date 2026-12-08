@@ -6,6 +6,10 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Fixed
+
+- **The container stops promptly on `docker stop`.** Open live-update and camera streams no longer keep the server from closing: on `SIGTERM` or `SIGINT` it ends them, stops the printer connections, closes the database and exits, within about 5 seconds instead of Docker waiting 10 seconds and killing it.
+
 ## [0.10.1] - 2026-12-08
 
 **Upgrading:** back up your `/data` folder first, as for any update. This release has no database migrations, so nothing in your data changes, and going back to 0.10.0 is possible without restoring the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).
