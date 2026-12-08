@@ -22,3 +22,34 @@ describe('schedule summary', () => {
 		expect(summarizeSchedule(null)).toBe('');
 	});
 });
+
+describe('summary with date overrides', () => {
+	const NOW = Date.UTC(2026, 11, 8, 18, 0);
+	const base = { tz: 'America/Chicago', windows: [{ days: [1], start: '07:00', end: '08:00' }] };
+	it('counts upcoming overrides only (today on)', () => {
+		const o = (date: string) => ({ date, windows: [] });
+		expect(summarizeSchedule({ ...base, overrides: [o('2026-12-07')] }, NOW)).toBe(
+			'Mon 07:00–08:00'
+		);
+		expect(summarizeSchedule({ ...base, overrides: [o('2026-12-08')] }, NOW)).toBe(
+			'Mon 07:00–08:00 · 1 day changed'
+		);
+		expect(summarizeSchedule({ ...base, overrides: [o('2026-12-08'), o('2026-12-20')] }, NOW)).toBe(
+			'Mon 07:00–08:00 · 2 days changed'
+		);
+	});
+	it('no weekly windows: only the count, or nothing', () => {
+		expect(
+			summarizeSchedule(
+				{ tz: 'UTC', windows: [], overrides: [{ date: '2026-12-20', windows: [] }] },
+				NOW
+			)
+		).toBe('1 day changed');
+		expect(
+			summarizeSchedule(
+				{ tz: 'UTC', windows: [], overrides: [{ date: '2026-12-01', windows: [] }] },
+				NOW
+			)
+		).toBe('');
+	});
+});

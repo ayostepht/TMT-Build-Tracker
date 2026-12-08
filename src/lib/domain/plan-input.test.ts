@@ -377,6 +377,29 @@ describe('pins and printers', () => {
 		expect(b.changeoverSec).toBe(600);
 	});
 
+	it('date overrides: away days leave gaps, all-away is unreachable not "always"', () => {
+		const v = build([part('a', 'primary')], [plate(1, ['a'])]);
+		const chi = 'America/Chicago';
+		const only = {
+			tz: chi,
+			windows: [],
+			overrides: [{ date: '2026-12-07', windows: [] as { start: string; end: string }[] }]
+		};
+		const [a] = planInputs(v, [{ ...P1, schedule: only }], OPTS).printers;
+		// no weekly windows: attended every day but the 7th (NOW is that day), so it starts on the 8th
+		expect(a.attend[0][0]).toBe(Date.UTC(2026, 11, 8, 6, 0));
+		const days = Array.from({ length: 40 }, (_, i) => ({
+			date: new Date(Date.UTC(2026, 11, 7 + i)).toISOString().slice(0, 10),
+			windows: []
+		}));
+		const [b] = planInputs(
+			v,
+			[{ ...P1, schedule: { tz: chi, windows: [], overrides: days } }],
+			OPTS
+		).printers;
+		expect(b.attend).toEqual([[Infinity, Infinity]]);
+	});
+
 	it('end to end: two printers share the plates', () => {
 		const parts = [part('a', 'primary'), part('b', 'primary'), part('c', 'primary')];
 		const v = build(parts, [plate(1, ['a']), plate(2, ['b']), plate(3, ['c'])]);

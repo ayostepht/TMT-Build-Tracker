@@ -1,7 +1,16 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from './db';
 import { keptByPrinterName } from '#lib/domain/spoolman.ts';
-import { validateSchedule, type PrinterSchedule } from '#lib/domain/schedule-windows.ts';
+import {
+	MAX_OVERRIDES,
+	overrideCutoff,
+	validateSchedule,
+	validateOverrideWindows,
+	validDate,
+	validZone,
+	type OverrideWindow,
+	type PrinterSchedule
+} from '#lib/domain/schedule-windows.ts';
 import { organizationSettings, printers } from './db/schema';
 
 export interface OrgSettings {
@@ -292,4 +301,54 @@ export function setPrinterSchedule(
 		settings.planner = planner;
 		return {};
 	});
+}
+
+export type OverrideResult =
+	{ ok: true; schedule: PrinterSchedule | null; changed: boolean } | { ok: false; error: string };
+
+/**
+ * Set (`windows` = a list; [] = away all day) or remove (`windows` = null) the override for one calendar
+ * date on one printer's schedule, without touching the rest. The caller checks the printer belongs to the
+ * workspace. A printer with no schedule gets one (no weekly windows, so always attended except on override
+ * dates) from `opts.tz`; without `opts.tz` that is an error for a set and a no-op for a remove.
+ * A date more than OVERRIDE_KEEP_DAYS in the past is refused (writes would prune it anyway).
+ */
+export function setScheduleOverride(
+	db: Db,
+	orgId: string,
+	printerId: string,
+	date: unknown,
+	windows: unknown,
+	opts: { tz?: unknown; now?: number } = {}
+): OverrideResult {
+	const now = opts.now ?? Date.now();
+	if (!validDate(date)) return { ok: false, error: 'date must be YYYY-MM-DD.' };
+	let wins: OverrideWindow[] | null = null;
+	if (windows !== null) {
+		const w = validateOverrideWindows(windows);
+		if (!w.ok) return { ok: false, error: w.error };
+		wins = w.windows;
+	}
+	const cur = getPrinterSchedules(db, orgId)[printerId] ?? null;
+	if (!cur && wins === null) return { ok: true, schedule: null, changed: false };
+	let tz: string;
+	if (cur) tz = cur.tz;
+	else if (validZone(opts.tz)) tz = opts.tz;
+	else return { ok: false, error: 'This printer has no schedule yet: send its time zone (tz).' };
+	if (wins && date < overrideCutoff(tz, now))
+		return { ok: false, error: 'That date is too far in the past.' };
+	const others = (cur?.overrides ?? []).filter((o) => o.date !== date);
+	if (wins && others.length + 1 > MAX_OVERRIDES)
+		return { ok: false, error: `At most ${MAX_OVERRIDES} date overrides.` };
+	const next = validateSchedule(
+		{
+			...(cur ?? { tz, windows: [] }),
+			overrides: wins ? [...others, { date, windows: wins }] : others
+		},
+		now
+	);
+	if (!next.ok) return { ok: false, error: next.error };
+	const same = JSON.stringify(cur) === JSON.stringify(next.schedule);
+	if (!same) setPrinterSchedule(db, orgId, printerId, next.schedule);
+	return { ok: true, schedule: next.schedule, changed: !same };
 }

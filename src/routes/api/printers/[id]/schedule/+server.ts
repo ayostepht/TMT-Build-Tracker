@@ -46,6 +46,12 @@ export const PUT: RequestHandler = (event) =>
 			const c = validateSchedule(raw);
 			if (!c.ok) throw new ApiError(400, c.error);
 			schedule = c.schedule;
+			// A save that does not mention `overrides` (the weekly-windows sheet) keeps the saved date
+			// overrides; send `overrides: []` to clear them.
+			if (!(typeof raw === 'object' && raw && 'overrides' in raw)) {
+				const kept = getPrinterSchedules(db, org)[event.params.id]?.overrides;
+				if (kept?.length) schedule = { ...schedule, overrides: kept };
+			}
 		}
 		setPrinterSchedule(db, org, event.params.id, schedule);
 		emitPrinterEvent(org, { type: 'config', printerId: event.params.id });

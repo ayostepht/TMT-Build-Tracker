@@ -9,6 +9,7 @@ import { subscribePrinterEvents } from '#lib/server/printers/bus.ts';
 import { GET as LIST } from '../../+server.ts';
 import { DELETE as DELETE_PRINTER } from '../+server.ts';
 import { GET, PUT } from './+server.ts';
+import { PUT as OVERRIDE } from './override/+server.ts';
 
 // Print planner 3a: a printer's schedule. Members read; editors and owners write; viewers 403;
 // another workspace's printer 404; validated; pruned with the printer; never in the secrets.
@@ -136,5 +137,107 @@ describe('printer schedule route', () => {
 		expect(res.status).toBeLessThan(300);
 		expect(getPrinterSchedules(getDb(), 'org1').pb).toBeUndefined();
 		expect(getPrinterSchedules(getDb(), 'org1').pa).toBeDefined();
+	});
+});
+
+describe('schedule date overrides', () => {
+	const day = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
+	beforeAll(() => {
+		getDb()
+			.insert(printers)
+			.values({ id: 'pc', organizationId: 'org1', name: 'pc', kind: 'manual', host: 'manual' })
+			.run();
+	});
+	const D1 = day(10);
+	const D2 = day(11);
+	const AWAY = { date: D1, windows: [] };
+	const sched = (id: string) => getPrinterSchedules(getDb(), 'org1')[id];
+
+	it('authz: anonymous 401, outsiders and other workspaces 404, viewers 403', async () => {
+		expect(await code(OVERRIDE(ev(null, 'pa', AWAY)))).toBe(401);
+		expect(await code(OVERRIDE(ev('out', 'pa', AWAY)))).toBe(404);
+		expect(await code(OVERRIDE(ev('owner', 'px', AWAY)))).toBe(404);
+		expect(await code(OVERRIDE(ev('owner', 'nope', AWAY)))).toBe(404);
+		expect(await code(OVERRIDE(ev('viewer', 'pa', AWAY)))).toBe(403);
+		expect(await code(OVERRIDE(ev('viewer', 'pa', { ...AWAY, applyToAll: true })))).toBe(403);
+	});
+	it('editors set and remove one date; the weekly windows stay; one config event goes out', async () => {
+		await PUT(ev('owner', 'pa', { schedule: SCHED }));
+		const seen: string[] = [];
+		const off = subscribePrinterEvents('org1', (e) => seen.push(`${e.type}:${e.printerId}`));
+		const r = await (await OVERRIDE(ev('editor', 'pa', AWAY))).json();
+		expect(r).toMatchObject({ changed: ['pa'], skipped: [] });
+		expect(r.schedule.overrides).toEqual([{ date: D1, windows: [] }]);
+		expect(sched('pa').windows).toEqual(SCHED.windows);
+		await OVERRIDE(ev('owner', 'pa', { date: D2, windows: [{ start: '10:00', end: '14:00' }] }));
+		const rm = await (await OVERRIDE(ev('owner', 'pa', { date: D1, windows: null }))).json();
+		expect(rm.schedule.overrides).toEqual([
+			{ date: D2, windows: [{ start: '10:00', end: '14:00' }] }
+		]);
+		// no change, no event
+		const same = await (await OVERRIDE(ev('owner', 'pa', { date: D1, windows: null }))).json();
+		expect(same.changed).toEqual([]);
+		off();
+		expect(seen).toEqual(['config:pa', 'config:pa', 'config:pa']);
+		// viewers see it on the list
+		const list = await (await LIST(ev('viewer', 'pa'))).json();
+		expect(
+			list.printers.find((p: { id: string }) => p.id === 'pa').planner.schedule.overrides
+		).toHaveLength(1);
+	});
+	it('validates: 400 and nothing saved', async () => {
+		const before = JSON.stringify(sched('pa'));
+		for (const b of [
+			{ date: '2026-2-3', windows: [] },
+			{ date: D1 },
+			{ date: D1, windows: [{ start: '08:00', end: '08:00' }] },
+			{ date: D1, windows: 'x' },
+			{ date: '2001-01-01', windows: [] },
+			'x'
+		])
+			expect(await code(OVERRIDE(ev('owner', 'pa', b)))).toBe(400);
+		expect(JSON.stringify(sched('pa'))).toBe(before);
+	});
+	it('a printer with no schedule needs tz; with it the schedule has no weekly windows', async () => {
+		await PUT(ev('owner', 'pa', { schedule: null }));
+		expect(await code(OVERRIDE(ev('owner', 'pa', AWAY)))).toBe(400);
+		expect(await code(OVERRIDE(ev('owner', 'pa', { ...AWAY, tz: 'Mars/Olympus' })))).toBe(400);
+		expect(await code(OVERRIDE(ev('owner', 'pa', { ...AWAY, tz: 'UTC' })))).toBe(200);
+		expect(sched('pa')).toEqual({ tz: 'UTC', windows: [], overrides: [{ date: D1, windows: [] }] });
+		expect(await code(OVERRIDE(ev('owner', 'pa', { date: D1, windows: null })))).toBe(200);
+		expect(sched('pa')).toEqual({ tz: 'UTC', windows: [] });
+	});
+	it('applyToAll: every printer of this workspace, never another; skips ones with no schedule and no tz', async () => {
+		await PUT(ev('owner', 'pa', { schedule: SCHED }));
+		await PUT(ev('owner', 'pc', { schedule: null }));
+		const seen: string[] = [];
+		const off = subscribePrinterEvents('org1', (e) => seen.push(e.printerId ?? ''));
+		const r = await (await OVERRIDE(ev('editor', 'pa', { ...AWAY, applyToAll: true }))).json();
+		expect(r.changed).toEqual(['pa']);
+		expect(r.skipped).toEqual(['pc']);
+		const r2 = await (
+			await OVERRIDE(ev('editor', 'pa', { ...AWAY, applyToAll: true, tz: 'UTC' }))
+		).json();
+		expect(r2.changed).toEqual(['pc']); // pa already had it
+		expect(r2.skipped).toEqual([]);
+		off();
+		expect(seen.sort()).toEqual(['pa', 'pc']);
+		expect(sched('pc').overrides).toEqual([{ date: D1, windows: [] }]);
+		expect(getPrinterSchedules(getDb(), 'org2').px).toBeUndefined();
+		const rm = await (
+			await OVERRIDE(ev('owner', 'pa', { date: D1, windows: null, applyToAll: true }))
+		).json();
+		expect(rm.changed.sort()).toEqual(['pa', 'pc']);
+	});
+	it('saving the weekly windows keeps saved overrides unless overrides is sent', async () => {
+		await PUT(ev('owner', 'pa', { schedule: SCHED }));
+		await OVERRIDE(ev('owner', 'pa', AWAY));
+		await PUT(ev('owner', 'pa', { schedule: { ...SCHED, changeoverMin: 20 } }));
+		expect(sched('pa')).toMatchObject({
+			changeoverMin: 20,
+			overrides: [{ date: D1, windows: [] }]
+		});
+		await PUT(ev('owner', 'pa', { schedule: { ...SCHED, overrides: [] } }));
+		expect(sched('pa').overrides).toBeUndefined();
 	});
 });

@@ -1161,6 +1161,27 @@ export const putPrinterSchedule = (printerId: string, schedule: PrinterSchedule 
 		`/api/printers/${encodeURIComponent(printerId)}/schedule`,
 		{ schedule }
 	);
+/**
+ * Print planner: change one calendar date ('YYYY-MM-DD', in the printer's schedule zone) without resending
+ * the schedule. `windows` [] = away all day, a list replaces that date's weekly windows, `null` removes the
+ * override. `tz` is only needed for a printer with no schedule yet. `applyToAll` repeats it on every printer
+ * in the workspace; `changed` lists the printer ids that changed, `skipped` those that could not take it
+ * (no schedule and no `tz`). `schedule` is the addressed printer's schedule afterwards.
+ */
+export const putScheduleOverride = (
+	printerId: string,
+	body: {
+		date: string;
+		windows: { start: string; end: string }[] | null;
+		tz?: string;
+		applyToAll?: boolean;
+	}
+) =>
+	call<{ schedule: PrinterSchedule | null; changed: string[]; skipped: string[] }>(
+		'PUT',
+		`/api/printers/${encodeURIComponent(printerId)}/schedule/override`,
+		body
+	);
 export const buildPrinterJobs = (buildId: string) =>
 	call<{
 		organizationId: string;

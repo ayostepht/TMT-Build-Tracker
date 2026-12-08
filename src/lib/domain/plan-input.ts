@@ -19,6 +19,7 @@ import { defaultRunParts } from './run-choice.ts';
 import {
 	DEFAULT_CHANGEOVER_MIN,
 	attendedIntervals,
+	isConstrained,
 	type PrinterSchedule
 } from './schedule-windows.ts';
 import type { BuildView, Plate } from './types.ts';
@@ -70,6 +71,21 @@ export interface PlanInputs {
 	printers: PlannerPrinter[];
 	/** Plates on a printer with no known lane (a manual start), and when they should end. */
 	printingSomewhere: { plate: number; until: number }[];
+}
+
+/**
+ * A printer's attended intervals for the planner: [] = always attended (no weekly windows, no date
+ * overrides). A schedule that does limit time but has no attended time in range (every day away) gets one
+ * unreachable interval, because an empty list would read as "always attended".
+ */
+function attendOf(
+	schedule: PrinterSchedule | null | undefined,
+	from: number,
+	to: number
+): [number, number][] {
+	if (!schedule || !isConstrained(schedule)) return [];
+	const iv = attendedIntervals(schedule, from, to);
+	return iv.length ? iv : [[Infinity, Infinity]];
 }
 
 /** Does a plate arranged for `plate` fit a printer with `printer` (the `kitLayoutFor` rule: within half a mm)? */
@@ -163,9 +179,7 @@ export function planInputs(
 			id: p.id,
 			name: p.name,
 			busyUntil: busyUntil && busyUntil > now ? busyUntil : null,
-			attend: p.schedule?.windows.length
-				? attendedIntervals(p.schedule, now, now + horizonMs + 3 * 86400_000)
-				: [],
+			attend: attendOf(p.schedule, now, now + horizonMs + 3 * 86400_000),
 			changeoverSec: Math.max(0, (p.schedule?.changeoverMin ?? changeoverDefault) * 60),
 			tz: p.schedule?.tz
 		};
