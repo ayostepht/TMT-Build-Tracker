@@ -7,6 +7,11 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r86** (published `edge` 2698929, digest `sha256:e23c76ba1f78…37f033be`, 2026-12-08 09:30 UTC,
+  `deploy-test` hook): #227 (print-log piece ticks capped at the part's piece count) and #229
+  (chapter tabs fit on a 360 px phone). No migration (journal stays at 8). Hook: health ok.
+  Rollback: restore `tmt-backup-pre-20261208-092952-2698929.db` and pin the r85 digest
+  `sha256:05d790b6aad5…`.
 - **r85** (published `edge` ddd36cb, digest `sha256:05d790b6aad5…19245a7`, 2026-12-08 08:21 UTC,
   one batched deploy through the `deploy-test` hook): #221 (e2e only), #223 ("Not printing"
   names every plate of a split part), #224 (graceful shutdown: `docker stop` 0.3 s instead of

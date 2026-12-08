@@ -188,15 +188,17 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Test copy: r85 = `edge` ddd36cb** (2026-12-08 08:21 UTC, `deploy-test` hook, health ok,
-   no migration, journal 8; digest `sha256:05d790b6aad5…`; rollback: restore
-   `tmt-backup-pre-20261208-082108-ddd36cb.db` and pin the r84 digest
-   `sha256:2e7b9815e460…`). Contains #221 (e2e for the Files tab piece counts), #223 ("Not
-   printing" names every plate of a split part), #224 (the container stops promptly on
-   `docker stop`), #225 (building the image from source downloads the kit pack again). For
-   the maintainer to check, signed in: a split part under "Not printing" reads "Plates 17 and
-   18"; nothing else changes on screen. Not a deploy on its own: no merge freeze.
-2. **Planner prototype, for the maintainer's review, not to merge without it:** design
+1. **Test copy: r86 = `edge` 2698929** (2026-12-08 09:30 UTC, `deploy-test` hook, health ok,
+   no migration, journal 8; digest `sha256:e23c76ba1f78…`; rollback: restore
+   `tmt-backup-pre-20261208-092952-2698929.db` and pin the r85 digest `sha256:05d790b6aad5…`).
+   Since r84: #221, #223 ("Not printing" names every plate of a split part), #224 (prompt
+   `docker stop`), #225 (source builds fetch the kit pack), #227 (piece ticks capped), #229
+   (chapter tabs at 360 px). For the maintainer to check, signed in: a split part under
+   "Not printing" reads "Plates 17 and 18"; the chapter tabs on a phone show Integrations
+   without scrolling. No merge freeze.
+2. **Planner prototype, for the maintainer's review, not to merge without it** (draft #228
+   for Phase 1; Phase 2, per-printer times from a sliced file, in progress on
+   `feat/per-printer-times`, stacked on it): design
    #222 (`docs/dev/plans/print-planner.md`, open questions in its section 6, every
    recommended answer taken), Phase 1 on branch `feat/planned-printer` (migration
    `0008_print_plan`: tables `build_plate_plans`, `build_plate_printer_figures`; plan sheet,
@@ -214,8 +216,8 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 written
    from the State notes; the owning agents correct them when they next touch those areas.
 6. Small, not started: the maintainer has not yet tried the job-only Now printing card of
-   #183; BuildHeader missing-weight hint; wizard "Skip setup" clipped at 390 px; the
-   workspace page loads every build's full view per request; cap `log:<i>` indexes.
+   #183; BuildHeader missing-weight hint; the
+   workspace page loads every build's full view per request.
 7. Hosted `main` and `edge` are protected (pull request, admins included, required checks
    up to date). The coordinator merges every pull request, one at a time.
 
