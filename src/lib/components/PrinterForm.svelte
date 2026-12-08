@@ -147,6 +147,13 @@
 					? 'Automatic: the webcam set up in Klipper'
 					: 'Automatic: the webcam set in OctoPrint (needs an API key)'
 	);
+	/** Snapmaker U1 on plain Klipper (not the stock-firmware option, which has its own camera path): hint for the paxx12 firmware's camera-streamer addresses. */
+	const u1Hint = $derived(
+		f.kind === 'moonraker' && f.catalogId === 'snapmaker-u1' && !option?.profile
+	);
+	const u1Host = $derived(f.host.trim() || '<address>');
+	const u1Stream = $derived(`http://${u1Host}/webcam/stream.mjpg?fps=15`);
+	const u1Snapshot = $derived(`http://${u1Host}/webcam/snapshot.jpg`);
 	let discovering = $state(false);
 	let found = $state<DiscoveredPrinterDto[] | null>(null);
 
@@ -543,6 +550,19 @@
 							address as the printer (any port).</small
 						>
 					</label>
+					{#if u1Hint}
+						<p class="muted hint u1hint" data-testid="pf-camera-u1-hint">
+							Snapmaker U1 (paxx12 firmware): leave this empty, the camera is found automatically.
+							If no picture shows, use <code>{u1Stream}</code>, or <code>{u1Snapshot}</code> for
+							still pictures.
+							<button
+								class="btn sm"
+								type="button"
+								onclick={() => (f.cameraUrl = u1Stream)}
+								data-testid="pf-camera-u1-use">Use this</button
+							>
+						</p>
+					{/if}
 				{/if}
 				<div class="actions">
 					<button

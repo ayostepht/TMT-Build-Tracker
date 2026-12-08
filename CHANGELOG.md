@@ -6,6 +6,10 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Changed
+
+- Adding a Snapmaker U1 as a Klipper printer now shows a hint under "Camera address" for the paxx12 firmware: leave it empty, or use the `/webcam/stream.mjpg?fps=15` (or `/webcam/snapshot.jpg`) address with one tap on "Use this".
+
 ### Fixed
 
 - **A part marked Printed shows all its pieces ticked.** Setting a part (or a plate) to Printed, or logging it without a plate, left every piece unticked ("0/16 pieces" on the tires); now all pieces tick, a plate that prints twice ticks each print's share (8/16, then 16/16), and putting the part back to To print or Printing takes the inherited ticks off again while the ones you ticked by hand stay.
