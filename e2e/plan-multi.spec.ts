@@ -36,9 +36,9 @@ async function openPlan(page: Page, buildId: string) {
 async function twoBuilds(page: Page) {
 	const { buildId: first, chapterUrl } = await ownerWithBuild(page, 'planmulti');
 	const org = await orgOf(page, first);
-	// Four printers: a kit's plates take well over two weeks on one, and the plan stops at two weeks.
+	// One printer is enough now: the plan covers the whole build, however long it takes.
 	const tag = Date.now().toString(36);
-	for (const name of ['Alpha', 'Bravo', 'Charlie', 'Delta']) {
+	for (const name of ['Alpha']) {
 		const r = await page.request.post('/api/printers', {
 			data: { organizationId: org, name: `${name} ${tag}`, kind: 'manual' },
 			headers: { origin: originOf(page) }

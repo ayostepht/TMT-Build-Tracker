@@ -139,7 +139,7 @@
 					type="button"
 					class="pst-count"
 					data-testid="count-beyond"
-					onclick={() => show('notplanned')}>{beyondCount} beyond two weeks</button
+					onclick={() => show('notplanned')}>{beyondCount} too far out</button
 				>{/if}
 		</p>
 	{/if}
@@ -245,12 +245,13 @@
 				{:else if tab === 'how'}
 					<div class="pst-how" data-testid="plan-how">
 						<p>
-							It is a quick estimate, not a solver: it fills each printer in turn with the print
-							that wastes the least time waiting for someone, and prefers the printer that prints a
-							plate fastest. When the workspace has other active builds they share the printers: the
-							first build goes first and the others fill the gaps. It does not know about failed
-							prints or spool swaps, or who is tending which printer. Pin a plate to a printer to
-							hold it there.
+							It is a quick estimate, not a solver. It plans the whole build, as far out as it takes
+							(it stops only at a safety limit of a year). It fills each printer in turn with the
+							print that wastes the least time waiting for someone, and prefers the printer that
+							prints a plate fastest. When the workspace has other active builds they share the
+							printers: the first build goes first and the others fill the gaps. It does not know
+							about failed prints or spool swaps, or who is tending which printer. Pin a plate to a
+							printer to hold it there.
 						</p>
 						<p>
 							It does know about filament. As it places prints it keeps a running total of the grams

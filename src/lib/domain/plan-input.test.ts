@@ -392,11 +392,10 @@ describe('pins and printers', () => {
 			date: new Date(Date.UTC(2026, 11, 7 + i)).toISOString().slice(0, 10),
 			windows: []
 		}));
-		const [b] = planInputs(
-			v,
-			[{ ...P1, schedule: { tz: chi, windows: [], overrides: days } }],
-			OPTS
-		).printers;
+		const [b] = planInputs(v, [{ ...P1, schedule: { tz: chi, windows: [], overrides: days } }], {
+			...OPTS,
+			horizonMs: 30 * 86400_000
+		}).printers;
 		expect(b.attend).toEqual([[Infinity, Infinity]]);
 	});
 

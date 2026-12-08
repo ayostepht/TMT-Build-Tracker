@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PlanLive } from './plan-live.svelte.ts';
 
-	/** "Can't plan" (with the reason) and "Beyond two weeks". Test ids: `plan-cant`, `plan-beyond`. */
+	/** "Can't plan" (with the reason) and "Not planned: too far out" (the planner's 365-day safety cap). Test ids: `plan-cant`, `plan-beyond`. */
 	let { live }: { live: PlanLive } = $props();
 	const plan = $derived(live.plan);
 </script>
@@ -18,7 +18,7 @@
 {/if}
 {#if plan.beyondHorizon.length}
 	<section class="plv-miss" data-testid="plan-beyond" aria-labelledby="plv-beyond">
-		<h3 id="plv-beyond">Beyond two weeks</h3>
+		<h3 id="plv-beyond">Not planned: too far out</h3>
 		<ul>
 			{#each plan.beyondHorizon as m (m.unitKey)}
 				<li data-plate={m.plate}><strong>{m.label}</strong>: {m.reason}</li>

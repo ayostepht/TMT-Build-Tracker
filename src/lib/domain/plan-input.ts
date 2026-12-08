@@ -103,9 +103,21 @@ function attendOf(
 	to: number
 ): [number, number][] {
 	if (!schedule || !isConstrained(schedule)) return [];
-	const iv = attendedIntervals(schedule, from, to);
-	return iv.length ? iv : [[Infinity, Infinity]];
+	// The plan now looks up to a year ahead, so the intervals are cached per schedule and hour: the plan
+	// re-runs on every printer event and minute tick, and the intervals only change with the schedule. The
+	// window starts at the top of the hour (an interval that began a few minutes ago is harmless).
+	const f = Math.floor(from / 3_600_000) * 3_600_000;
+	const key = `${f}|${to - from}|${JSON.stringify([schedule.tz, schedule.windows, schedule.overrides])}`;
+	let iv = attendCache.get(key);
+	if (!iv) {
+		iv = attendedIntervals(schedule, f, f + (to - from));
+		if (!iv.length) iv = [[Infinity, Infinity]];
+		if (attendCache.size >= 24) attendCache.delete(attendCache.keys().next().value!);
+		attendCache.set(key, iv);
+	}
+	return iv.map(([s, e]) => [s, e]);
 }
+const attendCache = new Map<string, [number, number][]>();
 
 /** Does a plate arranged for `plate` fit a printer with `printer` (the `kitLayoutFor` rule: within half a mm)? */
 export function plateFitsBed(plate: PlanBed, printer: PlanBed): boolean {

@@ -337,3 +337,43 @@ describe('pins and horizon', () => {
 		expect(r.beyondHorizon).toHaveLength(3);
 	});
 });
+
+describe('the whole build is planned', () => {
+	it('a full kit on one printer that is attended 1 h a day plans past two weeks, quickly', () => {
+		const t0 = performance.now();
+		const p: PlannerPrinter = {
+			id: 'a',
+			name: 'A',
+			busyUntil: null,
+			attend: attendedIntervals(
+				{ tz: 'UTC', windows: [{ days: ALL, start: '18:00', end: '19:00' }] },
+				NOW,
+				NOW + 368 * 86400_000
+			),
+			changeoverSec: 600,
+			tz: 'UTC'
+		};
+		const us = Array.from({ length: 33 }, (_, i) => unit(`${i + 1}:1`, { a: 20 * H }));
+		const r = planPrints(us, [p], OPTS);
+		const ms = performance.now() - t0;
+		expect(rows(r, 'a')).toHaveLength(33);
+		expect(r.beyondHorizon).toEqual([]);
+		expect(r.complete).toBe(true);
+		// one print a day: the last starts about a month out, well past the old 14-day limit
+		expect(rows(r, 'a')[32].start - NOW).toBeGreaterThan(30 * 86400_000);
+		expect(r.projectedFinish).toBe(rows(r, 'a')[32].end);
+		expect(ms).toBeLessThan(100);
+	});
+
+	it('the safety cap still stops a plan that never gets attended time', () => {
+		const p = {
+			...printer('a'),
+			attend: [[NOW + 400 * 86400_000, NOW + 401 * 86400_000]] as [number, number][]
+		};
+		const r = planPrints([unit('1:1', { a: H })], [p], OPTS);
+		expect(rows(r, 'a')).toHaveLength(0);
+		expect(r.beyondHorizon).toHaveLength(1);
+		expect(r.beyondHorizon[0].reason).toContain('Too far out');
+		expect(r.complete).toBe(false);
+	});
+});

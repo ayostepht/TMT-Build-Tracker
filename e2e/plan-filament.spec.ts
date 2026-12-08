@@ -76,7 +76,7 @@ const groupOf = (page: Page, role: string) =>
 	page.locator(`[data-testid="plan-wait-group"][data-role="${role}"]`);
 const planRow = (page: Page, plate: number) =>
 	page.locator(`[data-testid="plan-row"][data-plate="${plate}"]`);
-/** The plate is in the plan: a row on a printer, or (the queue is long) in "Beyond two weeks"; not waiting. */
+/** The plate is in the plan: a row on a printer, or (the safety cap) in "Not planned: too far out"; not waiting. */
 async function expectInPlan(page: Page, plate: number) {
 	if (await planRow(page, plate).count()) return;
 	await openPlanSettings(page, 'notplanned');

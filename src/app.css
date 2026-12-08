@@ -94,6 +94,14 @@
 	--plan-bar: #dfe4fb;
 	--plan-bar-edge: #8fa0e6;
 	--plan-bar-pinned: #cfe6f7;
+	/* Plan timeline: idle printer, another build's block, the now line, block edge and ink */
+	--ptl-idle: #f8efd6;
+	--ptl-other: #e8eaf2;
+	--ptl-other-edge: #c2c8dc;
+	--ptl-now: #c0334a;
+	--ptl-edge: rgb(20 24 40 / 0.38);
+	--ptl-on-light: #14172b;
+	--ptl-on-dark: #ffffff;
 	--f-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
 	--f-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--f-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
@@ -134,6 +142,13 @@
 		--plan-bar: #2a3263;
 		--plan-bar-edge: #5c6bb8;
 		--plan-bar-pinned: #1d3a55;
+		--ptl-idle: #2e2815;
+		--ptl-other: #2a2f45;
+		--ptl-other-edge: #475075;
+		--ptl-now: #ff7d8f;
+		--ptl-edge: rgb(255 255 255 / 0.32);
+		--ptl-on-light: #14172b;
+		--ptl-on-dark: #ffffff;
 		color-scheme: dark;
 	}
 }
@@ -171,6 +186,13 @@
 	--plan-bar: #2a3263;
 	--plan-bar-edge: #5c6bb8;
 	--plan-bar-pinned: #1d3a55;
+	--ptl-idle: #2e2815;
+	--ptl-other: #2a2f45;
+	--ptl-other-edge: #475075;
+	--ptl-now: #ff7d8f;
+	--ptl-edge: rgb(255 255 255 / 0.32);
+	--ptl-on-light: #14172b;
+	--ptl-on-dark: #ffffff;
 	color-scheme: dark;
 }
 :root {

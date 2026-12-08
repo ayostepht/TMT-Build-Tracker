@@ -173,10 +173,10 @@ describe('not on hand', () => {
 		expect(r.lanes[0].rows[0].start).toBe(NOW);
 	});
 
-	it('a date beyond the horizon is reported as starting after it', () => {
+	it('a date beyond the safety cap is reported as starting after it', () => {
 		const r = planPrints([unit('1:1', [fil('k', 10)])], [printer()], {
 			...OPTS,
-			holds: { k: { until: NOW + 30 * 86400_000 } }
+			holds: { k: { until: NOW + 400 * 86400_000 } }
 		});
 		expect(placed(r)).toEqual([]);
 		expect(r.beyondHorizon).toHaveLength(1);

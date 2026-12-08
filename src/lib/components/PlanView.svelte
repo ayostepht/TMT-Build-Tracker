@@ -6,10 +6,11 @@
 	import { getBuildCtx } from './build-context.svelte.ts';
 	import type { PlanLive } from './plan-live.svelte.ts';
 	import PlanSettings from './PlanSettings.svelte';
+	import PlanTimeline from './PlanTimeline.svelte';
+	import { onMount } from 'svelte';
 	import PlanSheet from './PlanSheet.svelte';
 	import StartOnPrinter from './StartOnPrinter.svelte';
 	import {
-		AXIS_DAYS,
 		acceptAssignments,
 		clockLabel,
 		dateLabel,
@@ -19,7 +20,6 @@
 		startTarget,
 		whenLabel
 	} from './plan-view.ts';
-	import { dayKeyIn } from '#lib/domain/schedule-windows.ts';
 	import type { Plate } from '#lib/domain/types.ts';
 
 	/**
@@ -106,25 +106,22 @@
 		return !!pl?.plannedPinned && pl.plannedPrinterId === printerId;
 	};
 
-	// ---- desktop lanes: 7 days from now
-	const axisStart = $derived(tick);
-	const axisEnd = $derived(tick + AXIS_DAYS * 86_400_000);
-	const pct = (ms: number) =>
-		((Math.min(Math.max(ms, axisStart), axisEnd) - axisStart) / (axisEnd - axisStart)) * 100;
-	const days = $derived.by(() => {
-		const out: { at: number; label: string }[] = [];
-		let prev = dayKeyIn(axisStart, tz);
-		for (let t = axisStart + 3_600_000; t < axisEnd; t += 3_600_000) {
-			const k = dayKeyIn(t, tz);
-			if (k !== prev) out.push({ at: t, label: dateLabel(t, tz) });
-			prev = k;
-		}
-		return out;
+	// The text list of printers: open on desktop, tucked under "List view" on a phone (the timeline covers it).
+	let listOpen = $state(true);
+	onMount(() => {
+		listOpen = window.matchMedia('(min-width: 761px)').matches;
 	});
-	const barText = (r: PlanRow) => `Plate ${r.plate}`;
-	const barTitle = (r: PlanRow) =>
-		`${r.label}: ${whenLabel(r.start, tick, tz)} to ${whenLabel(r.end, tick, tz)}. ${r.reason}`;
-	const lateCount = (rows: PlanRow[]) => rows.filter((r) => r.start >= axisEnd).length;
+	function showList() {
+		listOpen = true;
+		queueMicrotask(() =>
+			document.querySelector('.plv-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+		);
+	}
+	/** Only the first print of a free printer can start from the timeline, like the card's Start…. */
+	const canStartRow = (row: PlanRow) => {
+		const c = cards.find((x) => x.lane.printerId === row.printerId);
+		return !!c && c.canStart && c.lane.rows[0]?.unitKey === row.unitKey;
+	};
 </script>
 
 <section class="plv" data-testid="plan-view" aria-labelledby="plv-t">
@@ -210,157 +207,116 @@
 
 		<PlanSettings {live} {printersHref} {onplate} />
 
-		{#if anyRows}
-			<div
-				class="plv-lanes"
-				data-testid="plan-lanes"
-				role="group"
-				aria-label="Plan over the next 7 days"
-			>
-				<div class="plv-axis" aria-hidden="true">
-					<span></span>
-					<div class="plv-axis-track">
-						<span class="plv-axis-tick" style="left:0%">Now</span>
-						{#each days.filter((d) => pct(d.at) < 90) as d (d.at)}
-							<span class="plv-axis-tick" style="left:{pct(d.at)}%">{d.label}</span>
-						{/each}
-					</div>
-				</div>
-				{#each cards as c (c.lane.printerId)}
-					<div class="plv-lane">
-						<div class="plv-lane-name" title={c.lane.name}>{c.lane.name}</div>
-						<div class="plv-track">
-							{#if !c.pl.attend.length}
-								<span class="plv-band plv-band--all" style="left:0%;width:100%"></span>
-							{/if}
-							{#each c.pl.attend as [s, e] (s)}
-								{#if e > axisStart && s < axisEnd}
-									<span class="plv-band" style="left:{pct(s)}%;width:{pct(e) - pct(s)}%"></span>
-								{/if}
-							{/each}
-							{#each days as d (d.at)}<span class="plv-gridline" style="left:{pct(d.at)}%"
-								></span>{/each}
-							{#each c.lane.rows as r (r.unitKey)}
-								{#if r.start < axisEnd}
-									<span
-										class="plv-bar-row"
-										class:plv-bar-row--pinned={pinnedHere(r, c.lane.printerId)}
-										style="left:{pct(r.start)}%;width:{Math.max(pct(r.end) - pct(r.start), 0.6)}%"
-										title={barTitle(r)}
-										role="img"
-										aria-label={barTitle(r)}>{barText(r)}</span
-									>
-								{/if}
-							{/each}
-						</div>
-					</div>
-				{/each}
-				<p class="plv-key">
-					<span class="plv-key-band"></span> someone can be at the printer
-					{#if cards.some((c) => lateCount(c.lane.rows))}
-						· later prints are in the cards below{/if}
-				</p>
-			</div>
-		{/if}
+		<PlanTimeline
+			{live}
+			canAct={ctx.canEdit}
+			startable={canStartRow}
+			{pinnedHere}
+			onstart={start}
+			onpin={pin}
+			onmove={move}
+			onlist={showList}
+		/>
 
-		<div class="plv-cards">
-			{#each cards as c (c.lane.printerId)}
-				{@const rows = full[c.lane.printerId] ? c.lane.rows : c.lane.rows.slice(0, 3)}
-				{@const held = heldLine(c.state, c.busy, tick, tz)}
-				<article class="plv-card" data-testid="plan-printer" data-printer={c.lane.printerId}>
-					<header class="plv-card-head">
-						<h3>{c.lane.name}</h3>
-						<span class="plv-state" data-testid="plan-state">{held.text}</span>
-						{#if c.state.notConnected && c.state.text !== 'Not connected'}
-							<span class="plv-tag">Not connected</span>
+		<details class="plv-list" bind:open={listOpen}>
+			<summary>List view</summary>
+			<div class="plv-cards">
+				{#each cards as c (c.lane.printerId)}
+					{@const rows = full[c.lane.printerId] ? c.lane.rows : c.lane.rows.slice(0, 3)}
+					{@const held = heldLine(c.state, c.busy, tick, tz)}
+					<article class="plv-card" data-testid="plan-printer" data-printer={c.lane.printerId}>
+						<header class="plv-card-head">
+							<h3>{c.lane.name}</h3>
+							<span class="plv-state" data-testid="plan-state">{held.text}</span>
+							{#if c.state.notConnected && c.state.text !== 'Not connected'}
+								<span class="plv-tag">Not connected</span>
+							{/if}
+						</header>
+						{#if held.rest.length}
+							<p class="plv-busy" data-testid="plan-busy">
+								Busy with {held.rest
+									.slice(0, 3)
+									.map((b) => busyLabel(b, tick, tz))
+									.join('; ')}{held.rest.length > 3 ? `; ${held.rest.length - 3} more` : ''}
+							</p>
 						{/if}
-					</header>
-					{#if held.rest.length}
-						<p class="plv-busy" data-testid="plan-busy">
-							Busy with {held.rest
-								.slice(0, 3)
-								.map((b) => busyLabel(b, tick, tz))
-								.join('; ')}{held.rest.length > 3 ? `; ${held.rest.length - 3} more` : ''}
-						</p>
-					{/if}
-					{#if rows.length}
-						<ol class="plv-rows">
-							{#each rows as r, i (r.unitKey)}
-								<li class="plv-row" data-testid="plan-row" data-plate={r.plate}>
-									<div class="plv-r1">
-										<strong>{r.label}</strong>
-										<span class="plv-dur"
-											>{durLabel(r.end - r.start)}{r.approx ? ' (about)' : ''}</span
-										>
-									</div>
-									<div class="plv-r2">
-										Starts {r.start <= tick + 60_000 ? 'now' : whenLabel(r.start, tick, tz)} · done {whenLabel(
-											r.end,
-											tick,
-											tz
-										)}
-									</div>
-									<p class="plv-why">{r.reason}</p>
-									{#if ctx.canEdit && ctx.view.build.kind === 'build'}
-										<div class="plv-acts">
-											{#if i === 0 && c.canStart}
-												<button
-													class="btn go"
-													type="button"
-													data-testid="plan-start"
-													onclick={() => start(r, c.lane.printerId)}
-													>Start… <span class="btn-arrow" aria-hidden="true">→</span></button
-												>
-											{/if}
-											{#if pinnedHere(r, c.lane.printerId)}
-												<button
-													class="btn sm ghost"
-													type="button"
-													data-testid="plan-pin"
-													aria-pressed="true"
-													disabled={busy}
-													onclick={() => pin(r, c.lane.printerId, false)}
-													>Pinned here · Unpin</button
-												>
-											{:else}
-												<button
-													class="btn sm ghost"
-													type="button"
-													data-testid="plan-pin"
-													aria-pressed="false"
-													disabled={busy}
-													onclick={() => pin(r, c.lane.printerId, true)}>Pin to this printer</button
-												>
-											{/if}
-											<button
-												class="btn sm ghost"
-												type="button"
-												data-testid="plan-move"
-												onclick={() => move(r)}>Move to…</button
+						{#if rows.length}
+							<ol class="plv-rows">
+								{#each rows as r, i (r.unitKey)}
+									<li class="plv-row" data-testid="plan-row" data-plate={r.plate}>
+										<div class="plv-r1">
+											<strong>{r.label}</strong>
+											<span class="plv-dur"
+												>{durLabel(r.end - r.start)}{r.approx ? ' (about)' : ''}</span
 											>
 										</div>
-									{/if}
-								</li>
-							{/each}
-						</ol>
-						{#if c.lane.rows.length > 3}
-							<button
-								class="btn sm ghost plv-full"
-								type="button"
-								data-testid="plan-full"
-								aria-expanded={!!full[c.lane.printerId]}
-								onclick={() => (full[c.lane.printerId] = !full[c.lane.printerId])}
-								>{full[c.lane.printerId]
-									? 'Show fewer'
-									: `Show full plan (${c.lane.rows.length})`}</button
-							>
+										<div class="plv-r2">
+											Starts {r.start <= tick + 60_000 ? 'now' : whenLabel(r.start, tick, tz)} · done
+											{whenLabel(r.end, tick, tz)}
+										</div>
+										<p class="plv-why">{r.reason}</p>
+										{#if ctx.canEdit && ctx.view.build.kind === 'build'}
+											<div class="plv-acts">
+												{#if i === 0 && c.canStart}
+													<button
+														class="btn go"
+														type="button"
+														data-testid="plan-start"
+														onclick={() => start(r, c.lane.printerId)}
+														>Start… <span class="btn-arrow" aria-hidden="true">→</span></button
+													>
+												{/if}
+												{#if pinnedHere(r, c.lane.printerId)}
+													<button
+														class="btn sm ghost"
+														type="button"
+														data-testid="plan-pin"
+														aria-pressed="true"
+														disabled={busy}
+														onclick={() => pin(r, c.lane.printerId, false)}
+														>Pinned here · Unpin</button
+													>
+												{:else}
+													<button
+														class="btn sm ghost"
+														type="button"
+														data-testid="plan-pin"
+														aria-pressed="false"
+														disabled={busy}
+														onclick={() => pin(r, c.lane.printerId, true)}
+														>Pin to this printer</button
+													>
+												{/if}
+												<button
+													class="btn sm ghost"
+													type="button"
+													data-testid="plan-move"
+													onclick={() => move(r)}>Move to…</button
+												>
+											</div>
+										{/if}
+									</li>
+								{/each}
+							</ol>
+							{#if c.lane.rows.length > 3}
+								<button
+									class="btn sm ghost plv-full"
+									type="button"
+									data-testid="plan-full"
+									aria-expanded={!!full[c.lane.printerId]}
+									onclick={() => (full[c.lane.printerId] = !full[c.lane.printerId])}
+									>{full[c.lane.printerId]
+										? 'Show fewer'
+										: `Show full plan (${c.lane.rows.length})`}</button
+								>
+							{/if}
+						{:else}
+							<p class="plv-none">Nothing planned for this printer.</p>
 						{/if}
-					{:else}
-						<p class="plv-none">Nothing planned for this printer.</p>
-					{/if}
-				</article>
-			{/each}
-		</div>
+					</article>
+				{/each}
+			</div>
+		</details>
 
 		{#if inputs.printingSomewhere.length}
 			<p class="plv-note" data-testid="plan-somewhere">
@@ -517,109 +473,19 @@
 		color: var(--muted);
 		font-size: var(--fs-sm);
 	}
-	/* desktop lanes: only on wide screens, the cards stay below */
-	.plv-lanes {
-		display: none;
-	}
 	@media (min-width: 761px) {
 		.plv-cards {
 			grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
 		}
 	}
-	@media (min-width: 1440px) {
-		.plv-lanes {
-			display: grid;
-			gap: var(--sp-3);
-			border: 1px solid var(--line);
-			border-radius: var(--r-xl);
-			background: var(--card);
-			padding: var(--sp-8);
-		}
-		.plv-axis,
-		.plv-lane {
-			display: grid;
-			grid-template-columns: 180px minmax(0, 1fr);
-			gap: var(--sp-6);
-		}
-		.plv-axis-track {
-			position: relative;
-			height: 20px;
-		}
-		.plv-axis-tick {
-			position: absolute;
-			bottom: 0;
-			font-size: var(--fs-xs);
-			color: var(--muted);
-			white-space: nowrap;
-			padding-left: var(--sp-2);
-		}
-		.plv-lane-name {
-			font-size: var(--fs-sm);
-			font-weight: 600;
-			align-self: center;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
-		.plv-track {
-			position: relative;
-			height: 36px;
-			border-radius: var(--r-md);
-			background: var(--paper);
-			border: 1px solid var(--line);
-			overflow: hidden;
-		}
-		.plv-band {
-			position: absolute;
-			top: 0;
-			bottom: 0;
-			background: var(--plan-band);
-			border-left: 1px solid var(--plan-band-edge);
-			border-right: 1px solid var(--plan-band-edge);
-		}
-		.plv-band--all {
-			opacity: 0.45;
-			border: 0;
-		}
-		.plv-gridline {
-			position: absolute;
-			top: 0;
-			bottom: 0;
-			width: 1px;
-			background: var(--line);
-		}
-		.plv-bar-row {
-			position: absolute;
-			top: 4px;
-			bottom: 4px;
-			box-sizing: border-box;
-			background: var(--plan-bar);
-			border: 1px solid var(--plan-bar-edge);
-			border-radius: var(--r-sm);
-			font-size: var(--fs-xs);
-			line-height: 26px;
-			padding: 0 var(--sp-3);
-			overflow: hidden;
-			white-space: nowrap;
-			text-overflow: ellipsis;
-			color: var(--ink);
-		}
-		.plv-bar-row--pinned {
-			background: var(--plan-bar-pinned);
-		}
-		.plv-key {
-			margin: var(--sp-3) 0 0;
-			font-size: var(--fs-xs);
-			color: var(--muted);
-			display: flex;
-			align-items: center;
-			gap: var(--sp-4);
-		}
-		.plv-key-band {
-			width: 14px;
-			height: 10px;
-			background: var(--plan-band);
-			border: 1px solid var(--plan-band-edge);
-		}
+	.plv-list > summary {
+		cursor: pointer;
+		min-height: 32px;
+		font-family: var(--f-display);
+		font-size: var(--fs-lg);
+		font-weight: 600;
+	}
+	.plv-list[open] > summary {
+		margin-bottom: var(--sp-5);
 	}
 </style>

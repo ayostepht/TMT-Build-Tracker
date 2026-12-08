@@ -160,7 +160,7 @@ export interface PlanResult {
 	lanes: PlanLane[];
 	/** No printer can print it, or its pin cannot be honoured. */
 	unplaced: PlanMiss[];
-	/** Would start after the horizon. */
+	/** Would start after the safety cap (365 days out): not planned, too far out. */
 	beyondHorizon: PlanMiss[];
 	/** Left out for want of a filament: not enough left, or not on hand with no date. */
 	waiting: PlanWait[];
@@ -170,7 +170,12 @@ export interface PlanResult {
 	complete: boolean;
 }
 
-export const DEFAULT_HORIZON_MS = 14 * 86400_000;
+/**
+ * The plan runs until every plannable unit is placed; this is only a safety cap (365 days) so a pathological
+ * input (a printer that is almost never attended, a print that never fits) cannot loop forever. Units that
+ * would start past it are listed as "Not planned: too far out" and never happen in practice.
+ */
+export const DEFAULT_HORIZON_MS = 365 * 86400_000;
 
 /**
  * A lower-priority build's unit takes a slot from a higher-priority one only when it wastes this much
@@ -498,9 +503,9 @@ export function planPrints(
 			reason: stockReason(x.w.filament, remaining.get(x.key) ?? 0, x.need)
 		});
 	for (const u of todo)
-		if (left.has(uidOf(u))) beyond.push(miss(u, 'Starts after the planning horizon.'));
+		if (left.has(uidOf(u))) beyond.push(miss(u, 'Starts after the safety cap.'));
 	const days = Math.round((opts.horizonMs ?? DEFAULT_HORIZON_MS) / 86400_000);
-	for (const b of beyond) b.reason = `Would start more than ${days} days from now.`;
+	for (const b of beyond) b.reason = `Too far out: would start more than ${days} days from now.`;
 
 	return {
 		lanes,
