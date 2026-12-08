@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-_Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
+_Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
 `docs/dev/STATUS.md`._
 
 ## Rules in force right now
@@ -204,7 +204,12 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 6. Small, not started: a shutdown handler (#181's finding); the "Not printing (N)" list
    names only the first plate of a split part; the maintainer has not yet tried the job-only
    Now printing card of #183.
-7. For the maintainer's own word: a 0.10.1 release, a native arm64 runner.
+7. **Release 0.10.1 in progress** (maintainer, 2026-12-08: "Let's get a 0.10.1 release"):
+   release pull request from `chore/release-0.10.1` (version, CHANGELOG section, frozen
+   `fixtures/v0.10.1/`; no migration) → Actions "Promote edge to main" → open the `promote/…`
+   pull request into `main` by hand → the maintainer merges it with a merge commit and creates
+   tag `v0.10.1` (release form, Target `main`). Native arm64 runner: dropped (maintainer,
+   2026-12-08: not needed; the QEMU image build takes about 6 minutes).
 8. Hosted `main` is protected since 2026-12-08 (maintainer: "your call"): pull request
    required (0 approvals), rules apply to admins, `check, lint, unit`, `e2e` and
    `docker build (no push)` required and up to date, no force-push or deletion. The hosted

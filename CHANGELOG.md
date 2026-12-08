@@ -6,6 +6,10 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-08
+
+**Upgrading:** back up your `/data` folder first, as for any update. This release has no database migrations, so nothing in your data changes, and going back to 0.10.0 is possible without restoring the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).
+
 ### Added
 
 - **"Keep my plates" can record which pieces of a part are on which plate.** When you upload a sliced file with "Keep my plates" and it matches your own plates, the review now shows the "Pieces of … on this plate" list for a part made of several pieces that sits on more than one plate (for example Harness and Straps), filled in from the names in your file, or from the split you already recorded. Tick "Record these pieces" to save it; your plates are not replaced or renumbered, and nothing is recorded unless you tick it. A part that is printing, marked printed, partly ticked off or in the print log is left as it is, and so is a part on a plate the file does not match or on a plate that prints more than once: the review says why and points to "Pieces on this plate…" in the part's menu on the Print tab. No database migration.
