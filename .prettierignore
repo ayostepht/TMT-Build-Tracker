@@ -19,3 +19,6 @@ CLAUDE.local.md
 
 # Generated data
 src/lib/server/filaments/catalog.json
+
+# Agent worktrees
+/.claude/worktrees/

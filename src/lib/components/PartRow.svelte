@@ -1,20 +1,20 @@
 <script lang="ts">
 	import { PART_STATUSES, type PartDef, type PrintRun } from '#lib/domain/types.ts';
-	import {
-		fmt,
-		partGrams,
-		plateOf,
-		platePartProgress,
-		platePieceShare
-	} from '#lib/domain/index.ts';
+	import { fmt, partGrams, partRowGrams, plateOf, platePartProgress } from '#lib/domain/index.ts';
 	import { parseGrams, partRuns } from '#lib/domain/logrun.ts';
-	import { loggedPieces, printingPieces, runTargets } from '#lib/domain/actions.ts';
+	import {
+		loggedPieces,
+		plateRunsBlocker,
+		printingPieces,
+		runTargets
+	} from '#lib/domain/actions.ts';
 	import { updatePart } from '#lib/client/api.ts';
 	import { getBuildCtx, filLabel } from './build-context.svelte.ts';
 	import Swatch from './Swatch.svelte';
 	import RunTable from './RunTable.svelte';
 	import LogRunSheet from './LogRunSheet.svelte';
 	import PlateControl from './PlateControl.svelte';
+	import PlateRunsSheet from './PlateRunsSheet.svelte';
 	import { isSoloPlate } from './solo-plate.ts';
 	import PartPiecesAction, { piecesOffered } from './PartPiecesAction.svelte';
 	import StatusBadge from './StatusBadge.svelte';
@@ -93,7 +93,20 @@
 	// so Printing / Printed / To print run PlateControl's plate-level paths (log sheet, printer dialog, Undo).
 	const solo = $derived(plateHeader && isSoloPlate(plate));
 	let plateCtl = $state<{ pick: (s: string) => void }>();
+	// A solo plate has no heading menu: its part's menu offers the plate's "Number of prints…" (a plate
+	// that holds all the copies of a part, like the tires, may be split over more prints).
+	let runsOpen = $state(false);
+	const canSetRuns = $derived(ctx.canEdit && solo && !!plate && !plateRunsBlocker(ctx.view, plate));
+	// N identical copies (the tires): "Printing" asks how many are in this print (default: all that are
+	// left) instead of marking the whole part; the sheet's "all" comes back through `startWhole`.
 	function pickStatus(s: string) {
+		if (s === 'Printing' && part.copies && piecesOffered(ctx, part.slug, plateNumber)) {
+			piecesPicking = true;
+			return;
+		}
+		startWhole(s);
+	}
+	function startWhole(s: string) {
 		if (solo && plateCtl) {
 			const takeOff = s === 'To print' && st?.status === 'Printing';
 			if (s === 'Printing' || s === 'Printed' || takeOff) return plateCtl.pick(s);
@@ -120,9 +133,9 @@
 
 	// Weight: typed > your slice > MakeGood BOM (domain/accounting.ts partGrams); unknown offers "Add weight".
 	const gi = $derived(partGrams(ctx.view, part.slug));
-	// Under a plate that carries only some pieces: that plate's share of the part's grams (by piece
-	// count, as the plate's own figure is); the whole figure elsewhere.
-	const share = $derived(prog && plate ? platePieceShare(ctx.view, plate, part.slug) : 1);
+	// Under a plate that carries only some pieces: that plate's own figure for the part when it has one
+	// (what accounting counts), else the part's grams times its share of the pieces; the whole figure elsewhere.
+	const rg = $derived(partRowGrams(ctx.view, prog ? plate : null, part.slug));
 	const typedG = $derived(st?.manualGrams ?? null);
 	let weightOpen = $state(false);
 	let wDraft = $state('');
@@ -220,7 +233,7 @@
 					{#if fil}<Swatch hex={fil.hex} tpu={fil.tpu} size="mini" />{/if}
 					{filLabel(fil, part.role)}
 				</span>
-				{#if gi.source === 'none'}
+				{#if rg.source === 'none'}
 					{#if ctx.canEdit}
 						<button
 							class="pill-link wt-add"
@@ -234,14 +247,18 @@
 					<span
 						class="num"
 						data-testid="part-weight"
-						title="{share < 1 ? 'The pieces on this plate, all' : 'All'} {part.qty && part.qty > 1
-							? `${part.qty} copies`
-							: 'copies'}{gi.source === 'bom' ? ', estimate from the MakeGood kit' : ''}"
-						>{gi.source === 'bom' ? '~' : ''}{fmt(gi.total * share)} g{gi.source === 'user'
+						title={rg.basis === 'plate'
+							? "This plate's own figure"
+							: rg.basis === 'plate-share'
+								? "This part's share of this plate's figure"
+								: `${rg.basis === 'pieces' ? 'The pieces on this plate, all' : 'All'} ${
+										part.qty && part.qty > 1 ? `${part.qty} copies` : 'copies'
+									}${rg.source === 'bom' ? ', estimate from the MakeGood kit' : ''}`}
+						>{rg.approx ? '~' : ''}{fmt(rg.grams)} g{rg.source === 'user'
 							? ' · your entry'
-							: gi.source === 'slice'
+							: rg.source === 'slice'
 								? ' · from your slice'
-								: gi.source === 'file'
+								: rg.source === 'file'
 									? ' · from your slicer'
 									: ''}</span
 					>
@@ -293,7 +310,7 @@
 					slug={part.slug}
 					{plateNumber}
 					bind:picking={piecesPicking}
-					onwhole={() => pickStatus('Printing')}
+					onwhole={() => startWhole('Printing')}
 				/>
 			{/if}
 			<StatusBadge
@@ -310,6 +327,16 @@
 									testid: 'part-skip',
 									ariaLabel: `Not printing ${part.name}`,
 									run: () => void ctx.skipParts([part.slug], part.name)
+								}
+							]
+						: []),
+					...(canSetRuns
+						? [
+								{
+									label: 'Number of prints…',
+									testid: 'plate-runs-menu',
+									ariaLabel: `Number of prints for plate ${plate?.number}`,
+									run: () => (runsOpen = true)
 								}
 							]
 						: []),
@@ -380,6 +407,9 @@
 	{#if solo && ctx.canEdit && plate}
 		<PlateControl bind:this={plateCtl} {plate} pieces={false} bare />
 	{/if}
+	{#if canSetRuns && plate}
+		<PlateRunsSheet bind:open={runsOpen} {plate} />
+	{/if}
 	{#if canAssign}
 		<PlatePiecesSheet slug={part.slug} bind:open={assignOpen} {plateNumber} />
 	{/if}
@@ -433,9 +463,11 @@
 									aria-describedby={locked.has(i) ? `${uid}-lock-${i}` : undefined}
 									onchange={(e) => {
 										const on = e.currentTarget.checked;
-										ctx.act(() =>
-											updatePart(ctx.id, part.slug, { comps: { ...st?.comps, [i]: on } })
-										);
+										// Only this piece goes to the server (it merges into the current ticks), so a
+										// quick second tick never overwrites the first. The count updates at once.
+										ctx.act(() => updatePart(ctx.id, part.slug, { comp: { index: i, on } }), {
+											patches: [{ slug: part.slug, comps: { ...st?.comps, [i]: on } }]
+										});
 									}}
 								/>
 								<span

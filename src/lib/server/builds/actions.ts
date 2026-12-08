@@ -4,8 +4,14 @@ import { and, eq, inArray } from 'drizzle-orm';
 import {
 	applyRun,
 	betweenRuns,
+	MAX_RUNS,
+	minPlateRuns,
+	plateRunsBlocker,
+	plateRunsPatches,
+	plateWholeWins,
 	expandPlateRun,
 	MAX_PIECES,
+	copiesOnlyPart,
 	platePieces,
 	splitPlates,
 	pieceListError,
@@ -58,8 +64,11 @@ import { parsePrinter } from '#lib/printers/printer.ts';
 import { isPersonalOrg } from '../teams';
 import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
+import { REOPEN_PHASE, shouldReopen } from '#lib/domain/finished.ts';
+import { mergePieceTick } from '#lib/domain/piece-ticks.ts';
+import { carryLogTicks } from '#lib/domain/log-ticks.ts';
 import { isObj, type Obj } from '#lib/domain/guards.ts';
-import { sanePrintSeconds } from '#lib/domain/format.ts';
+import { MAX_PRINT_SECONDS, sanePrintSeconds } from '#lib/domain/format.ts';
 import { BUILD_HOSPITAL_MAX, BUILD_NAME_MAX, BUILD_RECIPIENT_MAX, PART_SLUG_MAX } from './limits';
 
 interface Outcome {
@@ -150,6 +159,7 @@ const DRAFT_KINDS = new Set([
 	'build.promote',
 	'filament.update',
 	'plate.slicer',
+	'plate.runs',
 	// "Not printing" and custom parts shape what a draft would print (its estimate); no logging.
 	'part.skip',
 	'part.restore',
@@ -187,14 +197,36 @@ export function mutateBuild(
 			throw new ApiError(400, 'Drafts have no build tracking. Make it a build first.');
 		if (o.patches?.length) applyPatches(tx, buildId, o.patches, now);
 		if (REARRANGE_KINDS.has(o.kind)) autoRearrangeBuild(tx, buildId, userId);
+		const reopened = reopenFinished(tx, buildId, userId, view);
 		tx.insert(activity)
-			.values({ buildId, userId, kind: o.kind, payload: o.payload ?? {}, at: now })
+			.values({
+				buildId,
+				userId,
+				kind: o.kind,
+				payload: reopened ? { ...(o.payload ?? {}), reopened: true } : (o.payload ?? {}),
+				at: now
+			})
 			.run();
 		pruneActivity(tx, buildId);
 		return o;
 	});
 	if (out.skip) return;
 	publish(db, buildId, userId, out.kind, now);
+}
+
+/**
+ * A `done` build that has something to print again after this mutation goes back to `printing`
+ * (`shouldReopen`). Runs inside the mutation's transaction, after patches and re-arranging, for
+ * every build mutation (user and system). The handoff record is left alone. The caller adds
+ * `reopened: true` to the activity payload so the same row tells it. Only a finished build is
+ * reloaded, so every other mutation pays nothing.
+ */
+function reopenFinished(tx: Db, buildId: string, viewAs: string, before: BuildView): boolean {
+	if (before.build.phase !== 'done') return false;
+	const after = loadBuildView(tx, buildId, viewAs);
+	if (!after || !shouldReopen(before, after)) return false;
+	tx.update(builds).set({ phase: REOPEN_PHASE }).where(eq(builds.id, buildId)).run();
+	return true;
 }
 
 function publish(db: Db, buildId: string, userId: string, kind: string, now: Date): void {
@@ -415,17 +447,32 @@ export function updatePart(
 		const patch: PartPatch = { slug };
 		// Ticking pieces by hand also settles a piece print under way (`setPieceTicks`).
 		let ticked: PartPatch | null = null;
+		if (body.comps !== undefined && body.comp !== undefined)
+			bad('Send either comps or comp, not both');
+		const nPieces = view.parts.find((p) => p.slug === slug)?.components.length ?? 0;
+		let comps: Record<string, boolean> | null = null;
 		if (body.comps !== undefined) {
 			if (!isObj(body.comps)) bad('comps must be an object');
 			const entries = Object.entries(body.comps);
 			if (entries.length > MAX_PIECES) bad('comps lists too many pieces');
-			const nPieces = view.parts.find((p) => p.slug === slug)?.components.length ?? 0;
-			const comps: Record<string, boolean> = {};
+			comps = {};
 			for (const [k, v] of entries) {
 				if (typeof v !== 'boolean') bad('comps values must be booleans');
 				// Only the part's own piece indexes are kept; other keys are dropped, not refused.
 				if (/^\d+$/.test(k) && Number(k) < nPieces) comps[k] = v;
 			}
+		} else if (body.comp !== undefined) {
+			// One piece changed: merged into the ticks as they are now (under the build lock).
+			const c = body.comp;
+			if (!isObj(c) || Object.keys(c).some((k) => k !== 'index' && k !== 'on'))
+				bad('comp must be { index, on }');
+			const index = c.index;
+			if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= nPieces)
+				bad('comp.index must be a piece of this part');
+			if (typeof c.on !== 'boolean') bad('comp.on must be true or false');
+			comps = mergePieceTick(view, slug, index as number, c.on);
+		}
+		if (comps) {
 			// A piece a Success print log covers stays ticked: unticking it is refused.
 			const locked = pieceTickError(view, slug, comps);
 			if (locked) bad(locked);
@@ -553,7 +600,7 @@ function liveJobStart(tx: Db, buildId: string, slugs: string[]): LiveStart | nul
 export function printingAction(db: Db, buildId: string, userId: string, body: unknown): void {
 	if (!isObj(body)) bad('Invalid body');
 	const action = body.action;
-	if (!['start', 'stop', 'setStart', 'setEstimate'].includes(action as string))
+	if (!['start', 'stop', 'setStart', 'setEstimate', 'setPieces'].includes(action as string))
 		bad('Unknown action');
 	// Printers whose live job was unlinked by "Take off printer" (their Overview chooser reappears).
 	const freed: { org: string; printerId: string }[] = [];
@@ -645,6 +692,43 @@ export function printingAction(db: Db, buildId: string, userId: string, body: un
 					kind: 'printing.stop',
 					payload: { slugs, ...(live.length ? { unlinkedJobs: live.length } : {}) },
 					patches: stopPrinting(view, slugs)
+				};
+			}
+			case 'setPieces': {
+				// "Change…" on a printing plate of copies (the tires): how many of them are on this print.
+				// The count is resolved here against what is left now, "all of them" clears the list.
+				if (slugs.length !== 1) bad('Pieces belong to a single part');
+				const slug = slugs[0];
+				const st = view.state[slug];
+				if (st.status !== 'Printing' || betweenRuns(view, slug))
+					bad('That part is not on the printer');
+				const plate = view.plates.find((p) => p.parts.includes(slug));
+				const c = plate ? copiesOnlyPart(view, plate.number) : null;
+				if (!c) bad('A number of pieces only applies to a plate of identical copies');
+				const n = body.count;
+				if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > c.left.length)
+					bad(`The number must be a whole number from 1 to ${c.left.length}`);
+				const comps = n === c.left.length ? null : c.left.slice(0, n);
+				// A running job linked to the part (or a finished one still waiting for its log) carries the same list.
+				for (const j of tx
+					.select()
+					.from(printerJobs)
+					.where(eq(printerJobs.buildId, buildId))
+					.all()
+					.filter(
+						(j) =>
+							j.partSlugs?.length === 1 &&
+							j.partSlugs[0] === slug &&
+							(j.status === 'printing' || j.status === 'paused' || !j.runId)
+					)) {
+					tx.update(printerJobs).set({ comps }).where(eq(printerJobs.id, j.id)).run();
+					// open Overview pages refresh their job list
+					freed.push({ org: view.build.organizationId, printerId: j.printerId });
+				}
+				return {
+					kind: 'printing.pieces',
+					payload: { slugs, count: n, of: c.of },
+					patches: [{ slug, printingComps: comps }]
 				};
 			}
 			case 'setStart': {
@@ -748,6 +832,27 @@ function runOutcome(
 			if (only && st?.status === 'Printing' && on && !pieceListError(view, only[0], on, 'log')) {
 				partSlug = only[0];
 				body = { ...body, comps: on };
+			}
+		}
+		// A whole-plate Success or Failed log on a plate of copies of one part (the tires) always names its
+		// pieces, "all that are left" included, so that a log without them can only be an old one
+		// (`readLegacyRuns`: one of the plate's old several prints).
+		if (
+			(body.comps === undefined || body.comps === null) &&
+			plateNumber !== null &&
+			!partSlug &&
+			!partSlugs &&
+			(body.result === 'Success' || body.result === 'Failed') &&
+			(body.split === undefined || body.split === null)
+		) {
+			const only = view.plates.find((p) => p.number === plateNumber)?.parts;
+			const slug = only?.length === 1 ? only[0] : null;
+			if (slug && view.parts.find((p) => p.slug === slug)?.copies) {
+				const left = piecesLeft(view, slug);
+				if (view.state[slug]?.status !== 'Printed' && left.length) {
+					partSlug = slug;
+					body = { ...body, comps: left };
+				}
 			}
 		}
 		if (body.comps !== undefined && body.comps !== null) {
@@ -929,6 +1034,10 @@ export function updatePlate(
 	body: unknown
 ): void {
 	if (!isObj(body)) bad('Invalid body');
+	if (body.runs !== undefined) {
+		if (Object.keys(body).length > 1) bad('Send the number of prints on its own');
+		return setPlateRuns(db, buildId, userId, number, body.runs);
+	}
 	mutateBuild(db, buildId, userId, (tx, view) => {
 		const plate = view.plates.find((p) => p.number === number);
 		if (!plate) throw new ApiError(404, 'Unknown plate');
@@ -970,6 +1079,101 @@ export function updatePlate(
 		const shown: Record<string, unknown> = { ...set };
 		delete shown.slicerGramsSource;
 		return { kind: 'plate.slicer', payload: { number, ...shown } };
+	});
+}
+
+/** Round to `d` decimals (per-print figures stay readable; the totals move by less than a rounding step). */
+const roundTo = (v: number, d: number): number => Math.round(v * 10 ** d) / 10 ** d;
+
+/**
+ * Set how many prints a plate takes ("Number of prints for this plate"). The plate's total time and
+ * grams stay: every per-print figure stored on the row (file or profile time, a manual time, typed or
+ * file grams, grams by color) becomes total / new count; figures derived from totals (learned times,
+ * part weights) follow on their own. Logged whole-plate successes count toward the new number (the
+ * minimum is `minPlateRuns`); part statuses are replayed (`plateRunsPatches`). The kit's run note
+ * stops showing once the count differs from the template's (see `loadBuildView`).
+ * Refused (409) per `plateRunsBlocker`, and while a live printer job is on the plate.
+ */
+function setPlateRuns(
+	db: Db,
+	buildId: string,
+	userId: string,
+	number: number,
+	value: unknown
+): void {
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_RUNS)
+		bad(`runs must be a whole number from 1 to ${MAX_RUNS}`);
+	const runs = value;
+	mutateBuild(db, buildId, userId, (tx, view) => {
+		const plate = view.plates.find((p) => p.number === number);
+		if (!plate) throw new ApiError(404, 'Unknown plate');
+		const live = livePrintingSlugs(tx, buildId);
+		const linked = tx
+			.select({ id: printerJobs.id })
+			.from(printerJobs)
+			.where(
+				and(
+					eq(printerJobs.buildId, buildId),
+					eq(printerJobs.plateNumber, number),
+					inArray(printerJobs.status, ['printing', 'paused'])
+				)
+			)
+			.get();
+		const why = linked
+			? 'A printer is printing this plate now. Change the number of prints after it.'
+			: plateRunsBlocker(view, plate, live);
+		if (why) throw new ApiError(409, why);
+		if (runs === plate.runs) return { kind: 'plate.runs', skip: true };
+		const min = minPlateRuns(view, plate);
+		if (runs < min) {
+			const n = plateWholeWins(view, plate);
+			bad(
+				`This plate has ${n} print${n === 1 ? '' : 's'} logged, so it needs at least ${min}. Delete a log first to go lower.`
+			);
+		}
+		const row = tx
+			.select()
+			.from(buildPlates)
+			.where(and(eq(buildPlates.buildId, buildId), eq(buildPlates.number, number)))
+			.get();
+		if (!row) throw new ApiError(404, 'Unknown plate');
+		const k = row.runs / runs;
+		const scale = (rec: Record<string, number> | null) =>
+			Object.fromEntries(Object.entries(rec ?? {}).map(([r, g]) => [r, roundTo(g * k, 2)]));
+		// A per-print figure may never pass the limits a typed one has: refuse (clamping would change the total).
+		const grams = [
+			row.slicerGrams ?? 0,
+			...Object.values(row.slicerByPart),
+			...Object.values(row.filamentGrams)
+		];
+		const secs = [row.estSeconds ?? 0, row.manualEstSeconds ?? 0];
+		if (grams.some((g) => g * k > MAX_PART_GRAMS))
+			bad(
+				`The plate's grams per print would pass ${MAX_PART_GRAMS} g with ${runs} print${runs === 1 ? '' : 's'}. Choose a higher number.`
+			);
+		if (secs.some((x) => x * k > MAX_PRINT_SECONDS))
+			bad(
+				`The plate's time per print would pass 30 days with ${runs} print${runs === 1 ? '' : 's'}. Choose a higher number.`
+			);
+		tx.update(buildPlates)
+			.set({
+				runs,
+				estSeconds: row.estSeconds ? Math.max(1, Math.round(row.estSeconds * k)) : row.estSeconds,
+				manualEstSeconds: row.manualEstSeconds
+					? Math.max(1, Math.round(row.manualEstSeconds * k))
+					: row.manualEstSeconds,
+				slicerGrams: row.slicerGrams ? roundTo(row.slicerGrams * k, 2) : row.slicerGrams,
+				slicerByPart: scale(row.slicerByPart),
+				filamentGrams: scale(row.filamentGrams)
+			})
+			.where(and(eq(buildPlates.buildId, buildId), eq(buildPlates.number, number)))
+			.run();
+		const patches = plateRunsPatches(view, number, runs, { livePrinting: live });
+		return {
+			kind: 'plate.runs',
+			payload: { number, from: plate.runs, to: runs, recomputed: recomputedList(view, patches) },
+			patches
+		};
 	});
 }
 
@@ -1121,6 +1325,7 @@ export function undoRun(
 				printingComps = pc.length ? [...(pc as number[])].sort((a, b) => a - b) : null;
 			}
 			if (keep) continue;
+			const carried = carryLogTicks(view.state[slug], comps);
 			patches.push({
 				slug,
 				status: raw.status as PartStatus,
@@ -1128,7 +1333,9 @@ export function undoRun(
 				printedOn: printedOn as string | null,
 				runEstSeconds,
 				comps,
-				printingComps: raw.status === 'Printing' ? printingComps : null
+				printingComps: raw.status === 'Printing' ? printingComps : null,
+				// The record of an earlier whole-plate log's ticks stays for the pieces still ticked.
+				...(carried ? { logTicks: carried } : {})
 			});
 		}
 		removed = rows.map((x) => x.id);
@@ -1411,23 +1618,26 @@ export function mutateBuildSystem(
 		const view = loadBuildView(tx, buildId, viewAs);
 		if (!view) throw new ApiError(404, 'Not found');
 		const o = fn(tx, view, now);
+		if (o.skip) return o;
 		if (view.build.kind === 'draft' && !draftAllows(o.kind))
 			throw new ApiError(400, 'Drafts have no build tracking. Make it a build first.');
 		if (o.patches?.length) applyPatches(tx, buildId, o.patches, now);
 		if (REARRANGE_KINDS.has(o.kind)) autoRearrangeBuild(tx, buildId, viewAs);
+		const reopened = reopenFinished(tx, buildId, viewAs, view);
 		tx.insert(activity)
 			.values({
 				buildId,
 				userId: null,
 				kind: o.kind,
-				payload: { ...(o.payload ?? {}), by },
+				payload: { ...(o.payload ?? {}), ...(reopened ? { reopened: true } : {}), by },
 				at: now
 			})
 			.run();
 		pruneActivity(tx, buildId);
 		return o;
 	});
-	emitBuildEvent(buildId, { type: 'changed', kind: out.kind, by, at: now.toISOString() });
+	if (!out.skip)
+		emitBuildEvent(buildId, { type: 'changed', kind: out.kind, by, at: now.toISOString() });
 	return out;
 }
 

@@ -140,6 +140,8 @@ export interface PartDef {
 	sourceFile: string;
 	notes: string[];
 	components: PartComponent[];
+	/** Set when `components` are generated copies of one piece ("Copy 3 of 16", the tires): any number of them can be printed at once. */
+	copies?: number;
 	allowedMaterials: string[];
 	symmetryGroup: string | null;
 	variantGroup: string | null; // VariantGroup.key when this part belongs to a variant option
@@ -158,6 +160,13 @@ export interface PartState {
 	printedOn: string | null; // YYYY-MM-DD
 	runEstSeconds: number | null; // slicer time for the current run, while Printing
 	comps: Record<string, boolean>; // component index → checked
+	/**
+	 * Pieces a whole-plate Success log newly ticked (they were not ticked before it); deleting that log
+	 * or setting the part back to To print clears exactly these. Absent = no record (old rows, hand
+	 * ticks): nothing is cleared. Stored inside `build_parts.comps`, see `log-ticks.ts`. A patch that
+	 * sets `comps` without `logTicks` ends the record.
+	 */
+	logTicks?: number[];
 	/**
 	 * Piece indexes (into `PartDef.components`) that are on the printer right now ("Print some
 	 * pieces…"); the part is Printing. Null/absent = not a piece-level print (a whole-part print, or
@@ -200,6 +209,8 @@ export interface Plate {
 	estRough?: boolean;
 	/** Part slug -> the piece indexes of that part printed on THIS plate (see domain/plate-pieces.ts). Absent slug = the whole part. */
 	partPieces?: Record<string, number[]>;
+	/** Only on a plate of copies of one part that is stored as several runs: that stored count. The view reads the plate as one run (`runs` 1) and old whole-plate logs as piece runs of copies / this many (`readLegacyRuns`). */
+	legacyRuns?: number;
 }
 
 /** Where a grams figure comes from. 'slice' = learned from the build's own slice (print template). */
@@ -234,6 +245,8 @@ export interface PrintRun {
 	 * none) and never counts as one of a plate's runs. Null/absent = a whole part or plate run.
 	 */
 	comps?: number[] | null;
+	/** Set (never stored) on an old whole-plate log read as a piece run of one share of a copies plate that used to print this many times (`readLegacyRuns`). */
+	legacyOf?: number;
 	date: string; // YYYY-MM-DD
 	result: RunResult;
 	grams: number | null;

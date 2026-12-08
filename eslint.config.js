@@ -10,6 +10,8 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
+	// Agent worktrees are whole checkouts of their own; .gitignore does not list them.
+	{ ignores: ['.claude/worktrees/'] },
 	js.configs.recommended,
 	ts.configs.recommended,
 	svelte.configs.recommended,

@@ -54,6 +54,9 @@ describe('describeActivity', () => {
 			'Steph renamed it to "Mia" and moved it to the printing phase'
 		);
 		expect(say('build.update', {})).toBe('Steph edited the build details');
+		expect(
+			say('part.status', { slug: 'x', from: 'Printed', to: 'To print', reopened: true })
+		).toMatch(/, and the build moved back to the printing phase$/);
 		expect(say('build.move', { toName: 'Chapter A' })).toBe('Steph moved this build to Chapter A');
 		expect(say('build.move', {})).toBe('Steph moved this build to a chapter');
 	});
@@ -184,6 +187,19 @@ describe('describeActivity', () => {
 			'Steph set the slicer weight of plate 4 to 120 g'
 		);
 		expect(say('plate.slicer', { number: 4, slicerByPart: { a: 1 } })).toContain('weights');
+	});
+	it('plates.template says when pieces were recorded', () => {
+		const base = { fileName: 'k.3mf', parts: 12, method: 'exact' };
+		const before = 'Steph used k.3mf as the print template (12 parts learned, measured per object)';
+		expect(say('plates.template', base)).toBe(before);
+		expect(say('plates.template', { ...base, pieceParts: 1 })).toBe(
+			`${before} and recorded the pieces of 1 part per plate`
+		);
+		expect(say('plates.template', { ...base, pieceParts: 2 })).toBe(
+			`${before} and recorded the pieces of 2 parts per plate`
+		);
+		expect(say('plates.template', { ...base, pieceParts: 0 })).toBe(before);
+		expect(say('plates.template', { ...base, pieceParts: '2' })).toBe(before);
 	});
 	it('filaments use labels from the view', () => {
 		const f = view.filaments[0];

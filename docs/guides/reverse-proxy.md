@@ -22,7 +22,8 @@ The app has to be started from its own folder with `node --import ./scripts/prox
 1. Forward `Host` (or `X-Forwarded-Host`) and `X-Forwarded-Proto`.
 2. Allow request bodies up to about 1100 MB. STEP zips, 3MF files and photos are uploaded as one request; Nginx's own default is 1 MB. The app caps each route itself (see the [environment reference](environment.md#upload-and-body-limits)).
 3. Not buffer responses and not cut idle ones, so live updates flow. The live-update stream is `/api/builds/<id>/events` and sends a keepalive every 25 seconds.
-4. Pass the client address in `X-Forwarded-For` and tell the app about it (see [Client address and rate limits](#client-address-and-rate-limits)).
+4. The proxy's idle timeout for its connections to the app must be shorter than the app's `KEEP_ALIVE_TIMEOUT`. The image closes an idle connection after about 131 seconds (`KEEP_ALIVE_TIMEOUT=130`), above the defaults of Nginx (60 s), Traefik and cloudflared (90 s) and Caddy (120 s). If you raised your proxy's upstream idle timeout beyond that, raise `KEEP_ALIVE_TIMEOUT` too (see [Connection timeouts](environment.md#connection-timeouts)).
+5. Pass the client address in `X-Forwarded-For` and tell the app about it (see [Client address and rate limits](#client-address-and-rate-limits)).
 
 ## Nginx Proxy Manager
 

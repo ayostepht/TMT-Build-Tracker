@@ -4,6 +4,7 @@
 	import { layoutBedLabel } from '#lib/printers/layout-bed.ts';
 	import { onMount, tick } from 'svelte';
 	import { fmt, fmtH, runInfo } from '#lib/domain/index.ts';
+	import { platePiecesLabel } from './plate-pieces-label.ts';
 	import {
 		updatePlate,
 		buildPlateLayouts,
@@ -29,6 +30,7 @@
 	import PlateTime from '#lib/components/PlateTime.svelte';
 	import PlateGrams from '#lib/components/PlateGrams.svelte';
 	import PlateControl from '#lib/components/PlateControl.svelte';
+	import PlateRuns from '#lib/components/PlateRuns.svelte';
 	import SlicerInput from '#lib/components/SlicerInput.svelte';
 	import SlicerTimeInput from '#lib/components/SlicerTimeInput.svelte';
 	import PlateLayoutPicker from '#lib/components/PlateLayoutPicker.svelte';
@@ -1075,6 +1077,9 @@
 							? `${printsDone(pl)}/${printsOf(pl)} printed`
 							: `${done}/${pl.parts.length} printed`}</span
 				>
+				{#if !draft && platePiecesLabel(ctx.view, pl)}
+					<span class="meta num" data-testid="plate-pieces">{platePiecesLabel(ctx.view, pl)}</span>
+				{/if}
 				{#each rolesOf(pl) as r (r)}<RoleChip filament={ctx.filament(r)} role={r} />{/each}
 				<PlateGrams plate={pl} />
 				<PlateTime plate={pl} />
@@ -1082,6 +1087,7 @@
 					<span class="meta" style="color:var(--warn);font-weight:600"
 						>{pl.runNote ?? runsLabel(pl)}{ri ? ` · run ${ri.run} of ${ri.of}` : ''}</span
 					>
+					<PlateRuns plate={pl} variant="change" />
 				{/if}
 				{#if logged}
 					<span class="meta num" style="color:var(--ok);font-weight:600"

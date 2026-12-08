@@ -31,8 +31,17 @@ import {
 } from '#lib/domain/plates-match.ts';
 import { planPlateParts, twinGroups } from '#lib/domain/twins.ts';
 import { customMapProblems } from '#lib/domain/custom-map.ts';
-import { checkUploadPieces } from '#lib/domain/upload-pieces.ts';
-import { prunePartPieces, type PiecesProposal } from '#lib/domain/plate-pieces.ts';
+import {
+	checkUploadPieces,
+	keepPlatePieces,
+	matchedPlates,
+	matchesOwnPlate
+} from '#lib/domain/upload-pieces.ts';
+import {
+	currentPieceAssignment,
+	prunePartPieces,
+	type PiecesProposal
+} from '#lib/domain/plate-pieces.ts';
 import { toStoredSummary, type StoredSummary, type ThreeMfSummary } from '#lib/domain/threemf.ts';
 import type { BuildView } from '#lib/domain/types.ts';
 import { isCustomPlate, isCustomSource, MAX_RUNS } from '#lib/domain/custom.ts';
@@ -56,7 +65,7 @@ import {
 	templatePlateLayouts
 } from '../db/schema';
 import { BuildStartedError } from './started-guard';
-import { mutateBuild } from './actions';
+import { livePrintingSlugs, mutateBuild } from './actions';
 import {
 	ARRANGED_LAYOUT,
 	ARRANGED_SOURCE,
@@ -565,6 +574,82 @@ function manualsOf(o: CustomPlateRow): PlateManuals {
 	};
 }
 
+/**
+ * "Keep my plates": record the pieces per plate the maker confirmed, for the named parts only. The server
+ * decides what may be recorded (`keepPlatePieces`: every holding plate matched by a file plate, none that
+ * prints more than once, the part untouched: not printing, no tick, no log), never the client. Anything else
+ * is a 400 and the whole apply rolls back. Lists are checked as "Use these plates" checks them
+ * (`checkUploadPieces`: every piece on exactly one plate) and stored in the same shape (`prunePartPieces`);
+ * other parts' entries on those plates stay. A part whose recorded pieces are already these is not written.
+ * Returns how many parts were changed.
+ */
+function recordKeptPieces(
+	tx: Db,
+	buildId: string,
+	view: BuildView,
+	matched: ReadonlySet<number>,
+	stored: readonly {
+		number: number;
+		parts: string[];
+		partPieces: Record<string, number[]> | null;
+	}[],
+	proposal: PiecesProposal
+): number {
+	const named = new Set(Object.values(proposal).flatMap((per) => Object.keys(per)));
+	if (!named.size) return 0;
+	const keep = keepPlatePieces(view, matched, livePrintingSlugs(tx, buildId));
+	for (const slug of named) {
+		const part = view.parts.find((p) => p.slug === slug);
+		if (!part) return bad('Unknown part');
+		const offer = keep.offered.find((o) => o.slug === slug);
+		if (!offer)
+			return bad(
+				keep.notes.find((n) => n.slug === slug)?.message ??
+					`${part.name} is not on two or more plates this file matches, so its pieces are not changed here.`
+			);
+		for (const [plate, per] of Object.entries(proposal))
+			if (per[slug] && !offer.plates.includes(+plate)) bad(`${part.name} is not on plate ${plate}`);
+	}
+	const check = checkUploadPieces(
+		view.parts.filter((p) => named.has(p.slug)),
+		view.plates,
+		proposal
+	);
+	if (!check.ok) bad(check.messages.join('. '));
+	const next = new Map(stored.map((r) => [r.number, { ...(r.partPieces ?? {}) }]));
+	let changed = 0;
+	for (const slug of named) {
+		const now = currentPieceAssignment(view, slug);
+		const want = Object.fromEntries(
+			Object.entries(check.assignment).map(([n, per]) => [n, per[slug]])
+		);
+		if (now && sameLists(now, want)) continue;
+		for (const [n, list] of Object.entries(want)) next.get(+n)![slug] = list;
+		changed++;
+	}
+	if (!changed) return 0;
+	for (const r of stored) {
+		const pieces = prunePartPieces(r.parts, next.get(r.number));
+		if (sameLists(pieces, r.partPieces ?? {})) continue;
+		tx.update(buildPlates)
+			.set({ partPieces: pieces })
+			.where(and(eq(buildPlates.buildId, buildId), eq(buildPlates.number, r.number)))
+			.run();
+	}
+	return changed;
+}
+/** Two maps of lists hold the same keys and lists. */
+const sameLists = (a: Record<string, number[]>, b: Record<string, number[]>) => {
+	const ka = Object.keys(a);
+	return (
+		ka.length === Object.keys(b).length &&
+		ka.every(
+			(k) =>
+				Object.hasOwn(b, k) && a[k].length === b[k].length && a[k].every((v, i) => v === b[k][i])
+		)
+	);
+};
+
 export interface ApplyResult {
 	plates: number;
 	skipped: number;
@@ -582,6 +667,8 @@ export interface ApplyResult {
 	customPlates: number;
 	/** "template" mode: uploaded plates that took their own file plate's time and grams (same number, parts, runs). */
 	ownFigurePlates?: number;
+	/** "template" mode: parts whose pieces per plate the maker confirmed and this apply recorded (changed ones only). */
+	pieceParts?: number;
 }
 
 export function applyUpload(
@@ -752,6 +839,9 @@ export function applyUpload(
 			};
 
 			if (mode === 'template') {
+				// "Arrange now" replaces the plates, so there is nothing to record pieces on.
+				if (b.arrange === true && b.partPieces !== undefined)
+					bad('Pieces of a part cannot be recorded while the plates are re-arranged');
 				if (!summary.sliced || (!learnedProfiles.length && !customRows.length))
 					bad(
 						'This file has no print times or grams for the mapped parts, so there is nothing to learn. Slice it first, or use its plates.'
@@ -813,20 +903,21 @@ export function applyUpload(
 				// as a file plate (same number, same parts, same runs) takes that file plate's own time and grams, so
 				// two plates of one part do not share the learned total evenly. Typed grams and manual times stay.
 				let ownFigurePlates = 0;
+				let pieceParts = 0;
 				if (b.arrange !== true) {
 					const mine = tx.select().from(buildPlates).where(eq(buildPlates.buildId, buildId)).all();
-					const setKey = (parts: string[]) => [...parts].sort().join(',');
-					for (const r of rows) {
-						if (isCustomRow(r)) continue;
-						const { pl, plan, slugs, fg, total } = r;
-						const old = mine.find(
-							(x) =>
-								x.number === pl.index &&
-								!!x.source?.startsWith('upload:') &&
-								setKey(x.parts) === setKey(slugs) &&
-								x.runs === plan.runs &&
-								!!x.perPartRuns === plan.perPartRuns
-						);
+					const fileRows = rows
+						.filter((r) => !isCustomRow(r))
+						.map((r) => ({
+							number: r.pl.index,
+							parts: r.slugs,
+							runs: r.plan.runs,
+							perPartRuns: r.plan.perPartRuns,
+							row: r
+						}));
+					for (const f of fileRows) {
+						const { pl, plan, slugs, fg, total } = f.row;
+						const old = mine.find((x) => matchesOwnPlate(x, f));
 						if (!old) continue;
 						const typed = manualsOf(old).typedGrams;
 						const grams = !typed && !!total;
@@ -849,6 +940,16 @@ export function applyUpload(
 							.run();
 						ownFigurePlates++;
 					}
+					// The pieces the maker confirmed in the review, on the plates the file matched (see `keepPlatePieces`).
+					if (b.partPieces !== undefined)
+						pieceParts = recordKeptPieces(
+							tx,
+							buildId,
+							view,
+							matchedPlates(mine, fileRows),
+							mine,
+							parsePartPiecesBody(b.partPieces)
+						);
 				}
 				if (b.arrange === true) {
 					// re-read the view so the arrangement sees the new data
@@ -880,7 +981,8 @@ export function applyUpload(
 					twinPlates: [],
 					warnings: [],
 					customPlates: customUpdated,
-					ownFigurePlates
+					ownFigurePlates,
+					pieceParts
 				};
 				callbackDone = true;
 				return {
@@ -892,7 +994,9 @@ export function applyUpload(
 						method: learnedProfiles.every((l) => l.method === 'exact') ? 'exact' : 'volume-split',
 						arranged,
 						convertedRuns,
-						customPlates: customUpdated
+						customPlates: customUpdated,
+						// parts whose pieces per plate were recorded with this file
+						...(pieceParts ? { pieceParts } : {})
 					}
 				};
 			}
@@ -1265,8 +1369,8 @@ export function arrangementWithPlan(
 	const compare =
 		stored.length === 0 || storedV === PLANNER_VERSION
 			? plan()
-			: storedV === 2
-				? planForBuild(db, view, footprints, hint, 2)
+			: storedV === 2 || storedV === 3
+				? planForBuild(db, view, footprints, hint, storedV)
 				: planArrangement(view, footprints, hint, undefined, 'legacy');
 	const fresh = opts.summary === false ? null : plan();
 	const used: Record<string, PrintFootprint> = {};

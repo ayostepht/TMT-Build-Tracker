@@ -24,12 +24,14 @@ import {
 	addRun,
 	addRunSystem,
 	deleteRun,
+	mutateBuildSystem,
 	printingAction,
 	setPartStatus,
 	undoRun,
 	updatePart,
 	updateRun
 } from './actions';
+import { subscribeBuildEvents } from '../events';
 import { createBuild } from './create';
 import { createPrinter } from '../printers/store';
 import { loadBuildView } from './view';
@@ -675,5 +677,106 @@ describe('pieces a Success log covers are ticked and locked', () => {
 		logPieces(id, [1, 2], 'Success', { date: '2026-01-03' });
 		expect(loggedPieces(view(id), H)).toEqual([0, 1, 2]);
 		expect(status(() => updatePart(db, id, 'viewer', H, { comps: { '4': true } }))).toBe(403);
+	});
+});
+
+describe('one piece at a time (comp merges into the current ticks)', () => {
+	const tick = (id: string, index: number, on = true, who = 'owner') =>
+		updatePart(db, id, who, H, { comp: { index, on } });
+	it('two single ticks sent from the same stale view both stick', () => {
+		const id = mk();
+		tick(id, 0);
+		tick(id, 1);
+		// each carries only its own piece, so neither can overwrite the other
+		tick(id, 2);
+		tick(id, 8);
+		expect(ticked(id)).toEqual([0, 1, 2, 8]);
+		expect(acts(id, 'part.update')).toHaveLength(4);
+	});
+	it('the full map still means the whole set (older clients)', () => {
+		const id = mk();
+		tick(id, 0);
+		updatePart(db, id, 'owner', H, { comps: { '2': true } });
+		expect(ticked(id)).toEqual([2]);
+	});
+	it('refuses both fields together and a malformed change, with 400', () => {
+		const id = mk();
+		const bads: unknown[] = [
+			{ comps: { '0': true }, comp: { index: 1, on: true } },
+			{ comp: { index: 9, on: true } },
+			{ comp: { index: -1, on: true } },
+			{ comp: { index: 1.5, on: true } },
+			{ comp: { index: '1', on: true } },
+			{ comp: { index: 1, on: 'yes' } },
+			{ comp: { index: 1 } },
+			{ comp: { index: 1, on: true, extra: 1 } },
+			{ comp: null },
+			{ comp: [1, true] }
+		];
+		for (const b of bads)
+			expect(
+				status(() => updatePart(db, id, 'owner', H, b)),
+				JSON.stringify(b)
+			).toBe(400);
+		expect(ticked(id)).toEqual([]);
+	});
+	it('unticks one piece and keeps the rest', () => {
+		const id = mk();
+		tick(id, 3);
+		tick(id, 4);
+		tick(id, 3, false);
+		expect(ticked(id)).toEqual([4]);
+		expect(view(id).state[H].status).toBe('To print');
+	});
+	it('ticking an on-printer piece takes it off the print; the last one ends the print', () => {
+		const id = mk();
+		start(id, [0, 1, 2]);
+		tick(id, 1);
+		expect(view(id).state[H]).toMatchObject({ status: 'Printing', printingComps: [0, 2] });
+		tick(id, 0);
+		tick(id, 2);
+		expect(view(id).state[H]).toMatchObject({ status: 'To print', printingComps: null });
+		// every piece ticked ends the print as Printed
+		const id2 = mk();
+		for (let i = 3; i < 9; i++) tick(id2, i);
+		start(id2, [0, 1]);
+		tick(id2, 2);
+		tick(id2, 0);
+		tick(id2, 1);
+		expect(view(id2).state[H]).toMatchObject({ status: 'Printed', printingComps: null });
+	});
+	it('a piece a Success log covers cannot be unticked', () => {
+		const id = mk();
+		logPieces(id, [0, 1]);
+		expect(status(() => tick(id, 0, false))).toBe(400);
+		expect(ticked(id)).toEqual([0, 1]);
+	});
+	it('keeps the editor-only and draft rules', () => {
+		const id = mk();
+		expect(status(() => tick(id, 1, true, 'viewer'))).toBe(403);
+		const d = mk('draft');
+		expect(status(() => tick(d, 1))).toBe(400);
+	});
+});
+
+describe('mutateBuildSystem honours skip', () => {
+	it('a body returning skip writes no activity row and emits no event', () => {
+		const id = mk();
+		const seen: unknown[] = [];
+		const off = subscribeBuildEvents(id, (e) => seen.push(e));
+		const before = db.select().from(activity).where(eq(activity.buildId, id)).all().length;
+		const out = mutateBuildSystem(db, id, 'owner', 'Printer', () => ({
+			kind: 'part.update',
+			skip: true
+		}));
+		expect(out.skip).toBe(true);
+		expect(db.select().from(activity).where(eq(activity.buildId, id)).all()).toHaveLength(before);
+		expect(seen).toEqual([]);
+		mutateBuildSystem(db, id, 'owner', 'Printer', () => ({ kind: 'part.update', payload: {} }));
+		expect(db.select().from(activity).where(eq(activity.buildId, id)).all()).toHaveLength(
+			before + 1
+		);
+		expect(seen).toHaveLength(1);
+		off();
 	});
 });
