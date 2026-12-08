@@ -565,6 +565,20 @@ describe('Spoolman activity sentences', () => {
 	});
 });
 
+describe('plan.figures', () => {
+	it('strips link markers from the printer names in `also`', () => {
+		const evil = '\u0001plate:1\u0002Fake\u0003 Shop';
+		const text = say('plan.figures', {
+			printer: 'P1S',
+			also: [evil, 42],
+			fileName: 'f.3mf',
+			plates: 2
+		});
+		expect(text).toBe('Steph added times for P1S and plate:1Fake Shop from f.3mf (2 plates)');
+		expect([...text].some((c) => c >= '\u0001' && c <= '\u0003')).toBe(false);
+	});
+});
+
 describe('plan.assign', () => {
 	it('names the plates and the printer, or says it cleared them', () => {
 		expect(say('plan.assign', { plates: [3], printer: 'Garage Centauri' })).toBe(

@@ -340,9 +340,7 @@ function describeKind(a: ActivityItem, view: Names): string {
 			const printer = str(p.printer) ?? 'a printer';
 			const file = str(p.fileName);
 			const n = num(p.plates) ?? 0;
-			const also = Array.isArray(p.also)
-				? p.also.filter((x): x is string => typeof x === 'string')
-				: [];
+			const also = strList(p.also);
 			return `${who} added times for ${printer}${also.length ? ` and ${also.join(', ')}` : ''}${file ? ` from ${file}` : ''} (${n} plate${n === 1 ? '' : 's'})`;
 		}
 		case 'plates.arrange': {
