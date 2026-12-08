@@ -566,7 +566,7 @@ Route each to the agent named in brackets.
   and "Test camera" worked); a full print on a TMT plate (linking, time left, layer total)
   is still to be tried, and the public wording still says unconfirmed until then. Not
   measured: the call's params, the picture path, how long the camera stays awake, whether the
-  socket must stay open. If the tile reads "Camera unavailable" on the real U1, start there. On paxx12 firmware (2026-12-08, #211) the U1 lists a camera-streamer WebRTC webcam; the app streams its `stream.mjpg` instead (r84; the maintainer's check pending). Later ideas: loaded filament colours and
+  socket must stay open. If the tile reads "Camera unavailable" on the real U1, start there. On paxx12 firmware (2026-12-08, #211) the U1 lists a camera-streamer WebRTC webcam; the app streams its `stream.mjpg` instead (r84; verified on the real U1 by the maintainer, 2026-12-08: paxx12 camera works). Later ideas: loaded filament colours and
   tool mapping from `print_task_config`, `machine_state_manager` states, mDNS discovery
   (`_snapmaker._tcp`), the nozzle list for multi-extruder generic Klipper, a current layer.
 - **Centauri Carbon on COSMOS** [printers] (2026-12-06): the maintainer flashed their CC1 with
