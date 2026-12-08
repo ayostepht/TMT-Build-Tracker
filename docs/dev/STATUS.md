@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-08 (0.10.1 is the published release: tag `v0.10.1` on `main` ee0087b; item 0 below describes it, 0.10.0 and the release routine; `edge` is the default branch; the test copy is on r85 = `edge` ddd36cb)._
+_Last updated: 2026-12-08 (0.10.1 is the published release: tag `v0.10.1` on `main` ee0087b; item 0 below describes it, 0.10.0 and the release routine; `edge` is the default branch; the test copy is on r86 = `edge` 2698929)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -150,10 +150,9 @@ done. Keep it under ~150 lines.
    `test`, no restore needed). Rehearsal clean (no upgrade line, journal still the
    baseline row, row counts equal). All 8 r47 checks passed on a copy of the live data with
    the simulated printer (shots in `data/r47-check/shots/` on Unraid). Seen during the
-   checks, not fixed: saving Settings → Build details logs "cleared the recipient, cleared
-   the hospital and cleared the delivery date" when those fields were already empty
-   [build-state]; the landing's "Want to build with others?" card has no gap under Next up
-   [app-shell]; desktop Overview spools values look faint grey [app-shell]. What r47 is,
+   checks: three small items, all checked again on `edge` 19010a9 (2026-12-08) and not
+   reproducible (the empty-field "cleared" activity is pinned by `update-build.test.ts`).
+   What r47 is,
    from the maintainer's r45 phone review:
    landing lists Builds first as compact rows (pill row removed; build name in the Now
    printing / Next up cards is a small link); with a printer connected the main start is
@@ -268,8 +267,7 @@ plates, no warnings, export guard clean; 457.5 h from the maintainer's sliced fi
 Route each to the agent named in brackets.
 
 - **Hosted ports #205 to #208** (2026-12-08, on the test copy since r83; no migration).
-  Open: cap `log:<i>` record indexes at the part's piece count when a build loads (security
-  low, optional) [build-state]; the unused `CHAMBER_OBJECT` export stays (tests use it) [printers]; none
+  `log:<i>` ticks are capped at the part's piece count on load (`capLogTicks`, #227). The unused `CHAMBER_OBJECT` export stays (tests use it) [printers]; none
   of the four was tried on a real printer or with a real sliced file.
 - **Shutdown** (#224, r85) [release-pwa]: `src/lib/server/shutdown.ts`. On SIGTERM/SIGINT
   a shutdown signal ends live-update and camera streams, the printer supervisor stops, the
@@ -471,7 +469,7 @@ Route each to the agent named in brackets.
   files, progress, logs, spools, locks) or "Colors and print files" (full replace, keeps
   locks, refused while printing); palette reset asks; Undo after apply. Re-arrange, layout
   switch and "Use these plates" are refused while a printer job is live and ask first on a
-  started build. Open: wizard header "Skip setup" clipped at 390 [app-shell]; a part
+  started build. A part
   Printing by hand with no arranged plate doesn't block full replace (by design for now).
 - **Design studio** [design-studio-ui]: #34 (2026-11-13): re-applying a palette resets
   unlocked parts to their kit slot; "Lock part color" keeps one part's exact colour (locked
