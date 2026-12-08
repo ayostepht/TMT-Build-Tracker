@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 	import { applyPlan, pinPlanned } from '#lib/client/api.ts';
 	import type { PlanRow } from '#lib/domain/planner.ts';
 	import { printersHrefFor } from '#lib/workspace-links.ts';
 	import { getBuildCtx } from './build-context.svelte.ts';
 	import type { PlanLive } from './plan-live.svelte.ts';
 	import PlanBuildOrder from './PlanBuildOrder.svelte';
+	import PlanCalendar from './PlanCalendar.svelte';
 	import PlanSheet from './PlanSheet.svelte';
 	import StartOnPrinter from './StartOnPrinter.svelte';
 	import {
@@ -15,6 +17,7 @@
 		dateLabel,
 		busyLabel,
 		durLabel,
+		heldLine,
 		startTarget,
 		whenLabel
 	} from './plan-view.ts';
@@ -49,6 +52,12 @@
 			ctx.view.build.organizationId
 		)
 	);
+
+	// The hours calendar starts collapsed on a phone and open from 1440 px.
+	let hoursOpen = $state(false);
+	onMount(() => {
+		hoursOpen = window.matchMedia('(min-width: 1440px)').matches;
+	});
 
 	// ---- expand ("Show full plan"), per printer
 	let full = $state<Record<string, boolean>>({});
@@ -263,20 +272,21 @@
 		<div class="plv-cards">
 			{#each cards as c (c.lane.printerId)}
 				{@const rows = full[c.lane.printerId] ? c.lane.rows : c.lane.rows.slice(0, 3)}
+				{@const held = heldLine(c.state, c.busy, tick, tz)}
 				<article class="plv-card" data-testid="plan-printer" data-printer={c.lane.printerId}>
 					<header class="plv-card-head">
 						<h3>{c.lane.name}</h3>
-						<span class="plv-state" data-testid="plan-state">{c.state.text}</span>
+						<span class="plv-state" data-testid="plan-state">{held.text}</span>
 						{#if c.state.notConnected && c.state.text !== 'Not connected'}
 							<span class="plv-tag">Not connected</span>
 						{/if}
 					</header>
-					{#if c.busy.length}
+					{#if held.rest.length}
 						<p class="plv-busy" data-testid="plan-busy">
-							Busy with {c.busy
+							Busy with {held.rest
 								.slice(0, 3)
 								.map((b) => busyLabel(b, tick, tz))
-								.join('; ')}{c.busy.length > 3 ? `; ${c.busy.length - 3} more` : ''}
+								.join('; ')}{held.rest.length > 3 ? `; ${held.rest.length - 3} more` : ''}
 						</p>
 					{/if}
 					{#if rows.length}
@@ -386,6 +396,17 @@
 				</ul>
 			</section>
 		{/if}
+
+		<details class="plv-hours" bind:open={hoursOpen} data-testid="plan-hours">
+			<summary>Hours at the printers</summary>
+			<PlanCalendar
+				printers={store.printers}
+				canEdit={ctx.canEdit}
+				now={tick}
+				hideTitle
+				onsaved={() => void store.load()}
+			/>
+		</details>
 
 		<PlanBuildOrder {live} />
 
@@ -566,6 +587,23 @@
 	}
 	.plv-how summary {
 		cursor: pointer;
+	}
+	.plv-hours {
+		border: 1px solid var(--line);
+		border-radius: var(--r-md);
+		background: var(--card);
+		padding: var(--sp-4) var(--sp-5);
+		min-width: 0;
+	}
+	.plv-hours summary {
+		cursor: pointer;
+		min-height: 32px;
+		font-family: var(--f-display);
+		font-size: var(--fs-lg);
+		font-weight: 600;
+	}
+	.plv-hours[open] summary {
+		margin-bottom: var(--sp-4);
 	}
 	/* desktop lanes: only on wide screens, the cards stay below */
 	.plv-lanes {

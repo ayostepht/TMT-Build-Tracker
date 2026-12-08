@@ -6,6 +6,7 @@ import { makeView } from '#lib/domain/fixtures.ts';
 import {
 	acceptAssignments,
 	busyLabel,
+	heldLine,
 	busySpans,
 	ownPlan,
 	inputPrinters,
@@ -320,5 +321,23 @@ describe("shared plan: this build's share and the other builds' spans", () => {
 		const first = planStable(units, ps, { now: NOW }, null);
 		const again = planStable(units, ps, { now: NOW + 60_000 }, first);
 		expect(again.lanes.flatMap((l) => l.rows)).toHaveLength(4);
+	});
+});
+
+describe('heldLine', () => {
+	const span = { buildId: 'b', buildName: 'Test chair', start: NOW, end: NOW + 3_600_000 };
+	const later = { buildId: 'c', buildName: 'Other', start: NOW + 7_200_000, end: NOW + 9_000_000 };
+	it('says "Planned for" once when another build holds a free printer now', () => {
+		const r = heldLine({ text: 'Free now', freeNow: true }, [span, later], NOW, 'UTC');
+		expect(r.text).toMatch(/^Planned for Test chair until /);
+		expect(r.rest).toEqual([later]);
+	});
+	it('leaves a running job, a later span and an idle printer alone', () => {
+		const run = { text: 'Printing Plate 2 · done 10:00', freeNow: false };
+		expect(heldLine(run, [span], NOW, 'UTC')).toEqual({ text: run.text, rest: [span] });
+		expect(heldLine({ text: 'Free now', freeNow: true }, [later], NOW, 'UTC').text).toBe(
+			'Free now'
+		);
+		expect(heldLine({ text: 'Free now', freeNow: true }, [], NOW, 'UTC').text).toBe('Free now');
 	});
 });

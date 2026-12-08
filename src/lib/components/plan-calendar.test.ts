@@ -177,6 +177,7 @@ describe('editing', () => {
 		]);
 		expect(seedWindows(ps, '2026-12-11')).toEqual([{ start: '10:00', end: '11:00' }]);
 		expect(seedWindows(ps, '2026-12-12')).toEqual([]);
+		expect(seedWindows(ps, '2026-12-11', true)).toEqual([{ start: '18:00', end: '22:00' }]);
 		expect(seedWindows([printer('x', null)], '2026-12-10')).toEqual([]);
 	});
 	it('checks typed hours', () => {

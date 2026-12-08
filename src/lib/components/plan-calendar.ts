@@ -244,10 +244,14 @@ export function ticks(scale: { from: number; to: number }): { h: number; at: num
  * The hours to start editing from: the first printer with hours, as that printer has them for this date
  * (its date override, else the weekly windows starting on this weekday), with the raw HH:MM times.
  */
-export function seedWindows(printers: readonly CalPrinter[], date: string): OverrideWindow[] {
+export function seedWindows(
+	printers: readonly CalPrinter[],
+	date: string,
+	weeklyOnly = false
+): OverrideWindow[] {
 	const p = printers.find((x) => isConstrained(x.schedule));
 	if (!p?.schedule) return [];
-	const over = p.schedule.overrides?.find((o) => o.date === date);
+	const over = weeklyOnly ? undefined : p.schedule.overrides?.find((o) => o.date === date);
 	if (over) return over.windows.map((w) => ({ ...w }));
 	const dow = dowOf(date);
 	return p.schedule.windows

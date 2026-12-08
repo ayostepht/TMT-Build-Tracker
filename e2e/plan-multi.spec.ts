@@ -54,7 +54,10 @@ test('two builds share the printer: the first goes first, reordering swaps them,
 	await expect(order).toBeVisible();
 	await expect(page.getByTestId('plan-build')).toHaveCount(2);
 	await expect(page.getByTestId('plan-build').nth(1)).toContainText('(this build)');
-	await expect(page.getByTestId('plan-busy').first()).toContainText('Busy with Test chair until');
+	await expect(page.getByTestId('plan-state').first()).toContainText(
+		'Planned for Test chair until'
+	);
+	await expect(page.getByTestId('plan-state').first()).not.toContainText('Free now');
 	await expect(page.getByTestId('plan-row').first().locator('.plv-r2')).not.toContainText(
 		'Starts now'
 	);
@@ -80,7 +83,7 @@ test('two builds share the printer: the first goes first, reordering swaps them,
 	// The other build's plan agrees after a reload: it is second now.
 	await openPlan(page, first);
 	await expect(page.getByTestId('plan-build').nth(1)).toContainText('(this build)');
-	await expect(page.getByTestId('plan-busy').first()).toContainText('Busy with Second chair');
+	await expect(page.getByTestId('plan-state').first()).toContainText('Planned for Second chair');
 	await expect(page.getByTestId('plan-row').first().locator('.plv-r2')).not.toContainText(
 		'Starts now'
 	);

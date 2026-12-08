@@ -4,9 +4,6 @@ import type { Page } from '@playwright/test';
 
 // Print planner: the availability calendar (PlanCalendar.svelte). One calendar for the workspace: marking a
 // day out or changing its hours applies to every printer. Printers are "Not connected" ones.
-//
-// test.fixme: PlanCalendar is not mounted anywhere yet. Once it sits in the Plan view (props: printers,
-// canEdit, now), drop the fixme and set CAL_HOST below to the segment that shows it.
 
 const originOf = (page: Page) => new URL(page.url()).origin;
 
@@ -19,7 +16,7 @@ async function addPrinter(page: Page, org: string, name: string): Promise<string
 	return ((await r.json()) as { printer: { id: string } }).printer.id;
 }
 
-test.fixme('the calendar shows usual hours, marks a day out, changes hours and resets them', async ({
+test('the calendar shows usual hours, marks a day out, changes hours and resets them', async ({
 	page
 }) => {
 	test.setTimeout(150_000);
@@ -33,7 +30,7 @@ test.fixme('the calendar shows usual hours, marks a day out, changes hours and r
 	const put = await page.request.put(`/api/printers/${id}/schedule`, {
 		data: {
 			schedule: {
-				tz: 'America/Chicago',
+				tz: await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
 				windows: [{ days: [0, 1, 2, 3, 4, 5, 6], start: '18:00', end: '22:00' }]
 			}
 		},
@@ -42,17 +39,17 @@ test.fixme('the calendar shows usual hours, marks a day out, changes hours and r
 	expect(put.ok()).toBe(true);
 
 	await page.goto(`/builds/${buildId}/print`);
-	await page.getByTestId('print-view-plan').click(); // CAL_HOST: where the calendar is mounted
+	await page.getByTestId('print-view-plan').click();
+	const hours = page.getByTestId('plan-hours');
+	if (!(await hours.evaluate((e: HTMLDetailsElement) => e.open)))
+		await hours.locator('summary').click();
 	const cal = page.getByTestId('plan-calendar');
 	await expect(cal).toBeVisible();
 	await expect(cal.getByTestId('pcal-day')).toHaveCount(7);
 	await expect(cal.getByTestId('pcal-prev')).toBeDisabled();
 
 	// Pick the last day of this week that is still today or later.
-	const day = cal
-		.getByTestId('pcal-day')
-		.filter({ hasNot: page.locator('[disabled]') })
-		.last();
+	const day = cal.locator('[data-testid="pcal-day"]:not([disabled])').last();
 	await expect(day).toHaveAccessibleName(/18:00–22:00/);
 
 	// Mark it out.

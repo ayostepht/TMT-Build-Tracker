@@ -37,6 +37,7 @@
 		canEdit,
 		now,
 		viewerTz,
+		hideTitle = false,
 		onsaved
 	}: {
 		printers: PrinterPublic[];
@@ -45,6 +46,8 @@
 		now: number;
 		/** The viewer's IANA zone (default: the browser's). */
 		viewerTz?: string;
+		/** The host already shows the title (a disclosure summary): keep it for screen readers only. */
+		hideTitle?: boolean;
 		onsaved?: () => void;
 	} = $props();
 
@@ -159,7 +162,7 @@
 <section class="pcal" aria-labelledby="{uid}-t" data-testid="plan-calendar">
 	<header class="pcal-head">
 		<div>
-			<h3 id="{uid}-t" class="pcal-title">Hours at the printers</h3>
+			<h3 id="{uid}-t" class="pcal-title" class:pcal-sr={hideTitle}>Hours at the printers</h3>
 			<p class="pcal-sub">
 				{#if canEdit}Everyone's usual hours. Tap a day to mark it out or change it.{:else}When
 					someone can be at the printers.{/if}
@@ -306,7 +309,10 @@
 						data-testid="pcal-out"
 						onclick={() => {
 							out = !out;
-							if (!out && !blocks.length) blocks = seedWindows(cal, editDay!.date);
+							if (!out && !blocks.length) {
+								blocks = seedWindows(cal, editDay!.date, true);
+								if (!blocks.length) blocks = [{ start: '18:00', end: '22:00' }];
+							}
 							error = null;
 						}}>I'm out this day</button
 					>
@@ -411,6 +417,15 @@
 		margin: 0;
 		font-family: var(--f-display);
 		font-size: var(--fs-xl);
+	}
+	.pcal-sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.pcal-sub {
 		margin: 0;

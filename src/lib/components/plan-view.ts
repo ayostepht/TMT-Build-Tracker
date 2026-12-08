@@ -174,6 +174,26 @@ export function busyLabel(b: BusySpan, now: number, tz: string): string {
 		: `${b.buildName} ${whenLabel(b.start, now, tz)} to ${whenLabel(b.end, now, tz)}`;
 }
 
+/**
+ * The card's state line and the "Busy with" spans still to show. A printer that reads "Free now" while
+ * another build's planned prints hold it right now reads "Planned for <build> until …" instead (once; the
+ * held span leaves the busy list). A running job keeps its own "Printing …" text.
+ */
+export function heldLine(
+	state: { text: string; freeNow: boolean },
+	busy: readonly BusySpan[],
+	now: number,
+	tz: string
+): { text: string; rest: BusySpan[] } {
+	const [first, ...later] = busy;
+	if (state.freeNow && first && first.start <= now + 60_000)
+		return {
+			text: `Planned for ${first.buildName} until ${whenLabel(first.end, now, tz)}`,
+			rest: later
+		};
+	return { text: state.text, rest: [...busy] };
+}
+
 /** The plate a row belongs to, when it exists. */
 const plateOf = (view: BuildView, n: number): Plate | undefined =>
 	view.plates.find((p) => p.number === n);
