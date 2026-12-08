@@ -112,26 +112,82 @@ const BASE_OBJECTS = {
 	extruder: ['temperature', 'target'],
 	heater_bed: ['temperature', 'target']
 };
-/** The chamber thermometer (COSMOS has one); subscribed to only when the printer lists it. */
+/** The most common chamber thermometer name (COSMOS lists it); the first preference. */
 export const CHAMBER_OBJECT = 'temperature_sensor chamber';
+/**
+ * Klipper object kinds that carry a read-only `temperature` field and are plausible chamber
+ * thermometers, in preference order. Only `temperature` is ever subscribed.
+ */
+const CHAMBER_KINDS = ['temperature_sensor', 'heater_generic', 'temperature_fan'] as const;
+/**
+ * Names configs commonly give the chamber thermometer, most likely first (compared
+ * case-insensitively). After these, any name containing `chamber` or `enclosure` is a last tier.
+ * Anything else (mcu, host, raspberry_pi, toolhead, nevermore, ...) is never a chamber.
+ */
+const CHAMBER_NAMES = [
+	'chamber',
+	'chamber_temp',
+	'chamber_temperature',
+	'chamber_heater',
+	'chamber_fan',
+	'enclosure',
+	'enclosure_temp',
+	'box'
+];
+/** Plain Klipper names only: the chosen name is echoed into a subscribe, so nothing exotic. */
+const SAFE_OBJECT_NAME = /^[A-Za-z0-9_][A-Za-z0-9_ .-]*$/;
+
+/**
+ * Choose the one chamber thermometer from a printer's object names (untrusted remote input:
+ * non-strings, over-long and odd names are skipped). Order: name tier first (allow-list order,
+ * then the `chamber`/`enclosure` substring tier), then kind (`temperature_sensor`,
+ * `heater_generic`, `temperature_fan`), then alphabetical by full name so the result never depends
+ * on the printer's list order. Undefined when nothing fits.
+ */
+export function pickChamberObject(listed: Iterable<unknown>): string | undefined {
+	let best: { key: string; rank: number; kind: number } | undefined;
+	let seen = 0;
+	for (const o of listed) {
+		if (++seen > MAX_LISTED_OBJECTS) break;
+		if (typeof o !== 'string' || o.length > MAX_OBJECT_NAME) continue;
+		const sp = o.indexOf(' ');
+		if (sp < 1) continue;
+		const kind = CHAMBER_KINDS.indexOf(o.slice(0, sp) as (typeof CHAMBER_KINDS)[number]);
+		const name = o.slice(sp + 1);
+		if (kind < 0 || !SAFE_OBJECT_NAME.test(name)) continue;
+		const lower = name.toLowerCase();
+		let rank = CHAMBER_NAMES.indexOf(lower);
+		if (rank < 0) {
+			if (!lower.includes('chamber') && !lower.includes('enclosure')) continue;
+			rank = CHAMBER_NAMES.length;
+		}
+		if (
+			!best ||
+			rank < best.rank ||
+			(rank === best.rank && (kind < best.kind || (kind === best.kind && o < best.key)))
+		)
+			best = { key: o, rank, kind };
+	}
+	return best?.key;
+}
 /**
  * What the extra objects are asked for (the real ones carry about 20 more keys we do not need).
  * Tool objects only for the Snapmaker U1 profile (a generic Klipper printer is read as before);
- * the chamber sensor for every Moonraker printer that lists one.
+ * the one chosen chamber thermometer (`chamber`, from `pickChamberObject`) for every printer.
  */
-const extraObjects = (listed: Set<string>, tools: boolean): Obj => {
+const extraObjects = (listed: Set<string>, tools: boolean, chamber?: string): Obj => {
 	const o: Obj = {};
 	if (tools)
 		for (const k of TOOL_OBJECTS) {
 			if (!listed.has(k)) continue;
 			o[k] = k === 'toolhead' ? ['extruder'] : ['temperature', 'target'];
 		}
-	if (listed.has(CHAMBER_OBJECT)) o[CHAMBER_OBJECT] = ['temperature'];
+	if (chamber) o[chamber] = ['temperature'];
 	return o;
 };
 /** Most object names read from `printer.objects.list` (COSMOS lists about 200), and their length. */
 export const MAX_LISTED_OBJECTS = 1000;
-const MAX_OBJECT_NAME = 100;
+export const MAX_OBJECT_NAME = 100;
 
 /** The few numbers read from a file's slicer metadata (`/server/files/metadata`). */
 export interface FileMeta {
@@ -182,7 +238,16 @@ export function remainingSeconds(
 	return undefined;
 }
 
-export function normalizeMoonraker(st: Obj, meta?: FileMeta): PrinterStatus {
+/**
+ * `chamberKey`: the one subscribed chamber object to read (own property only); `null` reads no
+ * chamber; `undefined` (callers without a connection, e.g. tests) picks among the keys of `st`.
+ * The link connection always passes a string or `null`, so an emit never scans keys.
+ */
+export function normalizeMoonraker(
+	st: Obj,
+	meta?: FileMeta,
+	chamberKey?: string | null
+): PrinterStatus {
 	const ps = isObj(st.print_stats) ? st.print_stats : {};
 	const ds = isObj(st.display_status) ? st.display_status : {};
 	const vs = isObj(st.virtual_sdcard) ? st.virtual_sdcard : {};
@@ -194,7 +259,9 @@ export function normalizeMoonraker(st: Obj, meta?: FileMeta): PrinterStatus {
 			: 'extruder';
 	const ex = isObj(st[activeKey]) ? (st[activeKey] as Obj) : {};
 	const hb = isObj(st.heater_bed) ? st.heater_bed : {};
-	const chamber = isObj(st[CHAMBER_OBJECT]) ? (st[CHAMBER_OBJECT] as Obj) : null;
+	const key = chamberKey === undefined ? pickChamberObject(Object.keys(st)) : chamberKey;
+	const chamberRaw = key != null && Object.hasOwn(st, key) ? st[key] : null;
+	const chamber = isObj(chamberRaw) ? chamberRaw : null;
 	const info = isObj(ps.info) ? ps.info : {};
 	const st0 = typeof ps.state === 'string' ? ps.state : 'standby';
 	const state: PrinterStatus['state'] =
@@ -436,8 +503,11 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 			})();
 		const queue = new MetaQueue(askMeta, () => !subj.closed && ws === sock);
 		metaQueue = queue;
+		// The one chamber object asked for in this connection's subscribe (null: none, or the printer
+		// refused it). Scoped to this `open()` call, so a reconnect starts from null.
+		let chamberKey: string | null = null;
 		const emitStatus = (fromMeta = false) => {
-			subj.emit(normalizeMoonraker(acc, meta));
+			subj.emit(normalizeMoonraker(acc, meta, chamberKey));
 			if (fromMeta) return;
 			const ps = isObj(acc.print_stats) ? acc.print_stats : {};
 			const name = ps.filename;
@@ -466,7 +536,9 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 			if (subscribed || ws !== sock) return;
 			subscribed = true;
 			clearTimeout(listTimer);
-			const tools = extraObjects(listed, profile === SNAPMAKER_U1);
+			const pick = pickChamberObject(listed);
+			chamberKey = pick ?? null;
+			const tools = extraObjects(listed, profile === SNAPMAKER_U1, pick);
 			withTools = Object.keys(tools).length > 0;
 			sock.send(
 				JSON.stringify({
@@ -533,9 +605,11 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 				);
 				if (!subscribed) subscribe(listed);
 				else if (!listAnswered) {
-					const extra = extraObjects(listed, false);
-					if (Object.keys(extra).length) {
+					const pick = pickChamberObject(listed);
+					const extra = extraObjects(listed, false, pick);
+					if (pick) {
 						withTools = true;
+						chamberKey = pick;
 						sock.send(
 							JSON.stringify({
 								jsonrpc: '2.0',
@@ -550,6 +624,7 @@ export function connectMoonraker(cfg: PrinterConfig): AdapterHandle {
 			} else if (m.id === 1 && isObj(m.error) && withTools) {
 				// The subscribe with the extra objects was refused: ask for the plain set instead.
 				withTools = false;
+				chamberKey = null;
 				sock.send(
 					JSON.stringify({
 						jsonrpc: '2.0',

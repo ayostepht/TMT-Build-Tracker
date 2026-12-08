@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { buildAccess, isSiteAdmin } from '#lib/server/access.ts';
-import { recentBuilds } from '#lib/server/builds/list.ts';
+import { menuBuilds } from '#lib/server/builds/list.ts';
 import { getAuth } from '#lib/server/auth-instance.ts';
 import { mayUseInvitations } from '#lib/server/auth-policy.ts';
 import { appMode, isPublicMode, signupMode } from '#lib/server/config.ts';
@@ -55,6 +55,10 @@ export const load: LayoutServerLoad = async ({ locals, url, request }) => {
 		if (row) backBuild = row;
 	}
 	const nameOf = new Map(teams.map((t) => [t.id, t.name]));
+	const menu = menuBuilds(
+		db,
+		teams.map((t) => t.id)
+	);
 	return {
 		user: { id: locals.user.id, name: locals.user.name, email: locals.user.email },
 		teams,
@@ -74,11 +78,8 @@ export const load: LayoutServerLoad = async ({ locals, url, request }) => {
 		)
 			? pendingInvitationCount(db, locals.user.email)
 			: 0,
-		/** Builds touched most recently across all workspaces, for the Builds menu. */
-		recentBuilds: recentBuilds(
-			db,
-			teams.map((t) => t.id)
-		).map((b) => ({
+		/** Unfinished builds touched most recently across all workspaces, for the Builds menu. */
+		recentBuilds: menu.recent.map((b) => ({
 			id: b.id,
 			name: b.name,
 			progress: b.progress,
@@ -87,6 +88,8 @@ export const load: LayoutServerLoad = async ({ locals, url, request }) => {
 			setupStep: b.setupStep,
 			workspace: nameOf.get(b.organizationId) ?? ''
 		})),
+		/** Any build at all (finished ones included): tells "No builds yet" from "none in progress". */
+		hasBuilds: menu.hasBuilds,
 		backBuild
 	};
 };

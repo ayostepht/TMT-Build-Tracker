@@ -7,12 +7,15 @@
 		paceOf,
 		parseDur,
 		toLocalInput,
-		nowPrinting
+		nowPrinting,
+		copiesOnlyPart,
+		printingPieces
 	} from '#lib/domain/index.ts';
 	import { resolve } from '$app/paths';
-	import { printing, updatePlate } from '#lib/client/api.ts';
+	import { jobAction, printing, updatePlate } from '#lib/client/api.ts';
 	import { getBuildCtx } from './build-context.svelte.ts';
 	import type { Plate } from '#lib/domain/types.ts';
+	import CopiesCountSheet from './CopiesCountSheet.svelte';
 	import RoleChip from './RoleChip.svelte';
 	import PlateControl from './PlateControl.svelte';
 	import PlateTime from './PlateTime.svelte';
@@ -54,6 +57,35 @@
 				(j.plateNumber === item.plate || orphan(j))
 		)
 	);
+
+	// A plate of nothing but copies (the tires) on the printer: how many of them are in this print
+	// (all that are left unless a number was chosen), with "Change…" for editors.
+	const copies = $derived(
+		!item.jobOnly && item.parts.length === 1 && item.parts[0].copies
+			? copiesOnlyPart(ctx.view, item.plate)
+			: null
+	);
+	const copiesOn = $derived(
+		copies ? (printingPieces(ctx.view, copies.slug)?.length ?? copies.left.length) : 0
+	);
+	let changeOpen = $state(false);
+	/** Change the number: a running job linked to the plate carries it (the server updates its part too); else the part. */
+	async function changeCount(count: number) {
+		if (!copies) return;
+		const job = liveJobs.find((j) => j.partSlugs?.length === 1 && j.partSlugs[0] === copies.slug);
+		await ctx.act(() =>
+			job
+				? jobAction(job.id, {
+						action: 'link',
+						buildId: ctx.id,
+						plateNumber: item.plate,
+						partSlugs: [copies.slug],
+						count
+					})
+				: printing(ctx.id, { action: 'setPieces', slugs: [copies.slug], count })
+		);
+		if (job) await pstore.load();
+	}
 
 	const slicerShown = $derived(item.slicerGrams);
 	const gramsHint = $derived(
@@ -147,7 +179,31 @@
 			>
 		{/each}
 	</div>
-	{#each item.pieces as x (x.slug)}
+	{#if copies}
+		<p class="nc-pieces" data-testid="now-pieces">
+			<strong>{copiesOn} of {copies.of} pieces</strong>
+			{#if ctx.canEdit}
+				<button
+					class="btn sm ghost"
+					type="button"
+					data-testid="now-copies-change"
+					onclick={() => (changeOpen = true)}>Change…</button
+				>
+			{/if}
+		</p>
+		{#if ctx.canEdit}
+			<CopiesCountSheet
+				bind:open={changeOpen}
+				testid="copies-pick-change"
+				view={ctx.view}
+				plateNumber={item.plate}
+				initial={copiesOn}
+				confirmText={(n, of, noun) => `Change to ${n} of ${of} ${noun}`}
+				onpick={(count) => void changeCount(count)}
+			/>
+		{/if}
+	{/if}
+	{#each copies ? [] : item.pieces as x (x.slug)}
 		<p class="nc-pieces" data-testid="now-pieces">
 			<strong>{x.picked.length} of {x.of} pieces:</strong>
 			{x.picked.join(', ')}
@@ -162,7 +218,15 @@
 		</p>
 	{/if}
 
-	{#if !compact}
+	{#if item.jobOnly}
+		<p class="nc-jobonly" data-testid="now-job-only">
+			The printer is still running this plate, but none of its parts is marked Printing here (a
+			print was logged or taken off while it ran). Its progress is shown above; nothing needs
+			starting or finishing.
+		</p>
+	{/if}
+
+	{#if !compact && !item.jobOnly}
 		<div class="now-step">
 			<div class="now-step-title">1 · Sent to printer</div>
 			<div class="now-grid">
@@ -217,27 +281,29 @@
 		</div>
 	{/if}
 
-	<div class="now-timer">
-		{#if item.startedAt}
-			<span class="now-elapsed">{fmtDur(elapsedMs)}</span> elapsed ·
-			{#if estMs}
-				{#if leftMs > 0}~{fmtDur(leftMs)} left{pace ? ' at your pace' : ''}, done around {etaTxt}{:else}past
-					the ~{fmtH(estMs / 1000)} estimate{/if}
+	{#if !item.jobOnly}
+		<div class="now-timer">
+			{#if item.startedAt}
+				<span class="now-elapsed">{fmtDur(elapsedMs)}</span> elapsed ·
+				{#if estMs}
+					{#if leftMs > 0}~{fmtDur(leftMs)} left{pace ? ' at your pace' : ''}, done around {etaTxt}{:else}past
+						the ~{fmtH(estMs / 1000)} estimate{/if}
+				{/if}
+			{:else}
+				Estimate {item.estSource === 'manual'
+					? 'you entered'
+					: item.estSource === 'slicer'
+						? 'from your slicer'
+						: item.estSource === 'learned'
+							? 'from your slice'
+							: "from the template's profile"}: ~{fmtH(estMs / 1000)}. Set the start time to see a
+				countdown.
 			{/if}
-		{:else}
-			Estimate {item.estSource === 'manual'
-				? 'you entered'
-				: item.estSource === 'slicer'
-					? 'from your slicer'
-					: item.estSource === 'learned'
-						? 'from your slice'
-						: "from the template's profile"}: ~{fmtH(estMs / 1000)}. Set the start time to see a
-			countdown.
-		{/if}
-	</div>
+		</div>
+	{/if}
 
-	<div class="now-foot">
-		{#if !compact}
+	<div class="now-foot" class:nc-empty={item.jobOnly && !compact}>
+		{#if !compact && !item.jobOnly}
 			{#if item.pieces.length}
 				<span
 					>Only these pieces are on the printer; grams and time are their share by piece count, so
@@ -255,7 +321,7 @@
 		{/if}
 		{#if plate}
 			<div class="now-actions">
-				<PlateControl {plate} size="md" />
+				{#if !item.jobOnly}<PlateControl {plate} size="md" />{/if}
 				{#if compact}
 					<a
 						class="btn ghost nc-text"
@@ -295,6 +361,14 @@
 		border-radius: var(--r-pill);
 		letter-spacing: 0.02em;
 		text-transform: none;
+	}
+	.nc-empty {
+		display: none;
+	}
+	.nc-jobonly {
+		margin: 0;
+		font-size: var(--fs-sm);
+		color: var(--muted);
 	}
 	.nc-pieces {
 		margin: 0;

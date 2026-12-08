@@ -5,7 +5,16 @@
 import { today } from './format.ts';
 import { plateByNumber } from './accounting.ts';
 import { platePieces } from './plate-pieces.ts';
-import type { BuildView, PartPatch, PartState, PartStatus, PrintRunInput } from './types.ts';
+import { carryLogTicks, withoutLogTicks } from './log-ticks.ts';
+import type {
+	BuildView,
+	PartPatch,
+	PartState,
+	PartStatus,
+	Plate,
+	PrintRun,
+	PrintRunInput
+} from './types.ts';
 
 /** The most pieces a part's piece list may name (a sanity cap for request validation). */
 export const MAX_PIECES = 200;
@@ -25,6 +34,8 @@ export function applyPatches(view: BuildView, patches: PartPatch[]): BuildView {
 		for (const [k, v] of Object.entries(fields)) {
 			if (v !== undefined) (next as Record<string, unknown>)[k] = v;
 		}
+		// A write of the ticks without a record ends the record (as the server stores it).
+		if (fields.comps !== undefined && fields.logTicks === undefined) delete next.logTicks;
 		state[slug] = next;
 	}
 	return { ...view, state };
@@ -69,6 +80,11 @@ export function setStatus(
 	if (status === 'To print') patch.printedOn = null;
 	// A status picked by hand ends any piece-level print: the pieces on the printer are no longer a list.
 	if (st.printingComps) patch.printingComps = null;
+	// Back to To print: the ticks a whole-plate log set go with it; hand ticks and pieces a Success piece
+	// run covers stay. (A patch with comps and no logTicks also ends the record.)
+	if (status === 'To print' && st.logTicks?.length) {
+		patch.comps = keepLoggedTicks(view, slug, withoutLogTicks(st.comps ?? {}, st.logTicks));
+	}
 	return [patch];
 }
 
@@ -205,7 +221,9 @@ export function pieceListError(
 	const part = view.parts.find((p) => p.slug === slug);
 	if (!part || part.components.length < 2) return 'That part has no separate pieces';
 	if (!comps.length) return 'Pick at least one piece';
-	if (comps.length > MAX_PIECES || comps.length >= part.components.length)
+	// A log of copies (the tires) may name every piece: "all that are left" must be stored explicitly.
+	const allOk = mode === 'log' && !!part.copies;
+	if (comps.length > MAX_PIECES || (!allOk && comps.length >= part.components.length))
 		return 'Pick some of the pieces, not all of them (use the whole-part action for that)';
 	const seen = new Set<number>();
 	for (const c of comps) {
@@ -248,6 +266,8 @@ export function setPieceTicks(
 	const st = view.state[slug];
 	if (!st) return [];
 	const patch: PartPatch = { slug, comps };
+	const carried = carryLogTicks(st, comps);
+	if (carried) patch.logTicks = carried;
 	const pc = st.printingComps;
 	if (pc?.length) {
 		const rest = pc.filter((i) => comps[String(i)] !== true);
@@ -504,6 +524,13 @@ export function applyRun(
 				if (!st.printedOn) patch.printedOn = run.date;
 				if (part?.components.length) {
 					patch.comps = Object.fromEntries(part.components.map((_, i) => [String(i), true]));
+					// Remember the pieces this log newly ticked (and keep what an earlier log recorded).
+					const cur = st.comps ?? {};
+					const log = new Set([
+						...(carryLogTicks(st, cur) ?? []),
+						...part.components.map((_, i) => i).filter((i) => !cur[String(i)])
+					]);
+					if (log.size) patch.logTicks = [...log].sort((a, b) => a - b);
 				}
 			} else if (st.status !== 'Printed') {
 				patch.status = 'Printing';
@@ -531,14 +558,63 @@ function applyPieceRun(
 	const base: PartPatch = { slug, startedAt: null, runEstSeconds: null, printingComps: null };
 	if (run.result === 'Success') {
 		const comps = withTicks(view, slug, run.comps ?? []);
+		const logTicks = carryLogTicks(st, comps);
+		const kept = logTicks ? { logTicks } : {};
 		return part.components.every((_, i) => comps[String(i)])
-			? [{ ...base, status: 'Printed', printedOn: run.date, comps }]
-			: [{ ...base, status: 'To print', comps }];
+			? [{ ...base, status: 'Printed', printedOn: run.date, comps, ...kept }]
+			: [{ ...base, status: 'To print', comps, ...kept }];
 	}
 	// Failed: nothing ticked, the part is flagged like any failed print. A Partial is not offered for
 	// pieces; if one arrives it only ends the print on the printer.
 	if (run.result === 'Failed') return [{ ...base, status: 'Reprint' }];
 	return st.status === 'Printing' ? [{ ...base, status: 'To print' }] : [];
+}
+
+/** A log that covers only some parts or pieces of its plate (a subset or piece run). */
+const isPartialLog = (r: PrintRun): boolean =>
+	!!r.partSlug || !!r.partSlugs?.length || isPieceRun(r);
+
+/** Successful whole-plate prints logged on a plate: the ones that count toward its number of prints. */
+export function plateWholeWins(view: BuildView, plate: Plate): number {
+	return view.runs.filter(
+		(r) => r.plateNumber === plate.number && r.result === 'Success' && !isPartialLog(r)
+	).length;
+}
+
+/** The fewest prints a plate can be set to: one, or the successful whole-plate prints already logged. */
+export function minPlateRuns(view: BuildView, plate: Plate): number {
+	return Math.max(1, plateWholeWins(view, plate));
+}
+
+/**
+ * Why a plate's number of prints cannot be changed right now, or null when it can. `live` are the
+ * parts on a live printer job of the build (the server passes them; the client leaves it out).
+ * Not changeable: plates printed in runs of their own (twins, the rims), arranged plates (the
+ * arrangement decides the prints), plates that hold only some pieces of a part, a plate with a part
+ * on the printer (a part between two prints is fine), and a plate with logs for only some of its
+ * parts or pieces.
+ */
+export function plateRunsBlocker(
+	view: BuildView,
+	plate: Plate,
+	live?: ReadonlySet<string>
+): string | null {
+	if (plate.parts.some((s) => view.parts.find((p) => p.slug === s)?.copies))
+		return 'The pieces on this plate decide when it is done: print as many as you like per print.';
+	if (plate.perPartRuns)
+		return 'Each part of this plate is printed in runs of its own, so its number of prints is fixed.';
+	if (plate.source === 'arranged')
+		return 'This plate was arranged for your printer; arrange the plates again to change how many prints it takes.';
+	if (Object.keys(plate.partPieces ?? {}).length)
+		return 'This plate holds only some pieces of a part, so its number of prints is fixed.';
+	const onPrinter = plate.parts.some((s) => {
+		const st = view.state[s];
+		return !!st && ((st.status === 'Printing' && !betweenRuns(view, s)) || !!live?.has(s));
+	});
+	if (onPrinter) return 'Part of this plate is printing now. Change the number of prints after it.';
+	if (view.runs.some((r) => r.plateNumber === plate.number && isPartialLog(r)))
+		return 'This plate has logs for only some of its parts or pieces, so its number of prints is fixed.';
+	return null;
 }
 
 /** "Run 1 of 2" data, or null when only one run is needed. */

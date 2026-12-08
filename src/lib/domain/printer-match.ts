@@ -5,7 +5,7 @@
  * `plate-NN-<plate name>.3mf`; users also save "Plate 3 - Wings (Accent)" style names from the
  * slicer. We look for a plate number after the word "plate", or a plate name in the file name.
  */
-import { partGrams, plateGrams, printGrams, printingFractions } from './accounting.ts';
+import { partGrams, pieceShare, plateGrams, printGrams, printingFractions } from './accounting.ts';
 import type { BuildView } from './types.ts';
 
 export function normalizeFileName(name: string): string {
@@ -74,4 +74,21 @@ export function plateRunGrams(
 					printGrams(view, plate, partSlugs, printingFractions(view, partSlugs)).perRun
 				: plateGrams(view, plate).perRun;
 	return grams > 0 ? grams : null;
+}
+
+/**
+ * Grams of a print of exactly `comps` (pieces of one part, e.g. 2 of the 16 tires) on its plate: the plate's
+ * grams for the whole part times the pieces' share by count. The same figure for the printer job's log, the
+ * log prompt's prefill and the hand log (`LogRunSheet`). null when nothing is known.
+ */
+export function pieceRunGrams(
+	view: BuildView,
+	plateNumber: number,
+	slug: string,
+	comps: readonly number[]
+): number | null {
+	const plate = view.plates.find((p) => p.number === plateNumber);
+	if (!plate) return null;
+	const g = printGrams(view, plate, [slug], { [slug]: pieceShare(view, slug, comps) }).perRun;
+	return g > 0 ? g : null;
 }

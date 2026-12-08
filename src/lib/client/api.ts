@@ -125,7 +125,10 @@ export const updatePart = (
 	id: string,
 	slug: string,
 	patch: {
+		/** The whole tick map (older clients). Prefer `comp`: a stale map overwrites other ticks. */
 		comps?: Record<string, boolean>;
+		/** One piece ticked or unticked; the server merges it into the part's current ticks. */
+		comp?: { index: number; on: boolean };
 		assigneeUserId?: string | null;
 		/** Grams for the whole part, all copies (send on its own). null clears. */
 		manualGrams?: number | null;
@@ -179,6 +182,10 @@ export const updatePlate = (
 	}
 ) => call('PATCH', `${b(id)}/plates/${number}`, patch);
 
+/** Set how many prints a plate takes. Totals stay; per-print time and grams are re-split (server). */
+export const setPlateRuns = (id: string, number: number, runs: number) =>
+	call('PATCH', `${b(id)}/plates/${number}`, { runs });
+
 export const updateFilament = (
 	id: string,
 	role: string,
@@ -201,8 +208,10 @@ export const removeSpoolAdd = (id: string, role: string, addId: string) =>
 export const printing = (
 	id: string,
 	body: {
-		action: 'start' | 'stop' | 'setStart' | 'setEstimate';
+		action: 'start' | 'stop' | 'setStart' | 'setEstimate' | 'setPieces';
 		slugs: string[];
+		/** `setPieces` only (the tires, already printing): how many of the pieces still to print are on this print. */
+		count?: number;
 		when?: string;
 		seconds?: number | null;
 		/** `start` only: the printer's name, kept in the activity row ("put Plate 3 on Garage printer"). */
@@ -429,6 +438,7 @@ export const applyPlateUpload = (
 		/**
 		 * "plates" mode: plate number -> part slug -> piece indexes (into the part's components) for a part that
 		 * sits on two or more of the new plates. Every piece on exactly one plate (400 with the reason otherwise).
+		 * "template" mode: only parts the maker confirmed, on all the plates that hold them; nothing sent = nothing recorded.
 		 */
 		partPieces?: Record<number, Record<string, number[]>>;
 	}
@@ -446,6 +456,8 @@ export const applyPlateUpload = (
 		customPlates: number;
 		/** 'template': uploaded plates that took their own file plate's time and grams. */
 		ownFigurePlates?: number;
+		/** 'template': parts whose pieces per plate were recorded with this apply (the maker confirmed them). */
+		pieceParts?: number;
 	}>('POST', `${b(buildId)}/plates/upload/${encodeURIComponent(uploadId)}/apply`, body);
 /** Forget the per-part data learned from a sliced file (plates stay). */
 export const forgetPrintTemplate = (buildId: string) =>
@@ -1121,6 +1133,11 @@ export const jobAction = (
 				partSlugs?: string[];
 				/** With exactly one slug in `partSlugs`: only these pieces of that part are on the print. */
 				comps?: number[];
+				/**
+				 * The tires ("How many tires in this print?"): the first this many pieces still to print; the
+				 * server resolves them. Instead of `comps`; refused once the job's print is logged.
+				 */
+				count?: number;
 		  }
 		| { action: 'unlink' | 'dismiss' }
 		| {
@@ -1131,6 +1148,8 @@ export const jobAction = (
 				grams?: number | null;
 				hours?: number | null;
 				note?: string;
+				/** The tires: how many pieces this print covered (the server resolves the first ones still to print). */
+				count?: number;
 		  }
 ) =>
 	call<{ runId?: string; spoolmanWarning?: string }>(

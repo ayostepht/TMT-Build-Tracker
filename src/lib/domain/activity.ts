@@ -87,6 +87,12 @@ export function describeActivitySegments(a: ActivityItem, view: Names): Segment[
 }
 
 function describeMarked(a: ActivityItem, view: Names): string {
+	const s = describeKind(a, view);
+	// A finished build with something to print again moves back to printing in the same row.
+	return a.payload?.reopened === true ? `${s}, and the build moved back to the printing phase` : s;
+}
+
+function describeKind(a: ActivityItem, view: Names): string {
 	const p: Obj = a.payload ?? {};
 	const who = clean(a.userName ?? (typeof p.by === 'string' && p.by ? p.by : 'Someone'));
 	const part = (slug: unknown) => {
@@ -210,6 +216,12 @@ function describeMarked(a: ActivityItem, view: Names): string {
 		}
 		case 'printing.stop':
 			return `${who} took ${parts(p.slugs)} off the printer${num(p.unlinkedJobs) ? '; the running print is no longer linked to it' : ''}`;
+		case 'printing.pieces': {
+			// "Change…" on the Now printing card of a plate of copies: how many are on this print.
+			const n = num(p.count) ?? 0;
+			const of = num(p.of);
+			return `${who} changed the print to ${n}${of ? ` of ${of}` : ''} ${n === 1 ? 'piece' : 'pieces'} of ${parts(p.slugs)}`;
+		}
 		case 'printing.setStart':
 			return `${who} changed the print start time for ${parts(p.slugs)}`;
 		case 'printing.setEstimate': {
@@ -282,6 +294,15 @@ function describeMarked(a: ActivityItem, view: Names): string {
 			if (p.slicerGrams === null) return `${who} cleared the slicer weight of ${label}`;
 			return `${who} updated the slicer weights of ${label}`;
 		}
+		case 'plate.runs': {
+			const n = num(p.number);
+			const label = n !== null ? plateRef(n) : 'a plate';
+			const to = num(p.to);
+			const from = num(p.from);
+			const prints = (k: number) => `${k} print${k === 1 ? '' : 's'}`;
+			if (to === null) return `${who} changed the number of prints of ${label}`;
+			return `${who} changed ${label} to ${prints(to)}${from !== null ? ` (was ${from})` : ''}${recomputedText(p.recomputed, part)}`;
+		}
 		case 'plates.layout': {
 			const n = num(p.convertedRuns) ?? 0;
 			return `${who} switched the plates to MakeGood's ${str(p.name) ?? 'selected'} profile (${num(p.plates) ?? 0} plates)${n ? ` and converted ${n} print log${n === 1 ? '' : 's'} to part logs` : ''}`;
@@ -301,7 +322,10 @@ function describeMarked(a: ActivityItem, view: Names): string {
 			return `${who} organized the plates from ${str(p.fileName) ?? 'an uploaded 3MF'} (${num(p.plates) ?? 0} plates)${n ? ` and converted ${n} print log${n === 1 ? '' : 's'} to part logs` : ''}`;
 		}
 		case 'plates.template': {
-			return `${who} used ${str(p.fileName) ?? 'a sliced 3MF'} as the print template (${num(p.parts) ?? 0} parts learned, ${str(p.method) === 'exact' ? 'measured per object' : 'shared by volume'})`;
+			const pc = num(p.pieceParts) ?? 0;
+			const pieces =
+				pc > 0 ? ` and recorded the pieces of ${pc} part${pc === 1 ? '' : 's'} per plate` : '';
+			return `${who} used ${str(p.fileName) ?? 'a sliced 3MF'} as the print template (${num(p.parts) ?? 0} parts learned, ${str(p.method) === 'exact' ? 'measured per object' : 'shared by volume'})${pieces}`;
 		}
 		case 'plates.template.forget':
 			return `${who} removed the print template`;
