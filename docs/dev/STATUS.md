@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-08 (0.10.1 is the published release: tag `v0.10.1` on `main` ee0087b; item 0 below describes it, 0.10.0 and the release routine; `edge` is the default branch; the test copy is on r84 = `edge` 6c8a874)._
+_Last updated: 2026-12-08 (0.10.1 is the published release: tag `v0.10.1` on `main` ee0087b; item 0 below describes it, 0.10.0 and the release routine; `edge` is the default branch; the test copy is on r85 = `edge` ddd36cb)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -269,9 +269,25 @@ Route each to the agent named in brackets.
 
 - **Hosted ports #205 to #208** (2026-12-08, on the test copy since r83; no migration).
   Open: cap `log:<i>` record indexes at the part's piece count when a build loads (security
-  low, optional) [build-state]; a permanent e2e for the Files tab `plate-pieces` count
-  [e2e-playwright]; the unused `CHAMBER_OBJECT` export stays (tests use it) [printers]; none
+  low, optional) [build-state]; the unused `CHAMBER_OBJECT` export stays (tests use it) [printers]; none
   of the four was tried on a real printer or with a real sliced file.
+- **Shutdown** (#224, r85) [release-pwa]: `src/lib/server/shutdown.ts`. On SIGTERM/SIGINT
+  a shutdown signal ends live-update and camera streams, the printer supervisor stops, the
+  database closes after adapter-node reports the server closed (exit 0); hard exit at 8 s
+  (exit 1); the image sets `SHUTDOWN_TIMEOUT=5`. `getDb()` throws after `closeDb()`. Open:
+  the model-conversion queue has no stop hook (a running conversion is cut off and repaired
+  at the next start by `failStaleModelJobs`) [kit-and-startup].
+- **"Not printing" list** (#223, r85) [build-state]: `SkippedPart.plates` lists every
+  stored plate row that holds the part ("Plates 17 and 18", `domain/plate-words.ts`);
+  `plateNumber`/`plateName` stay the first plate (the whole-plate skip toast uses them).
+- **Kit pack fetch** (#225, r85) [release-pwa]: a source build without the `gh_token`
+  secret downloads the pack from the release URL again (the default URL was cut at the
+  first `}`); CI uses the API path and never hit it. `e2e/files-plate-pieces.spec.ts` (#221)
+  covers the Files tab piece counts.
+- **Print planner** (prototype, 2026-12-08, not merged): design in
+  `docs/dev/plans/print-planner.md` (#222); Phase 1 on `feat/planned-printer` (migration
+  `0008_print_plan`). Waits for the maintainer's review; port to the hosted edition only on
+  the maintainer's word.
 - **Finished builds** (#190, 2026-12-07, on the test copy since r81) [app-shell]: a build is
   finished when its phase is `done` and nothing is left to print (`isFinishedBuild`,
   `BuildRow.finished`); it leaves the nav Builds menu, sits in a collapsed "Finished (n)" group

@@ -7,6 +7,12 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r85** (published `edge` ddd36cb, digest `sha256:05d790b6aad5…19245a7`, 2026-12-08 08:21 UTC,
+  one batched deploy through the `deploy-test` hook): #221 (e2e only), #223 ("Not printing"
+  names every plate of a split part), #224 (graceful shutdown: `docker stop` 0.3 s instead of
+  10.5 s and a kill), #225 (source builds download the kit pack again). No migration (journal
+  stays at 8). Hook: health ok. Rollback: restore `tmt-backup-pre-20261208-082108-ddd36cb.db`
+  and pin the r84 digest `sha256:2e7b9815e460…`.
 - **r84** (published `edge` 6c8a874, digest `sha256:2e7b9815e460…3be7d0`, 2026-12-08 03:40 UTC,
   through the `deploy-test` hook): #211, a Moonraker webcam served by camera-streamer as
   WebRTC (Snapmaker U1 on paxx12 firmware) streams the sibling `stream.mjpg?fps=<=15` instead
