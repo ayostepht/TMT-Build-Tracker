@@ -73,10 +73,9 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   before merging; the maintainer set that up in-session. It is now a rule: `CLAUDE.md` "Several sessions:
   one coordinator, facilitators per task" (maintainer, 2026-12-07: the coordinator may start
   facilitator sessions itself; `.claude/settings.json` allows the session tools it needs).
-  **No coordinator is active (since 2026-12-07, evening).** The last one, the session titled
-  "Repository handoff coordination", closed its work on the maintainer's word; both of its
-  facilitator sessions are finished. The next coordinator is a new local session in T3 Code
-  that the maintainer names; it calls the deployer's `status` hook first. Maintainer's rules
+  **A coordinator is active (since 2026-12-08, named by the maintainer):** a local T3 Code
+  session on the Mac, coordinating both repositories. The one before it, titled "Repository
+  handoff coordination", closed its work on 2026-12-07. Maintainer's rules
   of 2026-12-07, all in `CLAUDE.md` "Deploying to the test copy" and "The Unraid session"
   (rewritten for T3 Code the same day): test-copy deploys go through the deployer hooks, and
   a coordinator's deploy of `edge` there needs no further OK; a migration is rehearsed first;
@@ -152,25 +151,26 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   and #81 and #82
   confirmed by the maintainer signed in);
   nothing waits to be pulled. No pull request is open there and no facilitator is running. #67, #68, #72
-  and #77 apply to the self-hosted edition and are not ported; the hosted edition still
+  and #77 apply to the self-hosted edition and their ports are in flight (Next step 1); the hosted edition still
   needs #186 from here and a one-live-job guard of its own. The maintainer said no to
   starting the #186 port on 2026-12-07: it waits for their word.
 
 ## Next step
 
-1. **A new coordinator session**, a local one on the maintainer's Mac (see Notes), named by
-   the maintainer: it reads this file and the
-   hosted repository's handoff and calls the deployer's `status` hook before anything else
-   (`CLAUDE.md` "Deploying to the test copy"; the maintainer gives the token through T3's
-   secret prompt). No facilitator is running and nothing is in
-   flight in either repository.
-2. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`),
-   verified by the maintainer; nothing waits for a deploy; no merge freeze; no pull request
-   is open here.
+1. **Ports from the hosted edition in flight** (maintainer, 2026-12-08), one facilitator
+   each, each its own pull request into `edge`: hosted #67 (chamber temperature, branch
+   `port/hosted-67-chamber-temp`); hosted #68 then #72 (split part grams and pieces count,
+   then log ticks; branches `port/hosted-68-split-part-grams`, `port/hosted-72-log-ticks`;
+   #72 starts after #68 merges); hosted #77 ("Keep my plates" pieces, branch
+   `port/hosted-77-keep-plates-pieces`). Merges go one at a time on the coordinator's "go";
+   one batched test-copy deploy after the last.
+2. Test copy: r82 = `edge` 79a6643 (image `sha-79a6643`; `status` hook 2026-12-08: running, 8 migrations, health ok, container restarted 2026-12-07 23:43 UTC on the same image),
+   verified by the maintainer; nothing waits for a deploy; no merge freeze; port pull requests
+   open here as above.
 3. Hosted: nothing waits to be pulled or merged; its #81 and #82 are confirmed by the
    maintainer.
 4. Ports, each its own pull request and facilitator: to the hosted edition #186 (version
-   bump and stored-version compare together; not before the maintainer says so); from it, its #67, #68, #72 and #77.
+   bump and stored-version compare together; not before the maintainer says so).
 5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 since
    2026-12-07, written from the State notes above, not from a read of the code: the owning
    agents correct them when they next touch those areas.
