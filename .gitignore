@@ -50,3 +50,6 @@ blob-report/
 
 # Browser-tool output
 .playwright-mcp/
+
+# Claude Code machine-local state (coordinator claim)
+.claude/*.local.json
