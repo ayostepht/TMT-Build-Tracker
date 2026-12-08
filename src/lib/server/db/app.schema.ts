@@ -827,3 +827,52 @@ export const siteAdmin = sqliteTable('site_admin', {
 		.notNull()
 		.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
 });
+
+// ---- Print planner (additive). Rows are keyed by a plate signature (src/lib/domain/plate-sig.ts)
+// so a re-arrange that yields the same plate keeps its plan; unmatched rows are ignored and pruned.
+
+/** Phase 1: the printer a plate is planned for (a label, not a command). */
+export const buildPlatePlans = sqliteTable(
+	'build_plate_plans',
+	{
+		buildId: buildId(),
+		plateSig: text('plate_sig').notNull(),
+		/** Hint / tie-break for plates with identical signatures. */
+		plateNumber: integer('plate_number').notNull(),
+		printerId: text('printer_id')
+			.notNull()
+			.references(() => printers.id, { onDelete: 'cascade' }),
+		/** Phase 3: the planner may not move it. */
+		pinned: integer('pinned', { mode: 'boolean' }).notNull().default(false),
+		updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+	},
+	(t) => [primaryKey({ columns: [t.buildId, t.plateSig, t.plateNumber] })]
+);
+
+/** Phase 2: per-printer time and grams of a plate, per run. */
+export const buildPlatePrinterFigures = sqliteTable(
+	'build_plate_printer_figures',
+	{
+		buildId: buildId(),
+		printerId: text('printer_id')
+			.notNull()
+			.references(() => printers.id, { onDelete: 'cascade' }),
+		plateSig: text('plate_sig').notNull(),
+		plateNumber: integer('plate_number').notNull(),
+		/** Seconds per run (1 s..30 days, the fileSeconds rule). */
+		estSeconds: integer('est_seconds'),
+		/** Grams per run (the fileGrams rule). */
+		grams: real('grams'),
+		/** Grams per run by role key. */
+		filamentGrams: text('filament_grams', { mode: 'json' })
+			.$type<Record<string, number>>()
+			.notNull()
+			.default(sql`'{}'`),
+		/** 'upload:<build_uploads.id>' | 'user' */
+		source: text('source').notNull(),
+		fileName: text('file_name'),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+	},
+	(t) => [primaryKey({ columns: [t.buildId, t.printerId, t.plateSig, t.plateNumber] })]
+);

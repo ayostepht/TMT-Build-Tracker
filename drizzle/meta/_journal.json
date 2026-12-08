@@ -57,6 +57,13 @@
       "when": 1796541937379,
       "tag": "0007_plate_part_pieces",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796714575756,
+      "tag": "0008_print_plan",
+      "breakpoints": true
     }
   ]
 }
