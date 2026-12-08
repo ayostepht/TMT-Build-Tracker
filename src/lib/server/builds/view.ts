@@ -808,6 +808,10 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		.filter((p) => skippedSlugs.has(p.slug))
 		.map((p) => {
 			const pl = plateOf(p.slug);
+			const on = rawPlates
+				.filter((x) => x.parts.includes(p.slug))
+				.map((x) => ({ number: x.number, name: x.name ?? null }))
+				.sort((a, b) => a.number - b.number);
 			return {
 				slug: p.slug,
 				name: p.name,
@@ -815,6 +819,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 				status: (stateOf(p.slug)?.status ?? 'To print') as PartStatus,
 				plateNumber: pl?.number ?? null,
 				plateName: pl?.name ?? null,
+				plates: on,
 				custom: customSlugs.has(p.slug)
 			};
 		});

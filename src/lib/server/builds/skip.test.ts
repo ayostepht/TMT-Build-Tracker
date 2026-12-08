@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { filamentStats, timeStats } from '#lib/domain/accounting.ts';
 import { partBySlug } from '#lib/domain/custom.ts';
 import { ApiError } from '../access';
@@ -196,6 +196,28 @@ describe('Not printing (skip / restore)', () => {
 		skip(pl.parts);
 		const row = db.select().from(activity).where(eq(activity.kind, 'part.skip')).get()!;
 		expect(row.payload).toMatchObject({ slugs: pl.parts, plate: { number: pl.number } });
+	});
+
+	it('lists every plate a part split over plates sits on', () => {
+		const first = view().plates[0];
+		const second = view().plates.find((p) => p.number !== first.number)!;
+		const slug = first.parts[0];
+		const row = db
+			.select()
+			.from(buildPlates)
+			.where(eq(buildPlates.buildId, id))
+			.all()
+			.find((r) => r.number === second.number)!;
+		db.update(buildPlates)
+			.set({ parts: [...row.parts, slug] })
+			.where(and(eq(buildPlates.buildId, id), eq(buildPlates.number, row.number)))
+			.run();
+		skip([slug]);
+		const s = view().skipped.find((x) => x.slug === slug)!;
+		expect(s.plates.map((p) => p.number)).toEqual(
+			[first.number, second.number].sort((a, b) => a - b)
+		);
+		expect(s.plateNumber).toBe(Math.min(first.number, second.number));
 	});
 
 	it('skipPartsTx validates and writes without an activity row', () => {
