@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { ownerWithBuild } from './helpers';
+import { gotoIntegrations } from './integrations-helpers';
 
 /**
  * r49, API level: the connection options list, a manual (not connected) printer, and the
@@ -145,4 +146,46 @@ test('connection options, a manual printer, and link printers of every type', as
 	// Clean up.
 	for (const p of list.printers)
 		expect((await send(page, 'delete', `/api/printers/${p.id}`)).status()).toBeLessThan(300);
+});
+
+test('a Snapmaker U1 on Klipper shows the paxx12 camera hint and fills the stream address', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const { chapterUrl } = await ownerWithBuild(page, 'u1hint');
+	await gotoIntegrations(page, chapterUrl);
+	await page.getByTestId('add-printer').click();
+	await page.getByTestId('option-klipper-lan').click();
+	await expect(page.getByTestId('printer-form')).toBeVisible();
+	const hint = page.getByTestId('pf-camera-u1-hint');
+	await expect(hint).toHaveCount(0);
+	await page.getByLabel('Model (optional)').selectOption({ label: 'U1' });
+	await expect(hint).toBeVisible();
+	await page.getByTestId('pf-host').fill('192.0.2.7');
+	await expect(hint).toContainText('http://192.0.2.7/webcam/stream.mjpg?fps=15');
+	await expect(hint).toContainText('http://192.0.2.7/webcam/snapshot.jpg');
+	await page.getByTestId('pf-camera-u1-use').click();
+	await expect(page.getByTestId('pf-camera-url')).toHaveValue(
+		'http://192.0.2.7/webcam/stream.mjpg?fps=15'
+	);
+	const dir = process.env.U1_SHOTS;
+	if (dir) {
+		await hint.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${dir}/u1-hint-390-light.png` });
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await hint.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${dir}/u1-hint-1440-light.png` });
+	}
+	// Another model: no hint.
+	await page.getByLabel('Model (optional)').selectOption({ label: 'Not set' });
+	await expect(hint).toHaveCount(0);
+});
+
+test('the stock-firmware Snapmaker U1 option shows no paxx12 camera hint', async ({ page }) => {
+	const { chapterUrl } = await ownerWithBuild(page, 'u1stock');
+	await gotoIntegrations(page, chapterUrl);
+	await page.getByTestId('add-printer').click();
+	await page.getByTestId('option-snapmaker-u1-lan').click();
+	await expect(page.getByTestId('printer-form')).toBeVisible();
+	await expect(page.getByTestId('pf-camera-u1-hint')).toHaveCount(0);
 });

@@ -893,7 +893,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		canEdit: access.canEdit,
 		filaments,
 		parts,
-		state: readLegacyState({ plates, runs }, tickLoggedPieces({ runs, parts }, state)),
+		state: readLegacyState({ plates, runs }, tickLoggedPieces({ runs, parts, plates }, state)),
 		variantGroups,
 		variantChoices,
 		allParts,

@@ -25,6 +25,12 @@ describe('same-host guard', () => {
 		expect(ok('http://[fe80::1]:81/s', 'fe80::1')).toBe(true);
 		expect(ok('http://printer.lan./s', 'printer.lan')).toBe(true);
 	});
+	it('accepts a camera-streamer stream with its query string and a snapshot path (Snapmaker U1, paxx12 firmware)', () => {
+		const r = checkCameraUrl('http://192.0.2.7/webcam/stream.mjpg?fps=15', '192.0.2.7');
+		expect(r.ok && r.url.toString()).toBe('http://192.0.2.7/webcam/stream.mjpg?fps=15');
+		expect(ok('http://192.0.2.7/webcam/snapshot.jpg', '192.0.2.7')).toBe(true);
+		expect(ok('http://192.0.2.8/webcam/stream.mjpg?fps=15', '192.0.2.7')).toBe(false);
+	});
 	it('refuses other hosts, schemes, credentials and junk', () => {
 		expect(ok('http://192.168.1.51:3031/video', '192.168.1.50')).toBe(false);
 		expect(ok('http://169.254.169.254/latest', '192.168.1.50')).toBe(false);

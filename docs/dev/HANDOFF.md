@@ -188,34 +188,70 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Test copy: r85 = `edge` ddd36cb** (2026-12-08 08:21 UTC, `deploy-test` hook, health ok,
-   no migration, journal 8; digest `sha256:05d790b6aad5…`; rollback: restore
-   `tmt-backup-pre-20261208-082108-ddd36cb.db` and pin the r84 digest
-   `sha256:2e7b9815e460…`). Contains #221 (e2e for the Files tab piece counts), #223 ("Not
-   printing" names every plate of a split part), #224 (the container stops promptly on
-   `docker stop`), #225 (building the image from source downloads the kit pack again). For
-   the maintainer to check, signed in: a split part under "Not printing" reads "Plates 17 and
-   18"; nothing else changes on screen. Not a deploy on its own: no merge freeze.
-2. **Planner prototype, for the maintainer's review, not to merge without it:** design
-   #222 (`docs/dev/plans/print-planner.md`, open questions in its section 6, every
-   recommended answer taken), Phase 1 on branch `feat/planned-printer` (migration
-   `0008_print_plan`: tables `build_plate_plans`, `build_plate_printer_figures`; plan sheet,
-   planned-printer chip, Print toolbar printer filter, Next-up lines per printer, planned
-   printer as a job-linking tie-break and preselected in "Start on printer"). Its e2e spec
-   `e2e/plan-printer.spec.ts`, the verifier and a security review run before its pull
-   request opens. New features start here and go to the hosted edition only on the
-   maintainer's word (maintainer, 2026-12-08).
-3. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy). Since then `main` has
-   the coordinator hooks (#94) and #95 (a printer never shows two running jobs: per-printer
-   advisory lock, no migration; review findings fixed in it). #95 waits for the
-   maintainer's OK to go live (a READY block when asked).
+1. **Test copy: r87 = `edge` a6465cf** (2026-12-08 18:29 UTC, `deploy-test` hook, health ok,
+   no migration, journal 8; digest `sha256:7b0e138706c5…`; rollback: restore
+   `tmt-backup-pre-20261208-182926-a6465cf.db` and pin the r86 digest `sha256:e23c76ba1f78…`).
+   What is new since r86:
+   - #234: marking a part Printed by any path (badge, part log, plate log, take-off) ticks
+     every piece through the `logTicks` record, and a plate printed N times ticks each print's
+     share.
+   - #235: a camera-address hint in the printer form for a Snapmaker U1 on paxx12 firmware
+     (plain Klipper option).
+
+   For the maintainer to check, signed in:
+   - tires or harness set to Printed with the badge reads 16/16 or 9/9;
+   - setting it back to To print clears those ticks.
+
+   No merge freeze.
+
+2. **Planner prototype, for the maintainer's review, not to merge without it.** It is a stack
+   of draft pull requests into `edge`, to be merged in order: #222 (design), #228 (Phase 1,
+   migration `0008_print_plan`), #231 (per-printer times) and #232 (`feat/print-planner`,
+   head 6e83ffe, migration `0009_filament_on_hand`).
+
+   The maintainer tried it in the local preview on 2026-12-08 and asked for more. All of it is
+   built on #232:
+   - date overrides on schedules and an availability calendar;
+   - a Next up strip on Print → Parts and a "plan has changed" note;
+   - one plan per workspace across builds, in priority order with gap-fill;
+   - filament awareness ("Not on hand" with a back-on date, and a waiting list per colour);
+   - a "Plan settings" dialog that holds everything except the plan itself;
+   - planning the whole build, with a 365-day safety cap;
+   - a visual timeline: a Gantt chart on desktop and day rows on phones.
+
+   Gate at 21912b2: full vitest, 64 e2e and a security review, which found no high or medium
+   issues; its two lows are fixed in 08388bc. Later commits passed each agent's own checks.
+   Run the verifier again before the drafts leave draft.
+
+   The preview runs from a worktree on the latest commit (`npm run preview:demo`, port 5200).
+
+   Open for the maintainer:
+   - #231's content matching;
+   - the TPU default list;
+   - the 5 min faster-printer threshold;
+   - the Next up height on phones;
+   - the attended-band contrast under bars on the phone timeline.
+
+   New features start here and go to the hosted edition only on the maintainer's word.
+
+3. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy). Hosted `main` is now
+   12a5e00. Waiting for the maintainer's OK to go live:
+   - #94: the coordinator hooks;
+   - #95: one live job per printer;
+   - #96: ports of #223, #227 and #229;
+   - #97: graceful shutdown;
+   - #98: printed ticks, a port of #234.
+
+   None of them carries a migration. The image will be `sha-12a5e00`; the rollback image is
+   `sha-4da689c`.
+
 4. Release 0.10.1 is out (2026-12-08): tag `v0.10.1` on `main` ee0087b; `latest`, `0.10.1`,
    `0.10` share digest `sha256:6a65e6d1f793…`. Native arm64 runner dropped.
 5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 written
    from the State notes; the owning agents correct them when they next touch those areas.
 6. Small, not started: the maintainer has not yet tried the job-only Now printing card of
-   #183; BuildHeader missing-weight hint; wizard "Skip setup" clipped at 390 px; the
-   workspace page loads every build's full view per request; cap `log:<i>` indexes.
+   #183; BuildHeader missing-weight hint; the
+   workspace page loads every build's full view per request.
 7. Hosted `main` and `edge` are protected (pull request, admins included, required checks
    up to date). The coordinator merges every pull request, one at a time.
 
@@ -283,6 +319,12 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   were active in the same checkout, and passed in every clean run; no cause found. Keep
   `--trace retain-on-failure` on if either shows up again, and never let two agents run e2e
   or builds in one checkout at once without the lock.
+- Shutdown (#224 here, hosted #97), from the security review (all low):
+  - Every stream calls `AbortSignal.any` with the long-lived shutdown signal. Check that the
+    image's Node 22 frees dependent signals, or use a listener that is removed on cleanup.
+  - A handler still running at the 5 s adapter timeout can meet a closed database. Count
+    in-flight requests and wait for them before `closeDb()`, within the 8 s hard exit.
+  - The camera stream's first-frame wait ignores the shutdown signal.
 - STATUS open items: BuildHeader missing-weight hint; twin plates file grams; wizard "Skip
   setup" clipped at 390 px; the workspace Stats page loads every build view (cache later);
   a part printing by hand with no arranged plate doesn't block a full design replace.

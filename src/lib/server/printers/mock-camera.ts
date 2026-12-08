@@ -57,7 +57,10 @@ export class MockCamera {
 	}
 
 	private handle(req: IncomingMessage, res: ServerResponse) {
-		const path = (req.url ?? '/').split('?')[0];
+		// camera-streamer's paths (paxx12 U1 firmware) behave like /video and /snapshot.
+		const raw = (req.url ?? '/').split('?')[0];
+		const path =
+			raw === '/webcam/stream.mjpg' ? '/video' : raw === '/webcam/snapshot.jpg' ? '/snapshot' : raw;
 		this.hits.push(path);
 		this.total++;
 		this.active++;
