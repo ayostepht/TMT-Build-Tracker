@@ -372,6 +372,8 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 				})),
 				recommendedSpools: t?.recommendedSpools ?? 1,
 				spoolmanSpoolId: f.spoolmanSpoolId,
+				notOnHand: f.notOnHand,
+				backOn: f.backOn,
 				kit: !!t
 			};
 		});

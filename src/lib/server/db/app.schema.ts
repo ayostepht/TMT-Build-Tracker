@@ -360,7 +360,11 @@ export const buildFilaments = sqliteTable(
 		 * When the slot was linked to Spoolman (ms). Runs dated or created before this are never
 		 * deducted. Null = unknown (legacy spool links keep today's behaviour).
 		 */
-		spoolmanLinkedAt: integer('spoolman_linked_at', { mode: 'timestamp_ms' })
+		spoolmanLinkedAt: integer('spoolman_linked_at', { mode: 'timestamp_ms' }),
+		/** "Not on hand": the maker has none of this filament right now; the planner won't plan prints that need it. */
+		notOnHand: integer('not_on_hand', { mode: 'boolean' }).notNull().default(false),
+		/** Optional 'YYYY-MM-DD' (workspace's local date) when it is back; the planner reads it at local midnight. */
+		backOn: text('back_on')
 	},
 	(t) => [primaryKey({ columns: [t.buildId, t.roleKey] })]
 );

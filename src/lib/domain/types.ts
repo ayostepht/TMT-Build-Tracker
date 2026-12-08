@@ -111,6 +111,10 @@ export interface FilamentRole {
 	spoolAdds?: SpoolAddView[];
 	recommendedSpools: number;
 	spoolmanSpoolId: number | null;
+	/** "Not on hand": none of this filament available right now (planner skips prints that need it). */
+	notOnHand: boolean;
+	/** 'YYYY-MM-DD' (workspace local date) when it is back, or null. Planner reads it at local midnight. */
+	backOn: string | null;
 	/** Spoolman link, stock and ledger summary (#59). Optional so older fixtures still type-check. */
 	spoolman?: RoleSpoolman;
 	/** True for the template's own slots (primary, accent, soft, tire, …): they can be recoloured but never removed. */

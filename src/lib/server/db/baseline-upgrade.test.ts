@@ -88,6 +88,8 @@ const POST_BASELINE_COLUMNS = new Set([
 	'build_filaments.spool_adds',
 	'build_filaments.spoolman_filament_id',
 	'build_filaments.spoolman_linked_at',
+	'build_filaments.not_on_hand',
+	'build_filaments.back_on',
 	'print_runs.created_at',
 	'build_parts.printing_comps',
 	'print_runs.comps',
