@@ -1,3 +1,4 @@
+import type { StockEntry } from '#lib/domain/plan-input.ts';
 import type { PlanUnit } from '#lib/domain/planner.ts';
 import type { PrinterSchedule } from '#lib/domain/schedule-windows.ts';
 import type { ConnectionOptionView } from '#lib/printers/connection-options.ts';
@@ -199,6 +200,12 @@ export const addSpool = (id: string, role: string, body: { kg: number; note?: st
 	call<{ id: string }>('POST', `${b(id)}/filaments/${encodeURIComponent(role)}/stock`, body).then(
 		(r) => r.id
 	);
+/** Mark a color not on hand (the planner skips prints that need it), with an optional 'YYYY-MM-DD' it is back; or on hand again. */
+export const setFilamentOnHand = (
+	id: string,
+	role: string,
+	body: { notOnHand: boolean; backOn?: string | null }
+) => call('PUT', `${b(id)}/filaments/${encodeURIComponent(role)}/on-hand`, body);
 /** Remove one earlier add from a color's stock. */
 export const removeSpoolAdd = (id: string, role: string, addId: string) =>
 	call(
@@ -1194,6 +1201,7 @@ export const getWorkspacePlanUnits = (orgId: string, exclude: string) =>
 		selfPriority: number;
 		order: { id: string; name: string; self: boolean }[];
 		truncated: boolean;
+		stock: StockEntry[];
 	}>(
 		'GET',
 		`/api/workspaces/${encodeURIComponent(orgId)}/plan-units?exclude=${encodeURIComponent(exclude)}`

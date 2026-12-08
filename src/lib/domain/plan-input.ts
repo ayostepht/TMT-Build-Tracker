@@ -10,19 +10,38 @@
  * treated as busy whole; the parts left on it are not planned until that print ends. Keep-out rectangles
  * are not tested (no arrangement on a Plate): bed size only.
  */
-import { leftShare, unitDone, unitRunsLeft, unitWins, units } from './accounting.ts';
+import {
+	estPerRun,
+	filamentStats,
+	leftShare,
+	roleShares,
+	stockKg,
+	unitDone,
+	unitRunsLeft,
+	unitWins,
+	units,
+	type Unit
+} from './accounting.ts';
 import { betweenRuns, printingPieces } from './actions.ts';
 import { plateSecondsOn } from './plate-time-on.ts';
 import { platePieces } from './plate-pieces.ts';
-import { DEFAULT_HORIZON_MS, type PlanUnit, type PlannerPrinter } from './planner.ts';
+import {
+	DEFAULT_HORIZON_MS,
+	type FilamentHold,
+	type PlanUnit,
+	type PlannerPrinter,
+	type UnitFilament
+} from './planner.ts';
 import { defaultRunParts } from './run-choice.ts';
 import {
 	DEFAULT_CHANGEOVER_MIN,
 	attendedIntervals,
 	isConstrained,
+	validDate,
+	zonedToUtc,
 	type PrinterSchedule
 } from './schedule-windows.ts';
-import type { BuildView, Plate } from './types.ts';
+import type { BuildView, FilamentRole, Plate } from './types.ts';
 
 export interface PlanBed {
 	bedX: number;
@@ -94,6 +113,142 @@ export function plateFitsBed(plate: PlanBed, printer: PlanBed): boolean {
 }
 
 const num = (n: number) => String(Math.round(n * 10) / 10);
+
+// ---- filament stock --------------------------------------------------------------------------------
+
+/**
+ * The key a filament's stock is counted under. Two builds draw from ONE pool only when both slots are linked
+ * to the same Spoolman filament (their stock is that filament's weight in Spoolman: `sm:<id>`). Otherwise
+ * each build counts its own spools, so the key is private to the build's slot (`b:<build>:<role>`). The app
+ * keeps no catalog filament id on a slot (only its name, material and colour), so nothing else is shared.
+ */
+export function stockKeyOf(buildId: string, f: Pick<FilamentRole, 'key' | 'spoolman'>): string {
+	const sm = f.spoolman?.filamentId;
+	return sm != null ? `sm:${sm}` : `b:${buildId}:${f.key}`;
+}
+
+/** What one filament slot of one build says about stock (see `stockEntries`); plain data, safe to send to the client. */
+export interface StockEntry {
+	key: string;
+	role: string;
+	name: string;
+	/** Grams on hand by the stock model the Filament card uses (app spools, or Spoolman's weight); null = unknown. */
+	haveG: number | null;
+	/** Grams already used that `haveG` does not know of yet (the card's `usedForSpare`). */
+	usedG: number;
+	notOnHand: boolean;
+	/** 'YYYY-MM-DD' (the viewer's zone) or null. */
+	backOn: string | null;
+}
+
+/**
+ * Every filament slot of a build as a stock entry, from `filamentStats` (the Filament card's own
+ * numbers: the app's spools minus the grams used, or Spoolman's remaining weight when linked). Stock is
+ * unknown (it never blocks a plan) when a linked filament was never fetched, or when no spool was ever
+ * entered (0 kg): that is a build nobody counted, not an empty shelf.
+ */
+export function stockEntries(view: BuildView): StockEntry[] {
+	const byRole = new Map(filamentStats(view).map((s) => [s.role, s]));
+	return view.filaments.map((f) => {
+		const s = byRole.get(f.key);
+		const counted =
+			s && s.haveSource !== 'unknown' && (s.haveSource === 'spoolman' || stockKg(f) > 0);
+		return {
+			key: stockKeyOf(view.build.id, f),
+			role: f.key,
+			name: f.name,
+			haveG: counted ? s.haveGrams : null,
+			usedG: counted ? s.usedForSpare : 0,
+			notOnHand: !!f.notOnHand,
+			backOn: f.backOn ?? null
+		};
+	});
+}
+
+/** A 'YYYY-MM-DD' as local midnight (ms) in `tz`; null when it is not a real date. */
+export function backOnMs(date: string | null | undefined, tz: string): number | null {
+	if (!validDate(date)) return null;
+	return zonedToUtc(
+		Number(date.slice(0, 4)),
+		Number(date.slice(5, 7)),
+		Number(date.slice(8, 10)),
+		0,
+		tz
+	);
+}
+
+/**
+ * The planner's `stock` and `holds` from the entries of every build in the plan.
+ * - Grams left per key: the entries' `haveG` minus every entry's `usedG` (a shared Spoolman filament is one
+ *   pool, so each build's not-yet-deducted prints come off it), never below 0. Any entry that does not know
+ *   its stock makes the key unknown.
+ * - Not on hand per key: if ANY entry sharing the key is marked, the key is held. A hold ends at local
+ *   midnight of `backOn` in `tz`; a date already reached ends it, and a mark with no date holds with no end.
+ *   Of several holds the one that ends last wins, an open one beating any date.
+ */
+export function combineStock(
+	entries: readonly StockEntry[],
+	now: number,
+	tz: string
+): { stock: Record<string, number | null>; holds: Record<string, FilamentHold> } {
+	const have = new Map<string, number | null>();
+	const used = new Map<string, number>();
+	const holds: Record<string, FilamentHold> = {};
+	for (const e of entries) {
+		const cur = have.get(e.key);
+		have.set(e.key, e.haveG == null || cur === null ? null : (cur ?? e.haveG));
+		used.set(e.key, (used.get(e.key) ?? 0) + e.usedG);
+		if (!e.notOnHand) continue;
+		const until = e.backOn ? backOnMs(e.backOn, tz) : null;
+		if (until != null && until <= now) continue; // back already
+		const h = holds[e.key];
+		if (!h) holds[e.key] = { until };
+		else if (h.until != null) h.until = until == null ? null : Math.max(h.until, until);
+	}
+	const stock: Record<string, number | null> = {};
+	for (const [k, g] of have) stock[k] = g == null ? null : Math.max(0, g - (used.get(k) ?? 0));
+	return { stock, holds };
+}
+
+/** Grams one run of `u` takes by stock key: the plate's or part's weight split over its filaments. */
+function unitFilaments(
+	view: BuildView,
+	u: Unit,
+	pl: Plate,
+	share: number,
+	printers: readonly PlanInputPrinter[]
+): UnitFilament[] {
+	const per = estPerRun(view, u) * share;
+	const shares = roleShares(view, u);
+	const out: UnitFilament[] = [];
+	for (const [role, w] of Object.entries(shares)) {
+		const f = view.filaments.find((x) => x.key === role);
+		if (!f) continue;
+		// A printer's own figure for the plate (its slice or typed numbers) wins on that printer.
+		const gramsOn: Record<string, number> = {};
+		if (!pl.perPartRuns)
+			for (const pr of printers) {
+				const fig = pl.printerFigures?.[pr.id];
+				if (!fig) continue;
+				const byRole = fig.filamentGrams ?? {};
+				const g =
+					byRole[role] != null && Object.keys(byRole).some((r) => r in shares)
+						? byRole[role]
+						: fig.grams && fig.grams > 0
+							? fig.grams * w
+							: null;
+				if (g != null && g > 0) gramsOn[pr.id] = g * share;
+			}
+		out.push({
+			key: stockKeyOf(view.build.id, f),
+			role,
+			name: f.name,
+			grams: per * w,
+			...(Object.keys(gramsOn).length ? { gramsOn } : {})
+		});
+	}
+	return out;
+}
 
 interface Busy {
 	/** Parts on the printer (perPartRuns plates); 'all' otherwise. */
@@ -224,6 +379,8 @@ export function planInputs(
 		const bed = plateBedOf(pl);
 		const partName = pl.perPartRuns ? (u.parts[0]?.name ?? u.key) : null;
 
+		const fil = unitFilaments(view, u, pl, share, printers);
+
 		// the same plate cannot print twice at once: later runs follow the one on the printer
 		for (let r = 0; r < runsLeft; r++) {
 			const run = wins + r + 1;
@@ -284,6 +441,7 @@ export function planInputs(
 				mutex,
 				...(pinned ? { pinned } : {}),
 				...(isBusy && b ? { notBefore: b.until } : {}),
+				filaments: fil,
 				order:
 					pl.number * 10000 +
 					(pl.perPartRuns

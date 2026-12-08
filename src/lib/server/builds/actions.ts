@@ -72,6 +72,7 @@ import { REOPEN_PHASE, shouldReopen } from '#lib/domain/finished.ts';
 import { mergePieceTick } from '#lib/domain/piece-ticks.ts';
 import { carryLogTicks } from '#lib/domain/log-ticks.ts';
 import { isObj, type Obj } from '#lib/domain/guards.ts';
+import { dateIn, validDate } from '#lib/domain/schedule-windows.ts';
 import { MAX_PRINT_SECONDS, sanePrintSeconds } from '#lib/domain/format.ts';
 import { BUILD_HOSPITAL_MAX, BUILD_NAME_MAX, BUILD_RECIPIENT_MAX, PART_SLUG_MAX } from './limits';
 
@@ -1811,6 +1812,44 @@ export function removeSpoolAdd(
 		return {
 			kind: 'filament.stock.remove',
 			payload: { role, addId, kg: gone.kg, at: gone.at }
+		};
+	});
+}
+
+/**
+ * "Not on hand" for a colour slot: `{ notOnHand: boolean, backOn?: 'YYYY-MM-DD' | null }`. The planner skips
+ * prints that need the colour until `backOn` (or, with no date, until it is switched back). The date is the
+ * maker's local calendar day, which the server cannot know, so one that is earlier than today anywhere on
+ * Earth (more than a day behind UTC) is cleared; a date is only kept while the colour is marked. Switching
+ * back on clears the date. Editors and owners; not for a Studio draft (a draft has no stock; see DRAFT_KINDS).
+ */
+export function setFilamentOnHand(
+	db: Db,
+	buildId: string,
+	userId: string,
+	role: string,
+	body: unknown
+): void {
+	if (!isObj(body) || typeof body.notOnHand !== 'boolean') bad('notOnHand must be true or false');
+	let backOn: string | null = null;
+	if (body.backOn !== undefined && body.backOn !== null) {
+		if (!validDate(body.backOn)) bad('backOn must be a date like 2026-12-12');
+		backOn = body.backOn;
+	}
+	const notOnHand = body.notOnHand;
+	mutateBuild(db, buildId, userId, (tx, view, now) => {
+		const f = view.filaments.find((x) => x.key === role);
+		if (!f) throw new ApiError(404, 'Unknown filament');
+		// Earlier than today everywhere (UTC-12 .. UTC+14): the day before UTC's today is still "today" somewhere.
+		const earliest = dateIn(now.getTime() - 86400_000, 'UTC');
+		const date = notOnHand && backOn && backOn >= earliest ? backOn : null;
+		tx.update(buildFilaments)
+			.set({ notOnHand, backOn: date })
+			.where(and(eq(buildFilaments.buildId, buildId), eq(buildFilaments.roleKey, role)))
+			.run();
+		return {
+			kind: 'filament.on-hand',
+			payload: { role, notOnHand, ...(date ? { backOn: date } : {}) }
 		};
 	});
 }

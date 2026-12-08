@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { applyPlan, pinPlanned } from '#lib/client/api.ts';
+	import { applyPlan, pinPlanned, setFilamentOnHand } from '#lib/client/api.ts';
 	import type { PlanRow } from '#lib/domain/planner.ts';
 	import { printersHrefFor } from '#lib/workspace-links.ts';
 	import { getBuildCtx } from './build-context.svelte.ts';
@@ -9,6 +9,8 @@
 	import PlanBuildOrder from './PlanBuildOrder.svelte';
 	import PlanCalendar from './PlanCalendar.svelte';
 	import PlanSheet from './PlanSheet.svelte';
+	import FilamentOnHand from './FilamentOnHand.svelte';
+	import Swatch from './Swatch.svelte';
 	import StartOnPrinter from './StartOnPrinter.svelte';
 	import {
 		AXIS_DAYS,
@@ -16,6 +18,10 @@
 		clockLabel,
 		dateLabel,
 		busyLabel,
+		calendarDayLabel,
+		moreSpools,
+		shortLine,
+		waitGroups,
 		durLabel,
 		heldLine,
 		startTarget,
@@ -31,9 +37,9 @@
 	 * 7-day axis with the attended windows shaded, above the cards. Viewers see it read-only.
 	 * Nothing here ever sends anything to a printer. Test ids: `plan-view`, `plan-printer`, `plan-state`,
 	 * `plan-row`, `plan-start`, `plan-pin`, `plan-move`, `plan-accept`, `plan-projected`, `plan-cant`,
-	 * `plan-beyond`, `plan-lanes`, `plan-full`.
+	 * `plan-beyond`, `plan-waiting`, `plan-wait-group`, `plan-wait-line`, `plan-wait-row`, `plan-wait-plate`, `plan-lanes`, `plan-full`.
 	 */
-	let { live }: { live: PlanLive } = $props();
+	let { live, onplate }: { live: PlanLive; onplate?: (plate: number) => void } = $props();
 	const ctx = getBuildCtx();
 	const store = $derived(live.store);
 	const tz = $derived(live.tz);
@@ -44,6 +50,7 @@
 	const changes = $derived(live.changes);
 	let showChanges = $state(false);
 	const toAccept = $derived(acceptAssignments(plan, ctx.view));
+	const groups = $derived(waitGroups(plan.waiting, ctx.view));
 	const anyRows = $derived(plan.lanes.some((l) => l.rows.length));
 	const plateOf = (n: number) => ctx.view.plates.find((p) => p.number === n);
 	const printersHref = $derived(
@@ -79,6 +86,12 @@
 				changes.map((c) => ({ plate: c.plate, printerId: c.toId }))
 			)
 		);
+		busy = false;
+	}
+	async function markNotOnHand(role: string) {
+		if (busy) return;
+		busy = true;
+		await ctx.act(() => setFilamentOnHand(ctx.id, role, { notOnHand: true, backOn: null }));
 		busy = false;
 	}
 	const printerName = (id: string) => store.printers.find((p) => p.id === id)?.name ?? 'a printer';
@@ -381,7 +394,90 @@
 				<h3 id="plv-cant">Can't plan</h3>
 				<ul>
 					{#each plan.unplaced as m (m.unitKey)}
-						<li><strong>{m.label}</strong>: {m.reason}</li>
+						<li data-plate={m.plate}><strong>{m.label}</strong>: {m.reason}</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+		{#if groups.length}
+			<section class="plv-miss" data-testid="plan-waiting" aria-labelledby="plv-waiting">
+				<h3 id="plv-waiting">Waiting for filament</h3>
+				<p class="plv-note">
+					Left out of the plan until the filament is there. The plan skips prints that need it until
+					it's back.
+				</p>
+				<ul class="plv-wg">
+					{#each groups as g (g.key)}
+						<li
+							class="plv-wgrp"
+							data-testid="plan-wait-group"
+							data-role={g.role}
+							data-kind={g.held || g.notOnHand ? 'not-on-hand' : 'stock'}
+						>
+							<div class="plv-wg-h">
+								<Swatch hex={g.hex} tpu={g.tpu} />
+								<strong>{g.label}</strong>
+								{#if ctx.canEdit && !g.notOnHand && !g.held}
+									<button
+										class="plv-wg-mark"
+										type="button"
+										data-testid="plan-wait-mark"
+										disabled={busy}
+										onclick={() => markNotOnHand(g.role)}>Mark not on hand</button
+									>
+								{/if}
+								{#if g.notOnHand}
+									<span class="plv-wg-tag" data-testid="plan-wait-state"
+										>Not on hand{g.backOn ? `, back ${calendarDayLabel(g.backOn)}` : ''}</span
+									>
+								{/if}
+							</div>
+							{#if g.short}
+								<p class="plv-wg-short" data-testid="plan-wait-short">
+									{shortLine(g)}.
+									{moreSpools(g.needG - g.leftG, g.linked)}
+								</p>
+							{/if}
+							{#if ctx.canEdit && g.notOnHand}
+								<FilamentOnHand role={g.role} compact />
+							{:else if !g.notOnHand && g.held}
+								<p class="plv-muted">
+									Marked in another build that uses the same Spoolman filament.
+								</p>
+							{/if}
+							<p class="plv-wg-line" data-testid="plan-wait-line">
+								{g.plates.length}
+								{g.plates.length === 1 ? 'plate waits' : 'plates wait'}:
+								{#each g.plates.slice(0, 3) as p, i (p.plate)}{i ? ', ' : ' '}<button
+										type="button"
+										class="plv-wg-plate"
+										data-testid="plan-wait-plate"
+										data-plate={p.plate}
+										onclick={() => onplate?.(p.plate)}>{p.name}</button
+									>{#if p.also.length}<span class="plv-muted">
+											(also {p.also.join(', ')})</span
+										>{/if}{/each}{#if g.plates.length > 3}, +{g.plates.length - 3} more{/if}
+							</p>
+							{#if g.plates.length > 3}
+								<details class="plv-wg-all">
+									<summary>Show all {g.plates.length}</summary>
+									<ul>
+										{#each g.plates as p (p.plate)}
+											<li data-testid="plan-wait-row" data-plate={p.plate}>
+												<button
+													type="button"
+													class="plv-wg-plate"
+													data-testid="plan-wait-plate"
+													data-plate={p.plate}
+													onclick={() => onplate?.(p.plate)}>{p.name}</button
+												>{#if p.also.length}
+													<span class="plv-muted"> (also {p.also.join(', ')})</span>{/if}
+											</li>
+										{/each}
+									</ul>
+								</details>
+							{/if}
+						</li>
 					{/each}
 				</ul>
 			</section>
@@ -391,7 +487,7 @@
 				<h3 id="plv-beyond">Beyond two weeks</h3>
 				<ul>
 					{#each plan.beyondHorizon as m (m.unitKey)}
-						<li><strong>{m.label}</strong>: {m.reason}</li>
+						<li data-plate={m.plate}><strong>{m.label}</strong>: {m.reason}</li>
 					{/each}
 				</ul>
 			</section>
@@ -416,9 +512,20 @@
 				It is a quick estimate, not a solver: it fills each printer in turn with the print that
 				wastes the least time waiting for someone, and prefers the printer that prints a plate
 				fastest. When the workspace has other active builds they share the printers: the first build
-				goes first and the others fill the gaps. It does not know about failed prints, filament
-				stock or spool swaps, or who is tending which printer. Pin a plate to a printer to hold it
-				there.
+				goes first and the others fill the gaps. It does not know about failed prints or spool
+				swaps, or who is tending which printer. Pin a plate to a printer to hold it there.
+			</p>
+			<p>
+				It does know about filament. As it places prints it keeps a running total of the grams left
+				of each color (the Filament card's own numbers: the spools you entered minus what you used,
+				or Spoolman's weight when the color is linked). A plate that would use more than is left is
+				not planned: it waits in "Waiting for filament" with how much is left. A color with no stock
+				entered, or linked to Spoolman and not fetched yet, is never counted as short. Mark a color
+				"Not on hand" (on the Overview's Filament card or right here) and the plan skips prints that
+				need it: until the date you give, counted from local midnight, or, with no date, until you
+				switch it back. Two builds share one pool only when both colors are linked to the same
+				Spoolman filament (they draw from its weight together, and either build marking it not on
+				hand holds both); otherwise each build counts its own spools.
 			</p>
 		</details>
 	{/if}
@@ -575,6 +682,79 @@
 		display: grid;
 		gap: var(--sp-2);
 		font-size: var(--fs-sm);
+	}
+	.plv-wg {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: var(--sp-6);
+	}
+	.plv-wgrp {
+		display: grid;
+		gap: var(--sp-2);
+		padding: var(--sp-5) var(--sp-8);
+		border: 1px solid var(--line);
+		border-radius: var(--r-lg);
+		background: var(--card);
+		min-width: 0;
+	}
+	.plv-wg-h {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--sp-2) var(--sp-4);
+		font-size: var(--fs-base);
+	}
+	.plv-wg-tag {
+		font-size: var(--fs-xs);
+		font-weight: 600;
+		color: var(--warn);
+		background: var(--warn-soft);
+		border-radius: var(--r-pill, 999px);
+		padding: 2px var(--sp-4);
+	}
+	.plv-wg-short,
+	.plv-wg-line {
+		margin: 0;
+		font-size: var(--fs-sm);
+	}
+	.plv-wg-line {
+		color: var(--muted);
+	}
+	.plv-wg-mark {
+		order: 3;
+		margin-left: auto;
+		background: none;
+		border: 0;
+		padding: 0;
+		min-height: 28px;
+		font: inherit;
+		font-size: var(--fs-sm);
+		color: var(--ink);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.plv-wg-all summary {
+		cursor: pointer;
+		font-size: var(--fs-sm);
+	}
+	.plv-wg-all ul {
+		list-style: none;
+		margin: var(--sp-2) 0 0;
+		padding: 0;
+		display: grid;
+		gap: var(--sp-1);
+		font-size: var(--fs-sm);
+	}
+	.plv-wg-plate {
+		background: none;
+		border: 0;
+		padding: 2px 0;
+		font: inherit;
+		color: var(--ink);
+		text-decoration: underline;
+		cursor: pointer;
 	}
 	.plv-busy {
 		margin: 0;

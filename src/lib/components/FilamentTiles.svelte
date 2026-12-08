@@ -21,6 +21,7 @@
 	import Swatch from './Swatch.svelte';
 	import SpoolRemaining from './SpoolRemaining.svelte';
 	import SpoolmanSlotLine from './SpoolmanSlotLine.svelte';
+	import FilamentOnHand from './FilamentOnHand.svelte';
 
 	const ctx = getBuildCtx();
 	const stats = $derived(filamentStats(ctx.view));
@@ -129,6 +130,9 @@
 				{#snippet nameCell()}
 					{#if f}<Swatch hex={f.hex} tpu={f.tpu} />{:else}<span></span>{/if}
 					<span class="ft-name">{filLabel(f, s.role)}</span>
+					{#if f?.notOnHand}<span class="ds-badge ft-noh" data-testid="filament-not-on-hand"
+							>Not on hand</span
+						>{/if}
 				{/snippet}
 				{#snippet usedCell()}
 					<span class="ft-used" data-testid="filament-used"
@@ -182,6 +186,11 @@
 						{#if s.haveGrams < scale}<span class="have" style="left:{(s.haveGrams / scale) * 100}%"
 							></span>{/if}
 					</span>
+				{/snippet}
+				{#snippet onHandLine()}
+					<div class="ft-oh" data-testid="filament-on-hand">
+						<FilamentOnHand role={s.role} />
+					</div>
 				{/snippet}
 				{#snippet spoolmanLine()}
 					{#if spoolmanOn}
@@ -404,6 +413,7 @@
 							>{/if}
 					</div>
 					{@render spoolmanLine()}
+					{@render onHandLine()}
 					{#if formRole === s.role || hist}<div class="ft-panel">{@render panel()}</div>{/if}
 				{:else}
 					<button
@@ -439,7 +449,9 @@
 								>{fmt(s.used)} g used{s.lostG >= 0.5 ? ` (${fmt(s.lostG)} g lost)` : ''} · {s
 									.unknownParts.length
 									? '≥ '
-									: ''}{fmt(s.need)} g to print · {fmtSpools(stockKg(f ?? { spools: 0 }))} kg of spools</span
+									: ''}{fmt(s.need)} g to print · {fmtSpools(stockKg(f ?? { spools: 0 }))} kg of spools{f?.notOnHand
+									? ' · not on hand'
+									: ''}</span
 							>
 						</span>
 						<span class="sr-only">Tap to show spools.</span>
@@ -455,6 +467,7 @@
 								>{/if}
 							{#if !f?.spoolman?.filamentId}<SpoolRemaining role={s.role} />{/if}
 							{@render spoolmanLine()}
+							{@render onHandLine()}
 							<div class="ft-panel ft-panel-m">{@render panel()}</div>
 						</div>
 					{/if}
@@ -660,6 +673,25 @@
 	.ft-sm {
 		padding: 4px var(--sp-5) 10px;
 		min-width: 0;
+	}
+	.ft-noh {
+		display: none;
+		color: var(--warn);
+		background: var(--warn-soft);
+		white-space: nowrap;
+	}
+	@media (min-width: 900px) {
+		.ft-noh {
+			display: inline-block;
+		}
+	}
+	.ft-oh {
+		padding: 0 var(--sp-5) 6px;
+		min-width: 0;
+	}
+	.ft-edit .ft-oh {
+		flex-basis: 100%;
+		padding: 0;
 	}
 	.ft-sm-off p {
 		margin: 0;

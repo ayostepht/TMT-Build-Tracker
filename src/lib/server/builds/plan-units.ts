@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { inputPrinters } from '#lib/components/plan-view.ts';
-import { planInputs, type PlanJob } from '#lib/domain/plan-input.ts';
+import { planInputs, stockEntries, type PlanJob, type StockEntry } from '#lib/domain/plan-input.ts';
 import type { PlanUnit } from '#lib/domain/planner.ts';
 import type { Db } from '../db';
 import { buildParts, printRuns, printerJobs } from '../db/schema';
@@ -14,6 +14,13 @@ import { loadBuildView } from './view';
  * active builds. The units are made here, with `planInputs` on each build's own view (one code path, no
  * printer-specific seconds on the client), and tagged with `buildId`, `buildName` and `priority` (0 = the
  * build that gets the printers first, counting the build being looked at).
+ *
+ * Filament: each unit carries the grams it needs by stock key (`UnitFilament`), and `stock` lists the
+ * included builds' filament slots that those units use. The client combines them with its own build's
+ * (`combineStock`): a stock key is shared between builds only when both slots are linked to the same
+ * Spoolman filament; otherwise each build counts its own spools. "Not on hand" is read per slot, and a
+ * hold on a shared Spoolman filament holds every build that uses it. The server cannot turn a 'back on'
+ * date into a time (that is local midnight in the viewer's zone), so the entries keep the date.
  *
  * Caps, so one request stays small: at most MAX_PLAN_BUILDS other builds and MAX_PLAN_UNITS units in all,
  * and at most MAX_PLAN_SCAN builds are even looked at. Past a cap the LATER builds (lowest priority) are
@@ -38,6 +45,8 @@ export interface WorkspacePlanUnits {
 	/** The builds in the plan, in priority order, the caller's build included. */
 	order: PlanOrderEntry[];
 	truncated: boolean;
+	/** Filament slots of the included builds that their units use. */
+	stock: StockEntry[];
 }
 
 /** When each build first printed anything (ms): its first run, linked job or started part. */
@@ -115,6 +124,7 @@ export function workspacePlanUnits(
 
 	const units: PlanUnit[] = [];
 	const order: PlanOrderEntry[] = [];
+	const stock: StockEntry[] = [];
 	let selfPriority: number | null = null;
 	let truncated = false;
 	let scanned = 0;
@@ -164,6 +174,8 @@ export function workspacePlanUnits(
 		others++;
 		for (const u of mine)
 			units.push({ ...u, buildId: row.id, buildName: view.build.name, priority });
+		const used = new Set(mine.flatMap((u) => (u.filaments ?? []).map((f) => f.role)));
+		stock.push(...stockEntries(view).filter((e) => used.has(e.role)));
 	}
 	// The caller's build was not reached (a cap cut the list short): it follows every build included.
 	if (selfPriority == null && excludeId) {
@@ -171,5 +183,5 @@ export function workspacePlanUnits(
 		const self = rows.find((r) => r.id === excludeId);
 		if (self) order.push({ id: self.id, name: self.name, self: true });
 	}
-	return { units, selfPriority: selfPriority ?? order.length, order, truncated };
+	return { units, selfPriority: selfPriority ?? order.length, order, truncated, stock };
 }

@@ -9,10 +9,16 @@
  * every few minutes) and are planned together with this build's by `planPrints`. Everything the build's
  * screens show (`plan`, `cards`, `changes`, `nextOn`) is this build's share of that plan; the other builds
  * only appear as `busy` spans on the printer cards. Accept plan still writes this build's plates only.
+ *
+ * Filament: the plan keeps a running total of grams per filament and leaves out a plate that would run one
+ * out (`plan.waiting`), and plates that need a filament marked "Not on hand" wait for its 'back on' date (local
+ * midnight in this viewer's zone) or, with no date, sit in the same list. This build's stock comes from its
+ * own view; the other builds' from the server (`stock`). Builds share one pool only for the same Spoolman
+ * filament (see `stockKeyOf`); a hold on it, from either build, holds both.
  */
 import { printerStoreFor } from '#lib/client/printer-store.svelte.ts';
 import { getWorkspacePlanUnits } from '#lib/client/api.ts';
-import { planInputs } from '#lib/domain/plan-input.ts';
+import { combineStock, planInputs, stockEntries, type StockEntry } from '#lib/domain/plan-input.ts';
 import type { PlanResult, PlanUnit } from '#lib/domain/planner.ts';
 import { getBuildCtx } from './build-context.svelte.ts';
 import {
@@ -60,6 +66,7 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 		selfPriority: number;
 		order: { id: string; name: string; self: boolean }[];
 		truncated: boolean;
+		stock: StockEntry[];
 	}
 	let others = $state<Others | null>(null);
 	let fetchSeq = 0;
@@ -98,10 +105,20 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 		return [...inputs.units.map((u) => ({ ...u, priority: mine.selfPriority })), ...mine.units];
 	});
 
+	/** Grams left and "not on hand" holds, this build's slots and the other builds' together. */
+	const filament = $derived(
+		combineStock([...stockEntries(ctx.view), ...(mine?.stock ?? [])], tick, tz)
+	);
+
 	// What is on screen, kept so a re-plan that is not clearly better leaves the order alone.
 	let shown: PlanResult | null = null;
 	const full = $derived.by(() => {
-		const r = planStable(allUnits, zoned, { now: tick }, shown);
+		const r = planStable(
+			allUnits,
+			zoned,
+			{ now: tick, stock: filament.stock, holds: filament.holds },
+			shown
+		);
 		shown = r;
 		return r;
 	});

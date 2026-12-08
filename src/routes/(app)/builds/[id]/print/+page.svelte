@@ -250,7 +250,7 @@
 {/if}
 
 {#if curView === 'plan'}
-	<PlanView {live} />
+	<PlanView {live} onplate={jumpToPlate} />
 {:else}
 	{#if planOffered}
 		<PlanNextUp

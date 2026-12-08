@@ -136,6 +136,22 @@ describe('GET /api/workspaces/[id]/plan-units', () => {
 		// no printer secrets or other workspaces leak into the answer
 		expect(JSON.stringify(r)).not.toContain('Elsewhere');
 	});
+	it("carries each unit's grams per filament and the filament stock of the other builds", async () => {
+		const r = await json(UNITS(ev('editor', 'org1', undefined, `?exclude=${ids.A}`)));
+		for (const u of r.units)
+			for (const f of u.filaments) {
+				expect(f.key).toMatch(/^(b:[^:]+:|sm:)/);
+				expect(typeof f.name).toBe('string');
+			}
+		expect(r.stock.length).toBeGreaterThan(0);
+		// only the builds in the plan, never the caller's own build (the client reads its own view)
+		const builds = new Set(r.stock.map((e: { key: string }) => e.key.split(':')[1]));
+		expect(builds).toEqual(new Set([ids.B, ids.C]));
+		for (const e of r.stock) {
+			expect(e).toMatchObject({ notOnHand: false, backOn: null });
+			expect(['number', 'object']).toContain(typeof e.haveG);
+		}
+	});
 	it('a started build goes first by default, and the saved order wins over that', async () => {
 		const db = getDb();
 		db.insert(printRuns)

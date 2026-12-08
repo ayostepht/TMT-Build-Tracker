@@ -3,13 +3,16 @@
  * planner inputs, the "keep the order already shown" hysteresis (docs/dev/plans/print-planner.md 4.5),
  * the accept-plan assignments and the wording of times. No Svelte, DOM or network.
  */
-import { fmtHM } from '#lib/domain/format.ts';
+import { fmt, fmtHM } from '#lib/domain/format.ts';
+import { filamentLabel } from '#lib/domain/labels.ts';
 import type { PlanInputPrinter, PlanJob } from '#lib/domain/plan-input.ts';
 import {
 	planPrints,
+	type PlanOpts,
 	type PlanResult,
 	type PlanRow,
 	type PlanUnit,
+	type PlanWait,
 	type PlannerPrinter,
 	unitUid
 } from '#lib/domain/planner.ts';
@@ -93,7 +96,7 @@ const shape = (plan: PlanResult) =>
 export function planStable(
 	units: readonly PlanUnit[],
 	printers: readonly PlannerPrinter[],
-	opts: { now: number; horizonMs?: number },
+	opts: PlanOpts,
 	prev: PlanResult | null,
 	thresholdMs = HYSTERESIS_MS
 ): PlanResult {
@@ -107,6 +110,7 @@ export function planStable(
 	const same =
 		kept.unplaced.length === fresh.unplaced.length &&
 		kept.beyondHorizon.length === fresh.beyondHorizon.length &&
+		kept.waiting.length === fresh.waiting.length &&
 		Math.abs((kept.projectedFinish ?? opts.now) - (fresh.projectedFinish ?? opts.now)) <
 			thresholdMs;
 	return same && kept.complete === fresh.complete ? { ...kept } : fresh;
@@ -122,18 +126,21 @@ export function ownPlan(plan: PlanResult, ownBusyEnd: number | null): PlanResult
 	if (
 		plan.lanes.every((l) => l.rows.every(mine)) &&
 		plan.unplaced.every(mine) &&
-		plan.beyondHorizon.every(mine)
+		plan.beyondHorizon.every(mine) &&
+		plan.waiting.every(mine)
 	)
 		return plan;
 	const lanes = plan.lanes.map((l) => ({ ...l, rows: l.rows.filter(mine) }));
 	const unplaced = plan.unplaced.filter(mine);
 	const beyondHorizon = plan.beyondHorizon.filter(mine);
+	const waiting = plan.waiting.filter(mine);
 	let finish = ownBusyEnd;
 	for (const l of lanes) for (const r of l.rows) finish = Math.max(finish ?? 0, r.end);
 	return {
 		lanes,
 		unplaced,
 		beyondHorizon,
+		waiting,
 		projectedFinish: finish,
 		complete: !unplaced.length && !beyondHorizon.length
 	};
@@ -363,4 +370,121 @@ export function printerNow(
 		};
 	}
 	return { text: 'Free now', freeNow: true, notConnected: manual };
+}
+
+// ---- "Waiting for filament", one block per filament -----------------------------------------------
+
+export interface WaitPlate {
+	plate: number;
+	/** The plate's name without a run suffix ("Wheel Rim", not "Wheel Rim (run 1 of 2)"). */
+	name: string;
+	/** Other filaments that hold this plate too. */
+	also: string[];
+}
+
+export interface WaitGroup {
+	/** The filament's stock key. */
+	key: string;
+	/** This build's colour slot. */
+	role: string;
+	/** "Primary PETG". */
+	label: string;
+	hex: string;
+	tpu: boolean;
+	/** Linked to Spoolman (a shortage is then "short of filament", not "get N more spools"). */
+	linked: boolean;
+	/** This build marks the colour not on hand now, and the 'back on' date. */
+	notOnHand: boolean;
+	backOn: string | null;
+	/** Plates (one per plate, however many runs wait) in plate order. */
+	plates: WaitPlate[];
+	/** Some of the plates wait because the colour is not on hand / because there is not enough. */
+	held: boolean;
+	short: boolean;
+	/** Short: grams left and grams the waiting plates (all their runs) need. */
+	leftG: number;
+	needG: number;
+}
+
+/** "Wheel Rim · Wheel Rims 1 and 4 (run 2 of 2)" -> "Wheel Rim". */
+export function waitPlateName(label: string): string {
+	return label.replace(/ \(run \d+ of \d+\)$/, '').split(' · ')[0];
+}
+
+/**
+ * The plan's waiting plates of this build grouped by filament (stock key). A plate that waits on two
+ * filaments sits under the first, with the other in `also`. Order: blocks the maker marked or that wait on
+ * "not on hand" first, then shortages, the one missing most first; ties by name.
+ */
+export function waitGroups(waiting: readonly PlanWait[], view: BuildView): WaitGroup[] {
+	const by = new Map<string, WaitGroup>();
+	for (const w of waiting) {
+		let g = by.get(w.key);
+		if (!g) {
+			const f = view.filaments.find((x) => x.key === w.role);
+			g = {
+				key: w.key,
+				role: w.role,
+				label: f ? filamentLabel(f, w.filament) : w.filament,
+				hex: f?.hex ?? '#888888',
+				tpu: !!f?.tpu,
+				linked: f?.spoolman?.filamentId != null,
+				notOnHand: !!f?.notOnHand,
+				backOn: f?.backOn ?? null,
+				plates: [],
+				held: false,
+				short: false,
+				leftG: 0,
+				needG: 0
+			};
+			by.set(w.key, g);
+		}
+		if (w.kind === 'not-on-hand') g.held = true;
+		else {
+			g.short = true;
+			g.needG += w.needG ?? 0;
+			g.leftG = w.leftG ?? g.leftG;
+		}
+		let p = g.plates.find((x) => x.plate === w.plate);
+		if (!p) g.plates.push((p = { plate: w.plate, name: waitPlateName(w.label), also: [] }));
+		for (const a of w.also ?? []) if (!p.also.includes(a)) p.also.push(a);
+	}
+	const out = [...by.values()];
+	for (const g of out) g.plates.sort((a, b) => a.plate - b.plate);
+	return out.sort(
+		(a, b) =>
+			Number(b.held || b.notOnHand) - Number(a.held || a.notOnHand) ||
+			b.needG - a.needG ||
+			(a.label < b.label ? -1 : 1)
+	);
+}
+
+/** "14 plates wait: Handle Left, Handle Right, Wheel Mount Left, +11 more". */
+export function waitLine(plates: readonly WaitPlate[], max = 3): string {
+	const n = plates.length;
+	const shown = plates.slice(0, max).map((p) => p.name);
+	const more = n - shown.length;
+	return `${n} ${n === 1 ? 'plate waits' : 'plates wait'}: ${shown.join(', ')}${more > 0 ? `, +${more} more` : ''}`;
+}
+
+/** "41 g left · these plates need 3,304 g" (one plate: "this plate"). */
+export function shortLine(g: Pick<WaitGroup, 'leftG' | 'needG' | 'plates'>): string {
+	return `${fmt(g.leftG)} g left · ${g.plates.length === 1 ? 'this plate needs' : 'these plates need'} ${fmt(g.needG)} g`;
+}
+
+/** The Filament card's own wording for a shortage: "Get 4 more spools." (app spools) or "Short of filament." (Spoolman). */
+export function moreSpools(shortG: number, linked: boolean): string {
+	if (linked) return 'Short of filament.';
+	const n = Math.max(1, Math.ceil(shortG / 1000));
+	return `Get ${n} more spool${n > 1 ? 's' : ''}.`;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** A calendar day 'YYYY-MM-DD' as "Fri 12 Dec" (no zone: it is the maker's own day). */
+export function calendarDayLabel(d: string): string {
+	const t = new Date(`${d}T00:00:00Z`);
+	return Number.isNaN(t.getTime())
+		? d
+		: `${WEEKDAYS[t.getUTCDay()]} ${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
 }

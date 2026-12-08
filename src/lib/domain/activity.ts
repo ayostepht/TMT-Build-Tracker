@@ -86,6 +86,17 @@ export function describeActivitySegments(a: ActivityItem, view: Names): Segment[
 	return toSegments(describeMarked(a, view));
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** 'YYYY-MM-DD' as "Fri 12 Dec" (a calendar day: no zone). Null when it is not that shape. */
+function backOnLabel(d: string): string | null {
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+	if (!m) return null;
+	const t = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+	if (Number.isNaN(t.getTime())) return null;
+	return `${WEEKDAYS[t.getUTCDay()]} ${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
+}
+
 function describeMarked(a: ActivityItem, view: Names): string {
 	const s = describeKind(a, view);
 	// A finished build with something to print again moves back to printing in the same row.
@@ -404,6 +415,12 @@ function describeKind(a: ActivityItem, view: Names): string {
 			return s === null
 				? `${who} updated spools for ${fil(p.role)}`
 				: `${who} set ${fil(p.role)} starting spools to ${fmtSpools(s)} kg`;
+		}
+		case 'filament.on-hand': {
+			const back = typeof p.backOn === 'string' ? backOnLabel(p.backOn) : null;
+			return p.notOnHand === true
+				? `${who} marked ${fil(p.role)} as not on hand${back ? ` (back ${back})` : ''}`
+				: `${who} marked ${fil(p.role)} as on hand again`;
 		}
 		case 'filament.stock.add': {
 			const kg = num(p.kg);

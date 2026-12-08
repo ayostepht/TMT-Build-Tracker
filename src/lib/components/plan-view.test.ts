@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { PlanUnit, PlannerPrinter } from '#lib/domain/planner.ts';
+import type { PlanUnit, PlanWait, PlannerPrinter } from '#lib/domain/planner.ts';
 import { planPrints } from '#lib/domain/planner.ts';
 import type { PrinterPublic } from '#lib/printers/status.ts';
 import { makeView } from '#lib/domain/fixtures.ts';
 import {
 	acceptAssignments,
 	busyLabel,
+	calendarDayLabel,
+	moreSpools,
+	shortLine,
+	waitGroups,
+	waitLine,
+	waitPlateName,
 	heldLine,
 	busySpans,
 	ownPlan,
@@ -339,5 +345,71 @@ describe('heldLine', () => {
 			'Free now'
 		);
 		expect(heldLine({ text: 'Free now', freeNow: true }, [], NOW, 'UTC').text).toBe('Free now');
+	});
+});
+
+describe('waiting for filament, one block per filament', () => {
+	const view = makeView();
+	const a = view.filaments[0];
+	const b = view.filaments[1];
+	const w = (plate: number, extra: Partial<PlanWait> = {}): PlanWait => ({
+		unitKey: `${plate}:1`,
+		plate,
+		label: `Plate ${plate}`,
+		reason: '',
+		kind: 'stock',
+		role: a.key,
+		filament: a.name,
+		key: `k:${a.key}`,
+		needG: 100,
+		leftG: 41,
+		...extra
+	});
+
+	it('strips run suffixes and part names from a plate label', () => {
+		expect(waitPlateName('Wheel Rim · Wheel Rims 1 and 4 (run 2 of 2)')).toBe('Wheel Rim');
+		expect(waitPlateName('Handle Left')).toBe('Handle Left');
+	});
+
+	it('groups by stock key, one entry per plate, summing the grams of every run', () => {
+		const g = waitGroups([w(2), w(1), w(2, { unitKey: '2:2' })], view);
+		expect(g).toHaveLength(1);
+		expect(g[0].plates.map((p) => p.plate)).toEqual([1, 2]);
+		expect(g[0]).toMatchObject({ short: true, held: false, needG: 300, leftG: 41, role: a.key });
+	});
+
+	it('puts not-on-hand blocks first, then shortages, the largest first', () => {
+		const small = w(3, { role: b.key, key: 'k:b', needG: 50 });
+		const big = w(4, { role: a.key, key: 'k:a', needG: 900 });
+		const held = w(5, {
+			role: 'x',
+			key: 'k:x',
+			kind: 'not-on-hand',
+			filament: 'X',
+			needG: undefined,
+			leftG: undefined
+		});
+		expect(waitGroups([small, big, held], view).map((x) => x.key)).toEqual(['k:x', 'k:a', 'k:b']);
+	});
+
+	it('keeps a plate that waits on two filaments under the first, noting the other', () => {
+		const g = waitGroups([w(1, { also: ['Accent PETG'] }), w(1, { also: ['Accent PETG'] })], view);
+		expect(g[0].plates).toEqual([{ plate: 1, name: 'Plate 1', also: ['Accent PETG'] }]);
+	});
+
+	it('words the block', () => {
+		const plates = [1, 2, 3, 4, 5].map((n) => ({ plate: n, name: `P${n}`, also: [] }));
+		expect(waitLine(plates)).toBe('5 plates wait: P1, P2, P3, +2 more');
+		expect(waitLine(plates.slice(0, 1))).toBe('1 plate waits: P1');
+		expect(shortLine({ leftG: 41, needG: 3304, plates })).toBe(
+			'41 g left · these plates need 3,304 g'
+		);
+		expect(shortLine({ leftG: 41, needG: 300, plates: plates.slice(0, 1) })).toBe(
+			'41 g left · this plate needs 300 g'
+		);
+		expect(moreSpools(2500, false)).toBe('Get 3 more spools.');
+		expect(moreSpools(300, false)).toBe('Get 1 more spool.');
+		expect(moreSpools(2500, true)).toBe('Short of filament.');
+		expect(calendarDayLabel('2026-12-12')).toBe('Sat 12 Dec');
 	});
 });

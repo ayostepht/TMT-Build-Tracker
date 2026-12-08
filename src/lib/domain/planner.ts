@@ -11,6 +11,13 @@
  * keys are per build. Units with no `buildId` (the build being looked at) behave exactly as in a plan of
  * one build.
  *
+ * Filament (Phase 4): a unit lists the grams it needs per filament (`filaments`, keyed by a stock key that two
+ * builds share only when both link the same Spoolman filament). With `opts.stock` (grams left per key; a missing
+ * key = unknown, which never blocks) the planner keeps a running total as it places prints: a unit that would
+ * take more than is left is not planned and goes to `waiting`. With `opts.holds` ("not on hand", per key) a
+ * unit that needs a held filament is planned from the hold's end (`until`, ms), or, with no date, goes to
+ * `waiting` too. Placement order is time order, so the running total follows the plan, not build priority.
+ *
  * The printer type here is `PlannerPrinter` (not `PlanPrinter`): `types.ts` already exports a
  * `PlanPrinter` for the workspace printer list of the view.
  */
@@ -46,6 +53,57 @@ export interface PlanUnit {
 	buildName?: string;
 	/** Build priority, 0 = first (default 0). */
 	priority?: number;
+	/** Grams of each filament one run needs (absent or empty = unknown, never blocks). */
+	filaments?: UnitFilament[];
+}
+
+/** One filament a unit needs. `key` is the stock key (see `stockKeyOf` in plan-input.ts). */
+export interface UnitFilament {
+	key: string;
+	/** The build's colour slot (the role key): what the "Not on hand" toggle in the list switches. */
+	role: string;
+	/** "Galaxy Black". */
+	name: string;
+	/** Grams one run takes (0 = unknown). */
+	grams: number;
+	/** Grams on a printer that has its own figure for the plate, by printer id; falls back to `grams`. */
+	gramsOn?: Record<string, number>;
+}
+
+/** "Not on hand" for one stock key: the plan skips prints that need it until `until` (ms), or without a date. */
+export interface FilamentHold {
+	until: number | null;
+}
+
+/** A plate the planner left out for want of a filament. */
+export interface PlanWait {
+	unitKey: string;
+	plate: number;
+	label: string;
+	/** "Galaxy Black: 120 g left, this plate needs 340 g" or "Not on hand: Galaxy Black". */
+	reason: string;
+	kind: 'stock' | 'not-on-hand';
+	/** The filament that stops it: its colour slot and name (for the inline toggle). */
+	role: string;
+	filament: string;
+	/** The stock key of that filament: waits on the same key group together in the list. */
+	key: string;
+	/** Other filaments that hold this plate too ("also Accent PETG"). */
+	also?: string[];
+	/** Stock waits: grams this plate would take of the filament, and what is left of it once everything else is placed. */
+	needG?: number;
+	leftG?: number;
+	buildId?: string;
+	buildName?: string;
+}
+
+export interface PlanOpts {
+	now: number;
+	horizonMs?: number;
+	/** Grams left by stock key; a key that is absent or null is unknown and never blocks. */
+	stock?: Record<string, number | null>;
+	/** Filaments that are not on hand, by stock key. */
+	holds?: Record<string, FilamentHold>;
 }
 
 /** A unit's identity across builds: unit keys only repeat between builds. */
@@ -104,6 +162,8 @@ export interface PlanResult {
 	unplaced: PlanMiss[];
 	/** Would start after the horizon. */
 	beyondHorizon: PlanMiss[];
+	/** Left out for want of a filament: not enough left, or not on hand with no date. */
+	waiting: PlanWait[];
 	/** The latest end of any placed row or busy printer; null when there is nothing to print or wait for. */
 	projectedFinish: number | null;
 	/** Every unit was placed. */
@@ -128,7 +188,7 @@ const BIG = 1e15;
 export function planPrints(
 	units: readonly PlanUnit[],
 	printers: readonly PlannerPrinter[],
-	opts: { now: number; horizonMs?: number }
+	opts: PlanOpts
 ): PlanResult {
 	const { now } = opts;
 	const horizonEnd = now + (opts.horizonMs ?? DEFAULT_HORIZON_MS);
@@ -148,11 +208,60 @@ export function planPrints(
 
 	// Units that can never be placed: no eligible printer, or the pin cannot be honoured.
 	const todo: PlanUnit[] = [];
+	const waitFil: PlanWait[] = [];
+	/** Plates left out for stock: the reason is worded at the end, with what is left once everything else is placed. */
+	const stockWaits: { key: string; need: number; w: PlanWait }[] = [];
 	const uidOf = unitUid;
 	const prio = (u: PlanUnit) => u.priority ?? 0;
-	for (const u of [...units].sort(
+	const wait = (
+		u: PlanUnit,
+		f: UnitFilament,
+		kind: PlanWait['kind'],
+		reason: string,
+		also: string[] = []
+	): PlanWait => ({
+		unitKey: u.key,
+		plate: u.plate,
+		label: u.label,
+		reason,
+		kind,
+		role: f.role,
+		filament: f.name,
+		key: f.key,
+		...(also.length ? { also } : {}),
+		...(u.buildId ? { buildId: u.buildId, buildName: u.buildName } : {})
+	});
+	/** Not-on-hand holds: a dated one delays the unit, one with no date takes it out of the plan. */
+	const held = (u: PlanUnit): PlanUnit | PlanWait => {
+		let until = u.notBefore ?? 0;
+		let delayed = false;
+		for (const f of u.filaments ?? []) {
+			const h = opts.holds?.[f.key];
+			if (!h) continue;
+			if (h.until == null) {
+				const rest = (u.filaments ?? []).filter(
+					(x) => x.key !== f.key && opts.holds?.[x.key] && opts.holds[x.key].until == null
+				);
+				return wait(u, f, 'not-on-hand', `Not on hand: ${f.name}`, [
+					...new Set(rest.map((x) => x.name))
+				]);
+			}
+			if (h.until > now) {
+				until = Math.max(until, h.until);
+				delayed = true;
+			}
+		}
+		return delayed ? { ...u, notBefore: until } : u;
+	};
+	for (const u0 of [...units].sort(
 		(a, b) => prio(a) - prio(b) || a.order - b.order || (uidOf(a) < uidOf(b) ? -1 : 1)
 	)) {
+		const h = held(u0);
+		if ('reason' in h) {
+			waitFil.push(h);
+			continue;
+		}
+		const u = h;
 		const eligible = Object.keys(u.secondsOn).filter((id) => byId.has(id));
 		if (u.pinned) {
 			if (!byId.has(u.pinned))
@@ -175,8 +284,28 @@ export function planPrints(
 	const left = new Set(todo.map(uidOf));
 	/** Mutex groups are per build. */
 	const groupKey = (u: PlanUnit, g: string) => (u.buildId ? `${u.buildId}\u0001${g}` : g);
+	// ---- filament: the running total of grams left per stock key (unknown keys are left out)
+	const remaining = new Map<string, number>();
+	for (const [k, g] of Object.entries(opts.stock ?? {}))
+		if (typeof g === 'number' && Number.isFinite(g)) remaining.set(k, g);
+	const gramsFor = (f: UnitFilament, printerId: string) => f.gramsOn?.[printerId] ?? f.grams;
+	/** The first filament `u` would run short of when printed on `printerId`, with what is left and what it needs. */
+	const shortOn = (u: PlanUnit, printerId: string) => {
+		if (!remaining.size || !u.filaments?.length) return null;
+		const need = new Map<string, { f: UnitFilament; g: number }>();
+		for (const f of u.filaments) {
+			const g = gramsFor(f, printerId);
+			if (!(g > 0) || !remaining.has(f.key)) continue;
+			const cur = need.get(f.key);
+			need.set(f.key, { f: cur?.f ?? f, g: (cur?.g ?? 0) + g });
+		}
+		const short = [...need]
+			.filter(([k, n]) => n.g > remaining.get(k)! + 1e-6)
+			.map(([k, n]) => ({ f: n.f, left: remaining.get(k)!, need: n.g }));
+		return short.length ? { ...short[0], also: short.slice(1).map((x) => x.f.name) } : null;
+	};
 	const eligibleOn = (u: PlanUnit, id: string) =>
-		!!u.secondsOn[id] && (!u.pinned || u.pinned === id);
+		!!u.secondsOn[id] && (!u.pinned || u.pinned === id) && !shortOn(u, id);
 	let projected: number | null = null;
 	for (const p of printers)
 		if (p.busyUntil != null && p.busyUntil > now) projected = Math.max(projected ?? 0, p.busyUntil);
@@ -214,6 +343,25 @@ export function planPrints(
 		});
 
 	for (let guard = 0; guard < 20000 && left.size; guard++) {
+		// A unit that would run a filament out on every printer it could go to waits for filament; totals only
+		// fall, so it will not fit later either.
+		if (remaining.size)
+			for (const u of todo) {
+				if (!left.has(uidOf(u))) continue;
+				const ids = Object.keys(u.secondsOn).filter(
+					(id) => byId.has(id) && (!u.pinned || u.pinned === id)
+				);
+				const shorts = ids.map((id) => shortOn(u, id));
+				if (!ids.length || shorts.some((x) => !x)) continue;
+				const s0 = shorts[0]!;
+				stockWaits.push({
+					key: s0.f.key,
+					need: s0.need,
+					w: { ...wait(u, s0.f, 'stock', '', s0.also), needG: s0.need }
+				});
+				left.delete(uidOf(u));
+			}
+		if (!left.size) break;
 		// the live printer with the earliest next start that still has something it could print
 		let best: { p: PlannerPrinter; start: number } | null = null;
 		for (const p of printers) {
@@ -327,6 +475,10 @@ export function planPrints(
 			approx: u.secondsOn[p.id].approx,
 			...(u.buildId ? { buildId: u.buildId, buildName: u.buildName } : {})
 		});
+		for (const f of u.filaments ?? []) {
+			const g = gramsFor(f, p.id);
+			if (g > 0 && remaining.has(f.key)) remaining.set(f.key, remaining.get(f.key)! - g);
+		}
 		for (const g of u.mutex) {
 			const gk = groupKey(u, g);
 			if (!groups.has(gk)) groups.set(gk, []);
@@ -339,6 +491,12 @@ export function planPrints(
 		projected = Math.max(projected ?? 0, end);
 	}
 
+	for (const x of stockWaits)
+		waitFil.push({
+			...x.w,
+			leftG: Math.max(0, remaining.get(x.key) ?? 0),
+			reason: stockReason(x.w.filament, remaining.get(x.key) ?? 0, x.need)
+		});
 	for (const u of todo)
 		if (left.has(uidOf(u))) beyond.push(miss(u, 'Starts after the planning horizon.'));
 	const days = Math.round((opts.horizonMs ?? DEFAULT_HORIZON_MS) / 86400_000);
@@ -348,10 +506,16 @@ export function planPrints(
 		lanes,
 		unplaced,
 		beyondHorizon: beyond,
+		waiting: waitFil.sort((a, b) => a.plate - b.plate || (a.unitKey < b.unitKey ? -1 : 1)),
 		projectedFinish: projected,
 		complete: !unplaced.length && !beyond.length
 	};
 }
+
+const grams = (g: number) => `${Math.round(Math.max(0, g))} g`;
+/** "Galaxy Black: 120 g left, this plate needs 340 g". */
+export const stockReason = (name: string, left: number, need: number): string =>
+	`${name}: ${grams(left)} left, this plate needs ${grams(need)}`;
 
 function noPrinterReason(u: PlanUnit, printers: readonly PlannerPrinter[]): string {
 	if (!printers.length) return 'No printers to plan on.';

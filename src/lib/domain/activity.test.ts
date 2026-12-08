@@ -442,6 +442,21 @@ describe('Partial with per-part results and spool adds', () => {
 			'Steph undid a successful print of plate 3'
 		);
 	});
+	it('describes marking a color not on hand, with or without a date', () => {
+		expect(say('filament.on-hand', { role: f.key, notOnHand: true, backOn: '2026-12-11' })).toBe(
+			`Steph marked ${filamentLabel(f)} as not on hand (back Fri 11 Dec)`
+		);
+		expect(say('filament.on-hand', { role: f.key, notOnHand: true })).toBe(
+			`Steph marked ${filamentLabel(f)} as not on hand`
+		);
+		expect(say('filament.on-hand', { role: f.key, notOnHand: false })).toBe(
+			`Steph marked ${filamentLabel(f)} as on hand again`
+		);
+		// a payload that is not a date adds nothing
+		expect(say('filament.on-hand', { role: f.key, notOnHand: true, backOn: 'soon\u0001' })).toBe(
+			`Steph marked ${filamentLabel(f)} as not on hand`
+		);
+	});
 	it('describes spool adds and removals', () => {
 		expect(say('filament.stock.add', { role: f.key, kg: 1, note: 'restock' })).toBe(
 			`Steph added 1 kg of ${filamentLabel(f)} (restock)`
