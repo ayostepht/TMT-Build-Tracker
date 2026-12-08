@@ -241,9 +241,13 @@ coordinator in-session, and `docs/dev/HANDOFF.md` records that one is active.
   build on the test copy and said it is verified. A healthy hook response does not lift the
   freeze; the maintainer's own word does. The coordinator writes the freeze into HANDOFF
   "Rules in force" before the deploy, tells the facilitators, and removes it when it is lifted.
-- Facilitators do not call `deploy-test`, `rehearse-test` or `backup-test`; what they need
-  deployed or tested goes through the coordinator (`status` and `logs-test` only read). A
-  session working alone (no coordinator) deploys itself, by the same rules.
+- **Unraid access is the coordinator's alone** (maintainer, 2026-12-07). Only the
+  coordinator (a session working alone counts as one) calls the deployer hooks, any of them,
+  or connects to Unraid over SSH. SSH is for reading only: container state, settings, logs
+  and files, without ever printing a secret value. Every change on Unraid goes through the
+  hooks; what the hooks can't do goes to the Unraid session as a TASK block through the
+  maintainer. Facilitators and subagents use neither: what they need deployed, tested or
+  looked up on Unraid goes through the coordinator.
 - The hook token never appears in chat, a brief, a commit, a log or a pull request. The
   maintainer gives it through T3 Code's secret prompt (`request_secret`, delivered as a file);
   nothing private (addresses, ports, server paths) goes into the repository.

@@ -102,6 +102,9 @@ the sliced project and kit packs are not in git.
 
 ### The deployer hooks (the default since 2026-12-07)
 
+Coordinator only, like SSH to Unraid (which is read-only): `CLAUDE.md` "Deploying to the
+test copy".
+
 `tmt-deployer` on Unraid runs the routine below for the published `:edge` image, so the
 coordinator (or a session working alone) deploys the test copy from the Mac. Who may deploy
 and when: `CLAUDE.md` "Deploying to the test copy". The address is in `CLAUDE.local.md`; the
