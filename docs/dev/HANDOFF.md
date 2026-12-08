@@ -104,8 +104,8 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   thread titled "Test Copy Deployer Status vs Handoff" on the Mac, coordinating both
   repositories. Since #214 (3206f3d) a new session learns this from the `SessionStart` hook
   once the coordinator has claimed the role (`node .claude/hooks/coordinator.mjs claim
-"<title>"`; `CLAUDE.md` "Which one am I?"); the hook loads at session start, so this
-  thread claims after its next restart. The coordinator merges every pull request. The one before it, titled "Repository
+"<title>"`; `CLAUDE.md` "Which one am I?"). The thread holds the claim in both
+  repositories (hosted hooks: #94, afcd7a3). The coordinator merges every pull request. The one before it, titled "Repository
   handoff coordination", closed its work on 2026-12-07. Maintainer's rules
   of 2026-12-07, all in `CLAUDE.md` "Deploying to the test copy" and "The Unraid session"
   (rewritten for T3 Code the same day): test-copy deploys go through the deployer hooks, and
@@ -191,11 +191,11 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy, 2026-12-08 04:35 UTC;
    #89 planner version 4 since the eighteenth, #91 camera-streamer MJPEG; rollback
    `sha-c0d273b`). The maintainer tested both signed in on 2026-12-08: "it all passes". The
-   coordinator hooks are being ported there (branch `chore/coordinator-hooks`).
+   coordinator hooks are merged there too (#94, `main` afcd7a3, no deploy needed).
 2. Test copy: r84 = `edge` 6c8a874 (#211, verified by the maintainer; digest
    `sha256:2e7b9815e460…`); no pull request open here; no merge
    freeze.
-3. Since r84, `edge` has only docs and the coordinator hooks (#214): nothing to deploy.
+3. Since r84, `edge` has only docs and the coordinator hooks (#214, #216): nothing to deploy.
 4. Port to the hosted edition, not started: a one-live-job-per-printer guard of its own
    (#182 relies on SQLite's single writer).
 5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 since
