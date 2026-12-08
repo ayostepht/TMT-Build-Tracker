@@ -612,7 +612,9 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   `MOONRAKER_WRITE_METHODS`); see "Snapmaker U1 camera" below.
 - **Camera:** `printers.camera_url` (override) + `camera_enabled`. Defaults at runtime
   (`camera-source.ts`): Elegoo `http://<host>:3031/video`; Moonraker
-  `/server/webcams/list`; OctoPrint webcam settings; Bambu unsupported. Hub `camera.ts`
+  `/server/webcams/list` (a camera-streamer WebRTC entry is swapped for its sibling
+  `stream.mjpg?fps=<target_fps, max 15>` by `moonrakerStreamUrls`, other non-MJPEG streams
+  dropped, snapshot kept as fallback); OctoPrint webcam settings; Bambu unsupported. Hub `camera.ts`
   (+ `mjpeg.ts`): one upstream per printer fanned out, latest frame kept, closed 30 s after
   the last viewer, 5 MB frame cap, 5 s connect / 15 s stall timeouts. Routes
   `GET /api/printers/:id/camera|/snapshot|/stream` (members, 404 otherwise),

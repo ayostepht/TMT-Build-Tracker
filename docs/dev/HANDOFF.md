@@ -18,6 +18,13 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## State
 
+- **Camera-streamer MJPEG, merged 2026-12-08: #211** (6c8a874; no migration; on the test copy
+  as r84 since 03:40 UTC, not yet checked by the maintainer). A Moonraker webcam listed as
+  camera-streamer WebRTC (the maintainer's U1 on paxx12 firmware lists `/webcam/webrtc`) now
+  streams the sibling `stream.mjpg?fps=<target_fps, max 15>` before the snapshot; other
+  non-MJPEG stream URLs are dropped. Measured on the real U1: `stream.mjpg` about 27 fps,
+  `?fps=15` about 11 to 12. To check: the U1 camera tile on the test copy is smooth. Port to
+  the hosted edition (shared links) on the maintainer's word.
 - **Ports from the hosted edition, merged 2026-12-08 (no migration in any; on the test copy
   as r83 = `edge` 185f397 since 02:15 UTC, one batched deploy; checked by the maintainer
   signed in the same day: "Checks are good"):**

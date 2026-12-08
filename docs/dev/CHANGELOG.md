@@ -7,6 +7,12 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r84** (published `edge` 6c8a874, digest `sha256:2e7b9815e460…3be7d0`, 2026-12-08 03:40 UTC,
+  through the `deploy-test` hook): #211, a Moonraker webcam served by camera-streamer as
+  WebRTC (Snapmaker U1 on paxx12 firmware) streams the sibling `stream.mjpg?fps=<=15` instead
+  of a once-a-second snapshot; also carries docs #212. No migration (journal stays at 8).
+  Hook: health ok. Not yet checked by the maintainer. Rollback: restore
+  `tmt-backup-pre-20261208-034018-6c8a874.db` and pin the r83 digest `sha256:f2be945fb092…`.
 - **r83** (published `sha-185f397` = `edge` 185f397, digest `sha256:f2be945fb092…a26a25`,
   2026-12-08 02:15 UTC, one batched deploy through the `deploy-test` hook): ports of the
   hosted edition's #67, #77, #68 and #72 as #205 (chamber temperature), #206 ("Keep my plates"
