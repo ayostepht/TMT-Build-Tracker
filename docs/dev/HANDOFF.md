@@ -172,14 +172,16 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   confirmed by the maintainer signed in);
   nothing waits to be pulled. No pull request is open there and no facilitator is running. #67, #68, #72
   and #77 apply to the self-hosted edition and are ported here as #205 to #208; the hosted edition still
-  needs #186 from here and a one-live-job guard of its own. The #186 port started on
-  2026-12-08 on the maintainer's word.
+  needs #186 from here and a one-live-job guard of its own. The #186 port is merged
+  there as #89 (2026-12-08), not yet on the live site.
 
 ## Next step
 
-1. **Port of #186 to the hosted edition in flight** (maintainer, 2026-12-08: "you can
-   port"): one facilitator in the hosted repository; planner version 4 and the
-   stored-version compare together.
+1. **Hosted:** #89 (a84310a, port of #186, planner version 4; no migration) and #90 (docs:
+   hosted `main` protection) are merged; image `sha-c0d273b` is published and a READY block
+   went to the maintainer for the Unraid session (rollback `sha-bdd09d9`). The live site
+   still runs `sha-bdd09d9` until the maintainer OKs the pull; record the Unraid REPORT in
+   the hosted handoff and deploy log.
 2. Test copy: r83 = `edge` 185f397 (image `sha-185f397`, digest `sha256:f2be945fb092…`;
    backup `tmt-backup-pre-20261208-021455-185f397.db`); no pull request open here; no merge
    freeze.
@@ -197,8 +199,7 @@ _Updated 2026-12-07. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 8. Hosted `main` is protected since 2026-12-08 (maintainer: "your call"): pull request
    required (0 approvals), rules apply to admins, `check, lint, unit`, `e2e` and
    `docker build (no push)` required and up to date, no force-push or deletion. The hosted
-   `CLAUDE.md` still says docs may go straight to `main`: fix it in a docs pull request
-   there once the #186 port no longer uses the hosted clone.
+   `CLAUDE.md` says so since its #90.
 
 ## Notes for the next orchestrator and its agents
 
