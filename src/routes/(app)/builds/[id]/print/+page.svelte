@@ -18,6 +18,8 @@
 	import PlateHistory from '#lib/components/PlateHistory.svelte';
 	import NotPrintingGroup from '#lib/components/NotPrintingGroup.svelte';
 	import PlanView from '#lib/components/PlanView.svelte';
+	import PlanNextUp from '#lib/components/PlanNextUp.svelte';
+	import { createPlanLive } from '#lib/components/plan-live.svelte.ts';
 
 	const ctx = getBuildCtx();
 
@@ -38,6 +40,8 @@
 	let ovView = $state<View | null>(null);
 	const planOffered = $derived(ctx.view.build.kind === 'build' && !!ctx.view.planPrinters?.length);
 	const curView = $derived<View>(planOffered ? (ovView ?? viewChoice) : 'parts');
+	// One live plan for the Plan view, the "Next up" strip and the "Next on" chips, so they never disagree.
+	const live = createPlanLive(() => planOffered);
 
 	let role = $state('all');
 	// Planned-printer filter: 'all', 'none' (plates nobody planned) or a workspace printer id.
@@ -189,6 +193,12 @@
 	let histOpen = $state<Record<string, boolean>>({});
 	const histCount = (key: string) =>
 		ctx.view.runs.filter((r) => String(r.plateNumber) === key).length;
+	// "Next up" plate link: the same scroll-and-flash as an Activity #plate-N link.
+	function jumpToPlate(n: number) {
+		const h = `#plate-${n}`;
+		if (location.hash === h) void followHash();
+		else location.hash = h;
+	}
 	const pickRole = (k: string) => {
 		role = k;
 		ovRole = null;
@@ -240,8 +250,18 @@
 {/if}
 
 {#if curView === 'plan'}
-	<PlanView />
+	<PlanView {live} />
 {:else}
+	{#if planOffered}
+		<PlanNextUp
+			{live}
+			onplate={jumpToPlate}
+			onmore={() => {
+				viewChoice = 'plan';
+				ovView = null;
+			}}
+		/>
+	{/if}
 	<PrintToolbar
 		printer={activePrinter}
 		onprinter={(v) => (printerFilter = v)}
@@ -271,6 +291,11 @@
 				<div class="group-head">
 					<h2>{g.title}</h2>
 					<span class="meta num">{g.meta}</span>
+					{#if curBy === 'plate' && planOffered && live.nextOn.has(Number(g.key))}
+						<span class="next-chip" data-testid="plate-next-chip"
+							>Next on {live.nextOn.get(Number(g.key))}</span
+						>
+					{/if}
 					{#if curBy === 'plate'}
 						{@render startFor(g.key)}
 					{/if}
@@ -300,6 +325,15 @@
 {/if}
 
 <style>
+	.next-chip {
+		font-size: var(--fs-xs);
+		font-weight: 600;
+		color: var(--ink);
+		border: 1px solid var(--line);
+		border-radius: var(--r-pill);
+		padding: 0 var(--sp-4);
+		white-space: nowrap;
+	}
 	.print-view-seg {
 		margin: var(--sp-6) 0;
 		width: min(100%, 300px);

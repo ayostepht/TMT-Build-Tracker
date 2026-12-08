@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { applyPlan, pinPlanned } from '#lib/client/api.ts';
-	import { printerStoreFor } from '#lib/client/printer-store.svelte.ts';
-	import { planInputs } from '#lib/domain/plan-input.ts';
-	import type { PlanResult, PlanRow } from '#lib/domain/planner.ts';
+	import type { PlanRow } from '#lib/domain/planner.ts';
 	import { printersHrefFor } from '#lib/workspace-links.ts';
 	import { getBuildCtx } from './build-context.svelte.ts';
+	import type { PlanLive } from './plan-live.svelte.ts';
 	import PlanSheet from './PlanSheet.svelte';
 	import StartOnPrinter from './StartOnPrinter.svelte';
 	import {
@@ -14,12 +13,6 @@
 		clockLabel,
 		dateLabel,
 		durLabel,
-		inputPrinters,
-		inZone,
-		localZone,
-		planJobs,
-		planStable,
-		printerNow,
 		startTarget,
 		whenLabel
 	} from './plan-view.ts';
@@ -35,49 +28,16 @@
 	 * `plan-row`, `plan-start`, `plan-pin`, `plan-move`, `plan-accept`, `plan-projected`, `plan-cant`,
 	 * `plan-beyond`, `plan-lanes`, `plan-full`.
 	 */
+	let { live }: { live: PlanLive } = $props();
 	const ctx = getBuildCtx();
-	const store = printerStoreFor(ctx, ctx.view.build.organizationId, ctx.view.build.id);
-	$effect(() => store.acquire());
-
-	// A minute tick re-plans; the planner clock is rounded to the minute so the view does not shimmer.
-	let tick = $state(Math.floor(Date.now() / 60_000) * 60_000);
-	$effect(() => {
-		const t = setInterval(() => (tick = Math.floor(Date.now() / 60_000) * 60_000), 60_000);
-		return () => clearInterval(t);
-	});
-	const tz = localZone();
-
-	const inputs = $derived(
-		planInputs(ctx.view, inputPrinters(store.printers, tick), {
-			now: tick,
-			jobs: planJobs(store.jobs, store.printers, ctx.id)
-		})
-	);
-	const zoned = $derived(inZone(inputs.printers, tz));
-	const jobs = $derived(planJobs(store.jobs, store.printers, ctx.id));
-	// What is on screen, kept so a re-plan that is not clearly better leaves the order alone.
-	let shown: PlanResult | null = null;
-	const plan = $derived.by(() => {
-		const r = planStable(inputs.units, zoned, { now: tick }, shown);
-		shown = r;
-		return r;
-	});
-
-	const cards = $derived(
-		plan.lanes.map((lane) => {
-			const pub = store.printers.find((p) => p.id === lane.printerId)!;
-			const pl = inputs.printers.find((p) => p.id === lane.printerId)!;
-			const state = printerNow(pub, pl, tick, jobs, tz);
-			const first = lane.rows[0];
-			return {
-				lane,
-				pub,
-				pl,
-				state,
-				canStart: state.freeNow && !!first && first.start <= tick + 60_000
-			};
-		})
-	);
+	const store = $derived(live.store);
+	const tz = $derived(live.tz);
+	const tick = $derived(live.tick);
+	const inputs = $derived(live.inputs);
+	const plan = $derived(live.plan);
+	const cards = $derived(live.cards);
+	const changes = $derived(live.changes);
+	let showChanges = $state(false);
 	const toAccept = $derived(acceptAssignments(plan, ctx.view));
 	const anyRows = $derived(plan.lanes.some((l) => l.rows.length));
 	const plateOf = (n: number) => ctx.view.plates.find((p) => p.number === n);
@@ -99,6 +59,18 @@
 		await ctx.act(() => applyPlan(ctx.id, toAccept));
 		busy = false;
 	}
+	async function acceptChanges() {
+		if (busy || !changes.length) return;
+		busy = true;
+		await ctx.act(() =>
+			applyPlan(
+				ctx.id,
+				changes.map((c) => ({ plate: c.plate, printerId: c.toId }))
+			)
+		);
+		busy = false;
+	}
+	const printerName = (id: string) => store.printers.find((p) => p.id === id)?.name ?? 'a printer';
 	async function pin(row: PlanRow, printerId: string, on: boolean) {
 		if (busy) return;
 		busy = true;
@@ -171,6 +143,40 @@
 				Add one on the <a href={printersHref}>Printers page</a>.{/if}
 		</p>
 	{:else}
+		{#if changes.length}
+			<div class="plv-changed" data-testid="plan-changed" role="status">
+				<p class="plv-changed-t">
+					The plan has changed since it was accepted: {changes.length} plate{changes.length === 1
+						? ''
+						: 's'} would move.
+				</p>
+				<div class="plv-acts">
+					<button
+						class="btn sm ghost"
+						type="button"
+						data-testid="plan-changed-show"
+						aria-expanded={showChanges}
+						onclick={() => (showChanges = !showChanges)}>{showChanges ? 'Hide' : 'Show'}</button
+					>
+					{#if ctx.canEdit && ctx.view.build.kind === 'build'}
+						<button
+							class="btn sm primary"
+							type="button"
+							data-testid="plan-changed-accept"
+							disabled={busy}
+							onclick={acceptChanges}>Accept the new plan</button
+						>
+					{/if}
+				</div>
+				{#if showChanges}
+					<ul class="plv-changed-list" data-testid="plan-changed-list">
+						{#each changes as c (c.plate)}
+							<li>Plate {c.plate}: {printerName(c.fromId)} to {c.toName}</li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
+		{/if}
 		<div class="plv-bar">
 			<p class="plv-proj" data-testid="plan-projected">
 				{#if plan.projectedFinish != null}
@@ -424,6 +430,26 @@
 	.plv-proj {
 		margin: 0;
 		font-size: var(--fs-base);
+	}
+	.plv-changed {
+		display: grid;
+		gap: var(--sp-4);
+		padding: var(--sp-6) var(--sp-8);
+		border: 1px solid var(--line);
+		border-left: 4px solid var(--plan-bar-edge);
+		border-radius: var(--r-xl);
+		background: var(--card);
+	}
+	.plv-changed-t {
+		margin: 0;
+		font-size: var(--fs-base);
+	}
+	.plv-changed-list {
+		margin: 0;
+		padding-left: var(--sp-9);
+		font-size: var(--fs-sm);
+		display: grid;
+		gap: var(--sp-2);
 	}
 	.plv-cards {
 		display: grid;

@@ -168,3 +168,75 @@ test('a viewer sees the plan read-only and the API refuses their write', async (
 		await v.context.close();
 	}
 });
+
+test('the Parts view shows "Next up" from the plan: a Start button, a link to the plate, "+N more", and a chip on the plate', async ({
+	page
+}) => {
+	test.setTimeout(150_000);
+	const { buildId, a, b } = await setup(page, 'plannext');
+	const org = await orgOf(page, buildId);
+	await addManual(page, org, `Charlie ${Date.now().toString(36)}`);
+	await page.goto(`/builds/${buildId}/print`);
+	await settled(page);
+
+	const strip = page.getByTestId('next-up');
+	await expect(strip).toBeVisible();
+	await expect(page.getByTestId('next-up-row')).toHaveCount(2);
+	await expect(strip).toContainText(/start now/);
+	await expect(page.getByTestId('next-up-more')).toContainText('+1 more printer');
+	await expect(page.getByTestId('plate-next-chip').first()).toContainText(/Next on /);
+
+	// The same plate as the Plan view's first row for that printer.
+	const first = page.getByTestId('next-up-row').first();
+	const plate = await first.getByTestId('next-up-plate').getAttribute('data-plate');
+	await first.getByTestId('next-up-plate').click();
+	await expect(page.locator(`#plate-${plate}`)).toBeInViewport();
+
+	// Start… opens the printer question; "+N more" opens the Plan view.
+	await first.getByTestId('next-up-start').click();
+	await expect(page.getByTestId('where-printing')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.getByTestId('next-up-more').click();
+	await expect(page.getByTestId('plan-view')).toBeVisible();
+	await expect(page.getByTestId('next-up')).toHaveCount(0);
+	void a;
+	void b;
+});
+
+test('"The plan has changed" shows when an accepted plate would now go elsewhere, Accept the new plan clears it, pinned plates never count', async ({
+	page
+}) => {
+	test.setTimeout(150_000);
+	const { buildId, idA, idB } = await setup(page, 'planchanged');
+	const apply = async (assignments: { plate: number; printerId: string }[]) => {
+		const r = await page.request.post(`/api/builds/${buildId}/plan/apply`, {
+			data: { assignments },
+			headers: { origin: originOf(page) }
+		});
+		expect(r.ok()).toBe(true);
+	};
+	// Everything accepted on the slower printer: the live plan would move some of it to the faster one.
+	await apply([1, 2, 3].map((plate) => ({ plate, printerId: idB })));
+	await page.goto(`/builds/${buildId}/print`);
+	await settled(page);
+	await expect(page.getByTestId('next-up-changed')).toBeVisible();
+	await page.getByTestId('print-view-plan').click();
+	const note = page.getByTestId('plan-changed');
+	await expect(note).toContainText('The plan has changed since it was accepted');
+	await page.getByTestId('plan-changed-show').click();
+	await expect(page.getByTestId('plan-changed-list')).toContainText(/Plate \d+: .* to /);
+	await page.getByTestId('plan-changed-accept').click();
+	await expect(note).toHaveCount(0);
+
+	// Pinned plates never count as a change.
+	const pin = await page.request.put(`/api/builds/${buildId}/plan/assign`, {
+		data: { plates: [1, 2, 3], printerId: idB, pinned: true },
+		headers: { origin: originOf(page) }
+	});
+	expect(pin.ok()).toBe(true);
+	await page.reload();
+	await settled(page);
+	await expect(page.getByTestId('plan-view')).toBeVisible();
+	await expect(page.getByTestId('plan-changed')).toHaveCount(0);
+	void idA;
+});

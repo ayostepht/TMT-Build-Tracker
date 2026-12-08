@@ -139,6 +139,38 @@ export function acceptAssignments(
 	return out;
 }
 
+export interface PlanChange {
+	plate: number;
+	/** Printer the plate was accepted for. */
+	fromId: string;
+	toId: string;
+	toName: string;
+}
+
+/**
+ * Plates whose accepted printer (unpinned) differs from the printer the live plan now puts them on.
+ * Only the printer counts, never timing; pinned, printed and printing plates and plates nobody accepted a
+ * printer for are left out. Pass a plan from `planStable` so small score changes do not flip it.
+ */
+export function planChanges(plan: PlanResult, view: BuildView): PlanChange[] {
+	const name = new Map(plan.lanes.map((l) => [l.printerId, l.name]));
+	const status = (s: string) => view.state[s]?.status;
+	const out: PlanChange[] = [];
+	for (const a of acceptAssignments(plan, view)) {
+		const pl = plateOf(view, a.plate);
+		if (!pl?.plannedPrinterId || pl.plannedPinned) continue;
+		if (pl.parts.some((s) => status(s) === 'Printing')) continue;
+		if (pl.parts.length && pl.parts.every((s) => status(s) === 'Printed')) continue;
+		out.push({
+			plate: a.plate,
+			fromId: pl.plannedPrinterId,
+			toId: a.printerId,
+			toName: name.get(a.printerId) ?? 'another printer'
+		});
+	}
+	return out;
+}
+
 /** The parts a "Start…" on a plan row would start (what the plate's own Printing control would). */
 export function startTarget(
 	view: BuildView,

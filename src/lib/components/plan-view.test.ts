@@ -6,6 +6,7 @@ import { makeView } from '#lib/domain/fixtures.ts';
 import {
 	acceptAssignments,
 	inputPrinters,
+	planChanges,
 	inZone,
 	clockLabel,
 	planJobs,
@@ -232,5 +233,42 @@ describe('row times and reasons agree', () => {
 		// the row's done text (without changeover) is that same instant
 		expect(whenLabel(row.end, now, viewer)).toContain(clockLabel(row.end, viewer));
 		expect(row.freeAt - row.end).toBe(600_000);
+	});
+});
+
+describe('planChanges', () => {
+	const view = makeView();
+	const p = view.plates.slice(0, 3).map((x) => x.number);
+	const plan = planPrints(
+		p.map((n) => unit(n, { a: H, b: H })),
+		[printer('a'), printer('b')],
+		{ now: NOW }
+	);
+	const target = new Map(plan.lanes.flatMap((l) => l.rows.map((r) => [r.plate, l.printerId])));
+	const other = (n: number) => (target.get(n) === 'a' ? 'b' : 'a');
+	const planned = (over: Record<number, object>) => ({
+		...view,
+		plates: view.plates.map((pl) => (over[pl.number] ? { ...pl, ...over[pl.number] } : pl))
+	});
+
+	it('lists unpinned accepted plates the plan now puts elsewhere, by printer only', () => {
+		const v = planned({
+			[p[0]]: { plannedPrinterId: other(p[0]) },
+			[p[1]]: { plannedPrinterId: target.get(p[1]) }
+		});
+		const c = planChanges(plan, v);
+		expect(c.map((x) => x.plate)).toEqual([p[0]]);
+		expect(c[0]).toMatchObject({ fromId: other(p[0]), toId: target.get(p[0]) });
+	});
+	it('ignores pinned plates, plates nobody accepted and printed or printing plates', () => {
+		const v = planned({
+			[p[0]]: { plannedPrinterId: other(p[0]), plannedPinned: true },
+			[p[2]]: { plannedPrinterId: null }
+		});
+		expect(planChanges(plan, v)).toEqual([]);
+		const slug = view.plates.find((x) => x.number === p[1])!.parts[0];
+		const busy = planned({ [p[1]]: { plannedPrinterId: other(p[1]) } });
+		busy.state = { ...busy.state, [slug]: { ...busy.state[slug], status: 'Printing' } };
+		expect(planChanges(plan, busy)).toEqual([]);
 	});
 });
