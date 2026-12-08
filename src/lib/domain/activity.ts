@@ -114,7 +114,7 @@ function describeKind(a: ActivityItem, view: Names): string {
 		Array.isArray(slugs) && slugs.length ? list(slugs.map((s) => part(s))) : 'some parts';
 	const fil = (role: unknown) => {
 		const f = view.filaments.find((x) => x.key === role);
-		return f ? clean(filamentLabel(f)) : (str(role) ?? 'a filament');
+		return f ? clean(filamentLabel(f)) : clean(str(role) ?? 'a filament');
 	};
 
 	switch (a.kind) {

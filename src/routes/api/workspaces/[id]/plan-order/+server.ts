@@ -1,6 +1,7 @@
 import { ApiError, requireEditor } from '#lib/server/access.ts';
 import { readJson, requireUserId, respond } from '#lib/server/api.ts';
 import { buildRows } from '#lib/server/builds/list.ts';
+import { clearPlanUnitsCache } from '#lib/server/builds/plan-units.ts';
 import { getDb } from '#lib/server/db/index.ts';
 import {
 	getPlannerBuildOrder,
@@ -33,8 +34,11 @@ export const PUT: RequestHandler = (event) =>
 			throw new ApiError(400, `order must be a list of at most ${MAX_BUILD_ORDER} build ids`);
 		const known = new Set(buildRows(db, [org]).map((r) => r.id));
 		const sent = [...new Set(raw as string[])].filter((id) => known.has(id));
-		const order = [...sent, ...getPlannerBuildOrder(db, org).filter((id) => !sent.includes(id))];
+		// Saved ids of builds that no longer exist are pruned here, so they never crowd out real ones.
+		const kept = getPlannerBuildOrder(db, org).filter((id) => known.has(id) && !sent.includes(id));
+		const order = [...sent, ...kept].slice(0, MAX_BUILD_ORDER);
 		setPlannerBuildOrder(db, org, order);
+		clearPlanUnitsCache(org);
 		emitPrinterEvent(org, { type: 'config', printerId: '' });
 		return { order };
 	});

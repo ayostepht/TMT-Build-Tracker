@@ -17,7 +17,7 @@ import {
 import { templateSeeds } from '#lib/server/seed/index.ts';
 import { seedTemplates } from '#lib/server/seed/run.ts';
 import { createBuild } from '#lib/server/builds/create.ts';
-import { orderBuilds } from '#lib/server/builds/plan-units.ts';
+import { clearPlanUnitsCache, orderBuilds } from '#lib/server/builds/plan-units.ts';
 import { buildRows } from '#lib/server/builds/list.ts';
 import {
 	getPlannerBuildOrder,
@@ -163,12 +163,14 @@ describe('GET /api/workspaces/[id]/plan-units', () => {
 				createdAt: new Date(Date.UTC(2026, 1, 1))
 			})
 			.run();
+		clearPlanUnitsCache(); // answers are memoised for a few seconds
 		const rows = buildRows(db, ['org1']).filter((r) => !r.finished);
 		expect(orderBuilds(db, 'org1', rows).map((r) => r.id)).toEqual([ids.C, ids.A, ids.B]);
 		let r = await json(UNITS(ev('owner', 'org1', undefined, `?exclude=${ids.A}`)));
 		expect(r.selfPriority).toBe(1);
 		expect(r.order.map((o: { id: string }) => o.id)).toEqual([ids.C, ids.A, ids.B]);
 		setPlannerBuildOrder(db, 'org1', [ids.B, ids.C]);
+		clearPlanUnitsCache();
 		r = await json(UNITS(ev('owner', 'org1', undefined, `?exclude=${ids.A}`)));
 		expect(r.order.map((o: { id: string }) => o.id)).toEqual([ids.B, ids.C, ids.A]);
 		expect(r.selfPriority).toBe(2);
@@ -248,5 +250,31 @@ describe('caps', () => {
 		expect(others.size).toBe(10);
 		expect(others.has(made[11])).toBe(false);
 		expect(r.order).toHaveLength(11); // the 10 others and this build
+	});
+});
+
+describe('order pruning and the memo', () => {
+	it('prunes saved ids of deleted builds and returns exactly what is stored', async () => {
+		const db = getDb();
+		setPlannerBuildOrder(db, 'org1', ['gone1', ids.B, 'gone2', ids.C]);
+		const r = await json(ORDER(ev('owner', 'org1', { order: [ids.A] })));
+		expect(r.order).toEqual([ids.A, ids.B, ids.C]);
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual(r.order);
+	});
+	it('caps the stored list at 200 even when many saved ids are real', async () => {
+		const r = await json(ORDER(ev('owner', 'org1', { order: [ids.C] })));
+		expect(r.order.length).toBeLessThanOrEqual(200);
+		expect(getPlannerBuildOrder(getDb(), 'org1')).toEqual(r.order);
+	});
+	it('reuses an answer for a few seconds and the order PUT clears it', async () => {
+		clearPlanUnitsCache();
+		const q = `?exclude=${ids.A}`;
+		const first = await json(UNITS(ev('owner', 'org1', undefined, q)));
+		setPlannerBuildOrder(getDb(), 'org1', [ids.C, ids.B, ids.A]); // behind the cache's back
+		const again = await json(UNITS(ev('owner', 'org1', undefined, q)));
+		expect(again.order).toEqual(first.order);
+		await ORDER(ev('owner', 'org1', { order: [ids.C, ids.B, ids.A] }));
+		const fresh = await json(UNITS(ev('owner', 'org1', undefined, q)));
+		expect(fresh.order.map((o: { id: string }) => o.id)).toEqual([ids.C, ids.B, ids.A]);
 	});
 });

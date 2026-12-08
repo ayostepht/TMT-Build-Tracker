@@ -1,6 +1,6 @@
 import { requireMember } from '#lib/server/access.ts';
 import { requireUserId, respond } from '#lib/server/api.ts';
-import { workspacePlanUnits } from '#lib/server/builds/plan-units.ts';
+import { workspacePlanUnitsCached } from '#lib/server/builds/plan-units.ts';
 import { getDb } from '#lib/server/db/index.ts';
 import type { RequestHandler } from './$types';
 
@@ -17,5 +17,5 @@ export const GET: RequestHandler = (event) =>
 		const userId = requireUserId(event);
 		requireMember(db, event.params.id, userId);
 		const exclude = event.url.searchParams.get('exclude');
-		return workspacePlanUnits(db, event.params.id, userId, exclude || null, Date.now());
+		return workspacePlanUnitsCached(db, event.params.id, userId, exclude || null, Date.now());
 	});

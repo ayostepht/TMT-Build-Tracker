@@ -70,8 +70,26 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 	}
 	let others = $state<Others | null>(null);
 	let fetchSeq = 0;
+	let inFlight = false;
+	let again = false;
+	/** One request at a time: a call made while one is out runs once more when it returns. */
 	async function loadOthers() {
 		if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+		if (inFlight) {
+			again = true;
+			return;
+		}
+		inFlight = true;
+		try {
+			do {
+				again = false;
+				await fetchOthers();
+			} while (again);
+		} finally {
+			inFlight = false;
+		}
+	}
+	async function fetchOthers() {
 		const org = ctx.view.build.organizationId;
 		const id = ctx.view.build.id;
 		const my = ++fetchSeq;
@@ -90,7 +108,8 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 		void store.printers;
 		void store.jobs;
 		clearTimeout(reloadTimer);
-		reloadTimer = setTimeout(() => void loadOthers(), 400);
+		// Printer events come in bursts and the answer is cached on the server for a few seconds anyway.
+		reloadTimer = setTimeout(() => void loadOthers(), 3000);
 		return () => clearTimeout(reloadTimer);
 	});
 	$effect(() => {

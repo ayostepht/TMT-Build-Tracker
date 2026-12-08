@@ -185,3 +185,34 @@ export function workspacePlanUnits(
 	}
 	return { units, selfPriority: selfPriority ?? order.length, order, truncated, stock };
 }
+
+/**
+ * A short memo of `workspacePlanUnits` per workspace and excluded build. One answer costs a parts query per
+ * build plus up to 25 view loads and `planInputs` runs, and every open Plan view asks again on each printer
+ * event, so answers are reused for PLAN_UNITS_TTL_MS. There is no hook from build mutations: a change to
+ * another build shows up within the TTL (the client also refetches every few minutes). Saving the order
+ * clears the workspace's entries at once. Access is checked by the route before it gets here, and every
+ * member sees the same answer.
+ */
+export const PLAN_UNITS_TTL_MS = 5000;
+const memo = new Map<string, { at: number; value: WorkspacePlanUnits }>();
+
+export function clearPlanUnitsCache(orgId?: string): void {
+	for (const k of [...memo.keys()]) if (!orgId || k.startsWith(`${orgId}\u0001`)) memo.delete(k);
+}
+
+export function workspacePlanUnitsCached(
+	db: Db,
+	orgId: string,
+	userId: string,
+	excludeId: string | null,
+	now: number
+): WorkspacePlanUnits {
+	const key = `${orgId}\u0001${excludeId ?? ''}`;
+	const hit = memo.get(key);
+	if (hit && now - hit.at >= 0 && now - hit.at < PLAN_UNITS_TTL_MS) return hit.value;
+	const value = workspacePlanUnits(db, orgId, userId, excludeId, now);
+	if (memo.size > 200) memo.clear(); // bounded: a few workspaces times their builds
+	memo.set(key, { at: now, value });
+	return value;
+}
