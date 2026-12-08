@@ -322,6 +322,11 @@ function describeKind(a: ActivityItem, view: Names): string {
 			if (p.cleared === true || !printer) return `${who} cleared the planned printer of ${what}`;
 			return `${who} planned ${what} for ${printer}`;
 		}
+		case 'plan.apply': {
+			const n = num(p.count) ?? 0;
+			const where = strList(p.printers);
+			return `${who} accepted the plan for ${n} plate${n === 1 ? '' : 's'}${where.length ? ` (${list(where)})` : ''}`;
+		}
 		case 'plan.time': {
 			const n = num(p.plate);
 			const label = n !== null ? plateRef(n) : 'a plate';

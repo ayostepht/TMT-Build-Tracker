@@ -17,6 +17,7 @@
 	import PrintToolbar from '#lib/components/PrintToolbar.svelte';
 	import PlateHistory from '#lib/components/PlateHistory.svelte';
 	import NotPrintingGroup from '#lib/components/NotPrintingGroup.svelte';
+	import PlanView from '#lib/components/PlanView.svelte';
 
 	const ctx = getBuildCtx();
 
@@ -30,6 +31,13 @@
 	});
 	type By = 'role' | 'section' | 'plate';
 	const KEY = `tmt-ui:${ctx.id}`;
+
+	// "Parts | Plan": the Plan view is only offered on builds of a workspace that has printers.
+	type View = 'parts' | 'plan';
+	let viewChoice = $state<View>('parts');
+	let ovView = $state<View | null>(null);
+	const planOffered = $derived(ctx.view.build.kind === 'build' && !!ctx.view.planPrinters?.length);
+	const curView = $derived<View>(planOffered ? (ovView ?? viewChoice) : 'parts');
 
 	let role = $state('all');
 	// Planned-printer filter: 'all', 'none' (plates nobody planned) or a workspace printer id.
@@ -48,6 +56,7 @@
 		const u = JSON.parse(localStorage.getItem(KEY) ?? '{}');
 		if (typeof u.role === 'string') role = u.role;
 		if (typeof u.printer === 'string') printerFilter = u.printer;
+		if (u.view === 'plan') viewChoice = 'plan';
 		if (typeof u.hide === 'boolean') hideChoice = u.hide;
 		if (['role', 'section', 'plate'].includes(u.group)) by = u.group;
 	} catch {
@@ -81,6 +90,7 @@
 			if (!/^\d+$/.test(slug) || !ctx.view.plates.some((p) => String(p.number) === slug)) return;
 			ovBy = 'plate';
 		} else if (!ctx.view.parts.some((p) => p.slug === slug)) return;
+		ovView = 'parts';
 		ovRole = 'all';
 		ovHide = false;
 		flash = null;
@@ -108,7 +118,8 @@
 			role,
 			hide: hideChoice ?? undefined,
 			group: by,
-			printer: printerFilter === 'all' ? undefined : printerFilter
+			printer: printerFilter === 'all' ? undefined : printerFilter,
+			view: viewChoice === 'plan' ? 'plan' : undefined
 		});
 		try {
 			localStorage.setItem(KEY, v);
@@ -205,58 +216,94 @@
 
 <PrinterHint />
 
-<PrintToolbar
-	printer={activePrinter}
-	onprinter={(v) => (printerFilter = v)}
-	role={activeRole}
-	hide={curHide}
-	by={curBy}
-	onrole={pickRole}
-	onhide={(v) => {
-		hideChoice = v;
-		ovHide = null;
-		justPrinted.clear();
-	}}
-	onby={(v) => {
-		by = v;
-		ovBy = null;
-	}}
-/>
-
-<div>
-	{#each groups as g, gi (g.key)}
-		<section
-			class="group"
-			class:flash={flash !== null && flash === `plate-${g.key}`}
-			id={curBy === 'plate' && /^\d+$/.test(g.key) ? `plate-${g.key}` : undefined}
-			style="margin-bottom:var(--sp-7)"
+{#if planOffered}
+	<div class="ds-seg print-view-seg" role="group" aria-label="Print view">
+		<button
+			type="button"
+			data-testid="print-view-parts"
+			aria-pressed={curView === 'parts'}
+			onclick={() => {
+				viewChoice = 'parts';
+				ovView = null;
+			}}>Parts</button
 		>
-			<div class="group-head">
-				<h2>{g.title}</h2>
-				<span class="meta num">{g.meta}</span>
-				{#if curBy === 'plate'}
-					{@render startFor(g.key)}
-				{/if}
-			</div>
-			{#if curBy === 'plate' && /^\d+$/.test(g.key) && histOpen[g.key] && histCount(g.key)}
-				<PlateHistory plateNumber={Number(g.key)} />
-			{/if}
-			<div class="rows">
-				{#each g.parts as p (p.slug)}
-					<PartRow
-						part={p}
-						plateNumber={curBy === 'plate' && /^\d+$/.test(g.key) ? Number(g.key) : null}
-						anchor={!seenBefore(gi, p.slug)}
-						focus={flash === `part-${p.slug}` && !seenBefore(gi, p.slug)}
-						justNow={curHide && justPrinted.has(p.slug)}
-						plateHeader={curBy === 'plate'}
-					/>
-				{/each}
-			</div>
-		</section>
-	{:else}
-		<div class="empty">Nothing left to show here. Everything in this filter is printed.</div>
-	{/each}
-</div>
+		<button
+			type="button"
+			data-testid="print-view-plan"
+			aria-pressed={curView === 'plan'}
+			onclick={() => {
+				viewChoice = 'plan';
+				ovView = null;
+			}}>Plan</button
+		>
+	</div>
+{/if}
 
-<NotPrintingGroup />
+{#if curView === 'plan'}
+	<PlanView />
+{:else}
+	<PrintToolbar
+		printer={activePrinter}
+		onprinter={(v) => (printerFilter = v)}
+		role={activeRole}
+		hide={curHide}
+		by={curBy}
+		onrole={pickRole}
+		onhide={(v) => {
+			hideChoice = v;
+			ovHide = null;
+			justPrinted.clear();
+		}}
+		onby={(v) => {
+			by = v;
+			ovBy = null;
+		}}
+	/>
+
+	<div>
+		{#each groups as g, gi (g.key)}
+			<section
+				class="group"
+				class:flash={flash !== null && flash === `plate-${g.key}`}
+				id={curBy === 'plate' && /^\d+$/.test(g.key) ? `plate-${g.key}` : undefined}
+				style="margin-bottom:var(--sp-7)"
+			>
+				<div class="group-head">
+					<h2>{g.title}</h2>
+					<span class="meta num">{g.meta}</span>
+					{#if curBy === 'plate'}
+						{@render startFor(g.key)}
+					{/if}
+				</div>
+				{#if curBy === 'plate' && /^\d+$/.test(g.key) && histOpen[g.key] && histCount(g.key)}
+					<PlateHistory plateNumber={Number(g.key)} />
+				{/if}
+				<div class="rows">
+					{#each g.parts as p (p.slug)}
+						<PartRow
+							part={p}
+							plateNumber={curBy === 'plate' && /^\d+$/.test(g.key) ? Number(g.key) : null}
+							anchor={!seenBefore(gi, p.slug)}
+							focus={flash === `part-${p.slug}` && !seenBefore(gi, p.slug)}
+							justNow={curHide && justPrinted.has(p.slug)}
+							plateHeader={curBy === 'plate'}
+						/>
+					{/each}
+				</div>
+			</section>
+		{:else}
+			<div class="empty">Nothing left to show here. Everything in this filter is printed.</div>
+		{/each}
+	</div>
+
+	<NotPrintingGroup />
+{/if}
+
+<style>
+	.print-view-seg {
+		margin: var(--sp-6) 0;
+		width: min(100%, 300px);
+		justify-self: start;
+		align-self: flex-start;
+	}
+</style>

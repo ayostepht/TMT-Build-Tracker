@@ -28,7 +28,8 @@
 		confirm = true,
 		partial = false,
 		note = '',
-		comps = null
+		comps = null,
+		preselect = null
 	}: {
 		open?: boolean;
 		slugs: string[];
@@ -53,6 +54,8 @@
 		 * them, and the printer's job is linked to the part and those pieces only.
 		 */
 		comps?: number[] | null;
+		/** Printer to preselect instead of the plate's planned one (the Plan view's printer card). */
+		preselect?: string | null;
 	} = $props();
 	const ctx = getBuildCtx();
 	const store = printerStoreFor(ctx, ctx.view.build.organizationId, ctx.view.build.id);
@@ -60,9 +63,11 @@
 	const list = $derived(store.printers.filter((p) => p.enabled));
 	// The plate's planned printer (Print planner) is preselected when it is in the list; still a choice.
 	const plannedId = $derived(
-		(plateNumber != null
-			? ctx.view.plates.find((p) => p.number === plateNumber)?.plannedPrinterId
-			: null) ?? null
+		preselect ??
+			(plateNumber != null
+				? ctx.view.plates.find((p) => p.number === plateNumber)?.plannedPrinterId
+				: null) ??
+			null
 	);
 
 	async function go(printerId: string, printerName: string, which: string[], some: boolean) {

@@ -874,6 +874,14 @@ export const setPrinter = (
 export const assignPlanned = (id: string, plates: number[], printerId: string | null) =>
 	call('PUT', `${b(id)}/plan/assign`, { plates, printerId });
 
+/** Accept the planner's proposal: the planned printer of each listed plate (pinned plates stay). One activity row. */
+export const applyPlan = (id: string, assignments: { plate: number; printerId: string }[]) =>
+	call('POST', `${b(id)}/plan/apply`, { assignments });
+
+/** Pin plates to a printer (the planner may not move them), or unpin with `pinned: false`. */
+export const pinPlanned = (id: string, plates: number[], printerId: string, pinned = true) =>
+	call('PUT', `${b(id)}/plan/assign`, { plates, printerId, pinned });
+
 /** Type a plate's time (seconds) and/or grams on one workspace printer; `seconds: null` clears it. Allowed while printing. */
 export const setPrinterTime = (
 	id: string,

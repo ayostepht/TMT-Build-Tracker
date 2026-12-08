@@ -1,0 +1,251 @@
+/**
+ * The Plan view's pure helpers (print planner Phase 3c): printers and jobs of the client store into
+ * planner inputs, the "keep the order already shown" hysteresis (docs/dev/plans/print-planner.md 4.5),
+ * the accept-plan assignments and the wording of times. No Svelte, DOM or network.
+ */
+import { fmtHM } from '#lib/domain/format.ts';
+import type { PlanInputPrinter, PlanJob } from '#lib/domain/plan-input.ts';
+import {
+	planPrints,
+	type PlanResult,
+	type PlanRow,
+	type PlanUnit,
+	type PlannerPrinter
+} from '#lib/domain/planner.ts';
+import { dayKeyIn, firstAttended } from '#lib/domain/schedule-windows.ts';
+import type { BuildView, Plate } from '#lib/domain/types.ts';
+import type { PrinterJobView, PrinterPublic } from '#lib/printers/status.ts';
+
+/** Score differences below this keep the plan already shown. */
+export const HYSTERESIS_MS = 5 * 60_000;
+/** A printer that reports "printing" without a time left is held this long. */
+const UNKNOWN_BUSY_MS = 30 * 60_000;
+/** The desktop lanes show this many days. */
+export const AXIS_DAYS = 7;
+
+const printing = (p: PrinterPublic) =>
+	p.status?.state === 'printing' || p.status?.state === 'paused';
+
+/** Enabled workspace printers as the planner wants them (bed, slots and TPU from the catalog; the schedule wins). */
+export function inputPrinters(printers: readonly PrinterPublic[], now: number): PlanInputPrinter[] {
+	return printers
+		.filter((p) => p.enabled)
+		.map((p) => {
+			const d = p.planner?.defaults;
+			const rem = p.status?.remainingSec;
+			return {
+				id: p.id,
+				name: p.name,
+				catalogId: p.catalogId,
+				schedule: p.planner?.schedule ?? null,
+				bed: d?.bed ? { bedX: d.bed.x, bedY: d.bed.y } : null,
+				slots: d?.slots ?? null,
+				tpu: d?.tpuDefault ?? null,
+				busyUntil: printing(p)
+					? now + (typeof rem === 'number' && Number.isFinite(rem) ? rem * 1000 : UNKNOWN_BUSY_MS)
+					: null
+			};
+		});
+}
+
+/** This build's running jobs, with the printer's time left. */
+export function planJobs(
+	jobs: readonly PrinterJobView[],
+	printers: readonly PrinterPublic[],
+	buildId: string
+): PlanJob[] {
+	return jobs
+		.filter(
+			(j) =>
+				j.buildId === buildId &&
+				j.plateNumber != null &&
+				(j.status === 'printing' || j.status === 'paused')
+		)
+		.map((j) => {
+			const rem = printers.find((p) => p.id === j.printerId)?.status?.remainingSec;
+			return {
+				printerId: j.printerId,
+				plate: j.plateNumber,
+				slugs: j.partSlugs ?? undefined,
+				remainingSec: typeof rem === 'number' && Number.isFinite(rem) ? rem : null
+			};
+		});
+}
+
+/** `unitKey -> printerId` of a plan. */
+export function assignmentsOf(plan: PlanResult): Map<string, string> {
+	const m = new Map<string, string>();
+	for (const l of plan.lanes) for (const r of l.rows) m.set(r.unitKey, l.printerId);
+	return m;
+}
+
+/** The lanes' printers and orders as one string: equal strings mean the same plan shape. */
+const shape = (plan: PlanResult) =>
+	plan.lanes.map((l) => `${l.printerId}=${l.rows.map((r) => r.unitKey).join(',')}`).join('|');
+
+/**
+ * Plan, but keep what is already shown when a fresh plan is not clearly better. The fresh plan is
+ * compared with the previous plan's printers and order re-timed for the new `now` (each unit pinned to
+ * the printer it was on): when both place the same units and finish within 5 minutes of each other, the
+ * re-timed previous plan wins. A component concern: `planPrints` itself stays a pure greedy.
+ */
+export function planStable(
+	units: readonly PlanUnit[],
+	printers: readonly PlannerPrinter[],
+	opts: { now: number; horizonMs?: number },
+	prev: PlanResult | null,
+	thresholdMs = HYSTERESIS_MS
+): PlanResult {
+	const fresh = planPrints(units, printers, opts);
+	if (!prev || shape(prev) === shape(fresh)) return fresh;
+	const before = assignmentsOf(prev);
+	const pinned = units.map((u) =>
+		u.pinned || !before.has(u.key) ? u : { ...u, pinned: before.get(u.key) }
+	);
+	const kept = planPrints(pinned, printers, opts);
+	const same =
+		kept.unplaced.length === fresh.unplaced.length &&
+		kept.beyondHorizon.length === fresh.beyondHorizon.length &&
+		Math.abs((kept.projectedFinish ?? opts.now) - (fresh.projectedFinish ?? opts.now)) <
+			thresholdMs;
+	return same && kept.complete === fresh.complete ? { ...kept } : fresh;
+}
+
+/** The plate a row belongs to, when it exists. */
+const plateOf = (view: BuildView, n: number): Plate | undefined =>
+	view.plates.find((p) => p.number === n);
+
+/**
+ * What "Accept plan" would write: one printer per plate (the printer of its earliest row), leaving out plates
+ * that are pinned and plates already planned there.
+ */
+export function acceptAssignments(
+	plan: PlanResult,
+	view: BuildView
+): { plate: number; printerId: string }[] {
+	const first = new Map<number, PlanRow & { printerId: string }>();
+	for (const l of plan.lanes)
+		for (const r of l.rows) {
+			const cur = first.get(r.plate);
+			if (!cur || r.start < cur.start) first.set(r.plate, { ...r, printerId: l.printerId });
+		}
+	const out: { plate: number; printerId: string }[] = [];
+	for (const [plate, r] of [...first].sort((a, b) => a[0] - b[0])) {
+		const pl = plateOf(view, plate);
+		if (!pl || pl.plannedPinned) continue;
+		if (pl.plannedPrinterId === r.printerId) continue;
+		out.push({ plate, printerId: r.printerId });
+	}
+	return out;
+}
+
+/** The parts a "Start…" on a plan row would start (what the plate's own Printing control would). */
+export function startTarget(
+	view: BuildView,
+	plate: Plate,
+	unitKey: string
+): { slugs: string[]; parts: { slug: string; name: string }[]; label: string } {
+	const status = (s: string) => view.state[s]?.status;
+	const idle = plate.parts.filter((s) => status(s) !== 'Printed' && status(s) !== 'Printing');
+	const nameOf = (s: string) => view.parts.find((p) => p.slug === s)?.name ?? s;
+	if (plate.perPartRuns) {
+		const bits = unitKey.split(':');
+		const slug = bits.length >= 3 && idle.includes(bits[1]) ? bits[1] : (idle[0] ?? '');
+		return {
+			slugs: slug ? [slug] : [],
+			parts: [],
+			label: slug ? `${nameOf(slug)} run, plate ${plate.number}` : `plate ${plate.number}`
+		};
+	}
+	return { slugs: idle, parts: [], label: `plate ${plate.number}` };
+}
+
+// ---- wording -------------------------------------------------------------------------------------
+
+export const localZone = (): string => {
+	try {
+		return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+	} catch {
+		return 'UTC';
+	}
+};
+
+const clock = (ms: number, tz: string) =>
+	new Intl.DateTimeFormat('en-GB', {
+		hour: '2-digit',
+		minute: '2-digit',
+		hour12: false,
+		timeZone: tz
+	}).format(ms);
+const dayOf = (ms: number, tz: string) =>
+	new Intl.DateTimeFormat('en-GB', {
+		weekday: 'short',
+		day: 'numeric',
+		month: 'short',
+		timeZone: tz
+	}).format(ms);
+
+/**
+ * "Today 18:10", "Wed 07:00", "Sat 19 Dec 07:00". Weekday names (never "Tomorrow") so a row reads the
+ * same as the planner's reasons ("fits Wed morning").
+ */
+export function whenLabel(ms: number, now: number, tz: string): string {
+	const d = dayKeyIn(ms, tz);
+	if (d === dayKeyIn(now, tz)) return `Today ${clock(ms, tz)}`;
+	if (ms - now < 6 * 86400_000)
+		return `${new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: tz }).format(ms)} ${clock(ms, tz)}`;
+	return `${dayOf(ms, tz)} ${clock(ms, tz)}`;
+}
+
+/** The planner's printers with every clock time in their reasons worded in the viewer's zone, not the schedule's. */
+export const inZone = (printers: readonly PlannerPrinter[], tz: string): PlannerPrinter[] =>
+	printers.map((p) => ({ ...p, tz }));
+
+/** "Sat 19 Dec". */
+export const dateLabel = (ms: number, tz: string): string => dayOf(ms, tz);
+/** "03:10". */
+export const clockLabel = clock;
+
+export const durLabel = (ms: number): string => fmtHM(Math.max(0, ms) / 1000);
+
+export interface PrinterNow {
+	/** Short state line for the card. */
+	text: string;
+	/** Free and someone is presumably there: "Start…" may show. */
+	freeNow: boolean;
+	/** The printer's connection is missing or lost (shown as a quiet tag). */
+	notConnected: boolean;
+}
+
+/** One card's state line: "Free now", "Printing Plate 6 · done 03:10", "Not connected". */
+export function printerNow(
+	p: PrinterPublic,
+	planner: PlannerPrinter,
+	now: number,
+	jobs: readonly PlanJob[],
+	tz: string
+): PrinterNow {
+	const manual = p.connection === 'manual';
+	const state = p.status?.state;
+	const lost = !manual && (!p.status || state === 'offline' || state === 'error');
+	if (lost) return { text: 'Not connected', freeNow: false, notConnected: true };
+	const busy = planner.busyUntil != null && planner.busyUntil > now;
+	if (busy) {
+		const job = jobs.find((j) => j.printerId === p.id);
+		const what = job?.plate != null ? `Plate ${job.plate}` : 'a print';
+		return {
+			text: `Printing ${what} · done ${clock(planner.busyUntil!, tz)}`,
+			freeNow: false,
+			notConnected: manual
+		};
+	}
+	const at = firstAttended(planner.attend, now);
+	if (at > now) {
+		return {
+			text: Number.isFinite(at) ? `Free from ${whenLabel(at, now, tz)}` : 'No time to tend it soon',
+			freeNow: false,
+			notConnected: manual
+		};
+	}
+	return { text: 'Free now', freeNow: true, notConnected: manual };
+}

@@ -597,3 +597,20 @@ describe('plan.assign', () => {
 		);
 	});
 });
+
+describe('plan.apply', () => {
+	it('counts the plates and names the printers', () => {
+		expect(say('plan.apply', { count: 5, printers: ['Garage Centauri', 'P1S'] })).toBe(
+			'Steph accepted the plan for 5 plates (Garage Centauri and P1S)'
+		);
+		expect(say('plan.apply', { count: 1, printers: ['P1S'] })).toBe(
+			'Steph accepted the plan for 1 plate (P1S)'
+		);
+		expect(say('plan.apply', { count: 2 })).toBe('Steph accepted the plan for 2 plates');
+	});
+	it('strips control characters from the printer names', () => {
+		expect(say('plan.apply', { count: 1, printers: ['A\u0001B'] })).toBe(
+			'Steph accepted the plan for 1 plate (AB)'
+		);
+	});
+});

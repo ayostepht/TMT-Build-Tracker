@@ -66,7 +66,7 @@ import { parsePrinter } from '#lib/printers/printer.ts';
 import { isPersonalOrg } from '../teams';
 import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
-import { assignPlan } from './plan';
+import { applyPlan, assignPlan } from './plan';
 import { figureSecondsFor, setPlateTime } from './plan-figures';
 import { REOPEN_PHASE, shouldReopen } from '#lib/domain/finished.ts';
 import { mergePieceTick } from '#lib/domain/piece-ticks.ts';
@@ -1619,6 +1619,18 @@ export function assignPlanned(db: Db, buildId: string, userId: string, body: unk
 		const done = assignPlan(tx, view, userId, now, body);
 		if (!done) return { kind: 'plan.assign', skip: true };
 		return { kind: 'plan.assign', payload: { ...done } };
+	});
+}
+
+/**
+ * `POST /plan/apply`: accept the planner's proposal in one write, one activity row (`plan.apply`).
+ * Pinned plates are left alone. Drafts are refused by `draftAllows` (the kind is not a draft kind).
+ */
+export function applyPlanned(db: Db, buildId: string, userId: string, body: unknown): void {
+	mutateBuild(db, buildId, userId, (tx, view, now) => {
+		const done = applyPlan(tx, view, userId, now, body);
+		if (!done) return { kind: 'plan.apply', skip: true };
+		return { kind: 'plan.apply', payload: { ...done } };
 	});
 }
 

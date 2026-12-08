@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Plate } from '#lib/domain/types.ts';
-	import { assignPlanned } from '#lib/client/api.ts';
+	import { assignPlanned, pinPlanned } from '#lib/client/api.ts';
 	import { getBuildCtx } from './build-context.svelte.ts';
 
 	/**
@@ -8,7 +8,16 @@
 	 * included), or "No planned printer". A label only: nothing is sent to a printer. One tap saves and
 	 * closes. Test ids: `plan-sheet`, `plan-option` (one per printer, `data-printer`), `plan-none`.
 	 */
-	let { open = $bindable(false), plate }: { open?: boolean; plate: Plate } = $props();
+	let {
+		open = $bindable(false),
+		plate,
+		pin = false
+	}: {
+		open?: boolean;
+		plate: Plate;
+		/** The Plan view's "Move to…": the chosen printer is pinned, so the planner keeps it there. */
+		pin?: boolean;
+	} = $props();
 	const ctx = getBuildCtx();
 	const uid = $props.id();
 
@@ -33,12 +42,16 @@
 
 	async function choose(printerId: string | null) {
 		if (busy) return;
-		if (printerId === current) {
+		if (printerId === current && (!pin || !printerId || plate.plannedPinned)) {
 			open = false;
 			return;
 		}
 		busy = true;
-		const ok = await ctx.act(() => assignPlanned(ctx.id, [plate.number], printerId));
+		const ok = await ctx.act(() =>
+			pin && printerId
+				? pinPlanned(ctx.id, [plate.number], printerId)
+				: assignPlanned(ctx.id, [plate.number], printerId)
+		);
 		busy = false;
 		if (ok) open = false;
 	}
@@ -55,15 +68,20 @@
 	{#if open}
 		<div class="pls">
 			<header class="ds-modal__head pls-head">
-				<h2 id="{uid}-t">Plan plate {plate.number} for a printer</h2>
+				<h2 id="{uid}-t">
+					{pin ? 'Move' : 'Plan'} plate {plate.number}
+					{pin ? 'to' : 'for'} a printer
+				</h2>
 				<button class="pls-x" type="button" aria-label="Cancel" onclick={() => (open = false)}
 					>×</button
 				>
 			</header>
 			<div class="ds-modal__body pls-body">
 				<p class="pls-lead">
-					Which printer this plate is going on. It is a plan for your team: nothing is sent to the
-					printer.
+					{pin
+						? 'The plan keeps this plate on the printer you pick. '
+						: 'Which printer this plate is going on. '}It is a plan for your team: nothing is sent
+					to the printer.
 				</p>
 				<ul class="pls-list">
 					{#each printers as p (p.id)}

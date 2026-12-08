@@ -12,6 +12,8 @@ import type { Db } from '../db';
 import { buildPlatePlans, printers } from '../db/schema';
 
 export const MAX_PLAN_PLATES = 100;
+/** Most assignments one `plan.apply` may carry (a build has far fewer plates). */
+export const MAX_PLAN_APPLY = 500;
 
 /** The workspace's printers, manual ones included, by name. */
 export function workspacePrinters(db: Db, organizationId: string): PlanPrinter[] {
@@ -179,4 +181,76 @@ export function assignPlan(
 			})
 			.run();
 	return { plates: numbers, printer: printerName, printerId, cleared: printerId === null, pinned };
+}
+
+/**
+ * `plan.apply`: accept the planner's proposal. `{ assignments: {plate, printerId}[] }` (at most 500) sets the
+ * planned printer of each listed plate, unpinned. Pinned plates are left untouched; plates not listed keep
+ * their plan. Runs inside `mutateBuild`; prunes rows that match no current plate. Returns the activity payload
+ * (`count` = plates whose plan changed, `printers` = their names), or null when nothing changes.
+ */
+export function applyPlan(
+	tx: Db,
+	view: BuildView,
+	userId: string,
+	now: Date,
+	body: unknown
+): { count: number; printers: string[] } | null {
+	const b = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
+	if (!Array.isArray(b.assignments) || b.assignments.length === 0)
+		throw new ApiError(400, 'assignments must be a non-empty array');
+	if (b.assignments.length > MAX_PLAN_APPLY)
+		throw new ApiError(400, `At most ${MAX_PLAN_APPLY} assignments at once`);
+	const have = new Set(view.plates.map((p) => p.number));
+	const wanted = new Map<number, string>();
+	for (const a of b.assignments as unknown[]) {
+		const o = (typeof a === 'object' && a !== null ? a : {}) as Record<string, unknown>;
+		if (typeof o.plate !== 'number' || !Number.isInteger(o.plate) || !have.has(o.plate))
+			throw new ApiError(400, 'Unknown plate');
+		if (typeof o.printerId !== 'string' || !o.printerId)
+			throw new ApiError(400, 'printerId must be text');
+		if (!wanted.has(o.plate)) wanted.set(o.plate, o.printerId);
+	}
+	const names = new Map(
+		tx
+			.select({ id: printers.id, name: printers.name })
+			.from(printers)
+			.where(eq(printers.organizationId, view.build.organizationId))
+			.all()
+			.map((p) => [p.id, p.name])
+	);
+	for (const id of new Set(wanted.values()))
+		if (!names.has(id)) throw new ApiError(404, 'Not found');
+
+	const rows = ownRows(tx, view.build.id, view.build.organizationId);
+	const matched = matchPlanRows(view.plates, rows);
+	const next: PlanRow[] = [];
+	const changed: string[] = [];
+	for (const p of view.plates) {
+		const row = matched.get(p.number);
+		const want = wanted.get(p.number);
+		if (want && !row?.pinned) {
+			if (row?.printerId !== want) changed.push(want);
+			next.push({ plateSig: plateSig(p), plateNumber: p.number, printerId: want, pinned: false });
+		} else if (row) next.push({ ...row, plateNumber: p.number });
+	}
+	if (!changed.length && rows.length === matched.size) return null;
+
+	tx.delete(buildPlatePlans).where(eq(buildPlatePlans.buildId, view.build.id)).run();
+	for (const r of next)
+		tx.insert(buildPlatePlans)
+			.values({
+				buildId: view.build.id,
+				plateSig: r.plateSig,
+				plateNumber: r.plateNumber,
+				printerId: r.printerId,
+				pinned: r.pinned,
+				updatedBy: userId,
+				updatedAt: now
+			})
+			.run();
+	const printerNames = [...new Set(changed)]
+		.map((id) => names.get(id)!)
+		.sort((a, c) => a.localeCompare(c));
+	return { count: changed.length, printers: printerNames };
 }
