@@ -286,6 +286,8 @@ describe('keepPlatePieces', () => {
 		expect(said(ask(st(), [], new Set(['harness'])))).toMatch(/printing now/);
 		expect(said(ask(st({ status: 'Printed' })))).toMatch(/already marked printed/);
 		expect(said(ask(st({ comps: { '0': true } })))).toMatch(/partly ticked off/);
+		// pieces a whole-plate print log ticked live in logTicks, not comps
+		expect(said(ask(st({ comps: {}, logTicks: [2] })))).toMatch(/partly ticked off/);
 		expect(said(ask(st(), [run({ plateNumber: 2, result: 'Failed' })]))).toMatch(/print log/);
 		expect(said(ask(st(), [run({ plateNumber: null, partSlug: 'harness' })]))).toMatch(/print log/);
 		expect(said(ask(st(), [run({ plateNumber: 1, partSlug: 'harness', comps: [0] })]))).toMatch(

@@ -66,6 +66,7 @@ import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
 import { REOPEN_PHASE, shouldReopen } from '#lib/domain/finished.ts';
 import { mergePieceTick } from '#lib/domain/piece-ticks.ts';
+import { carryLogTicks } from '#lib/domain/log-ticks.ts';
 import { isObj, type Obj } from '#lib/domain/guards.ts';
 import { MAX_PRINT_SECONDS, sanePrintSeconds } from '#lib/domain/format.ts';
 import { BUILD_HOSPITAL_MAX, BUILD_NAME_MAX, BUILD_RECIPIENT_MAX, PART_SLUG_MAX } from './limits';
@@ -1324,6 +1325,7 @@ export function undoRun(
 				printingComps = pc.length ? [...(pc as number[])].sort((a, b) => a - b) : null;
 			}
 			if (keep) continue;
+			const carried = carryLogTicks(view.state[slug], comps);
 			patches.push({
 				slug,
 				status: raw.status as PartStatus,
@@ -1331,7 +1333,9 @@ export function undoRun(
 				printedOn: printedOn as string | null,
 				runEstSeconds,
 				comps,
-				printingComps: raw.status === 'Printing' ? printingComps : null
+				printingComps: raw.status === 'Printing' ? printingComps : null,
+				// The record of an earlier whole-plate log's ticks stays for the pieces still ticked.
+				...(carried ? { logTicks: carried } : {})
 			});
 		}
 		removed = rows.map((x) => x.id);
