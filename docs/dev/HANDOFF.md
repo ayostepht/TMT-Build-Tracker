@@ -188,51 +188,26 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Test copy: r87 = `edge` a6465cf** (2026-12-08 18:29 UTC, `deploy-test` hook, health ok,
-   no migration, journal 8; digest `sha256:7b0e138706c5…`; rollback: restore
-   `tmt-backup-pre-20261208-182926-a6465cf.db` and pin the r86 digest `sha256:e23c76ba1f78…`).
-   What is new since r86:
-   - #234: marking a part Printed by any path (badge, part log, plate log, take-off) ticks
-     every piece through the `logTicks` record, and a plate printed N times ticks each print's
-     share.
-   - #235: a camera-address hint in the printer form for a Snapmaker U1 on paxx12 firmware
-     (plain Klipper option).
+1. **Test copy: r88 = `edge` f341897** (2026-12-08 22:25 UTC, `deploy-test` hook after
+   `rehearse-test`, health ok, migrations 8 → 10; digest `sha256:5ae5e3e0da11…`; rollback:
+   restore `tmt-backup-pre-20261208-222541-f341897.db` and pin the r87 digest
+   `sha256:7b0e1387…`). r87 (#234, #235) was checked by the maintainer: "good there too".
+   New in r88: #232, the print planner (approved in the preview: "Planner looks good!"), with
+   the stack #222, #228 and #231 folded in and closed.
 
    For the maintainer to check, signed in:
-   - tires or harness set to Printed with the badge reads 16/16 or 9/9;
-   - setting it back to To print clears those ticks.
+   - the Plan tab of an existing build: the plan covers the whole build, Plan settings opens
+     with hours, printers, builds and filament;
+   - a printer's hours and a day out in the calendar change the plan;
+   - Print → Parts shows Next up; marking a colour "Not on hand" holds its plates;
+   - existing builds, plates and print logs look as before the upgrade.
 
    No merge freeze.
 
-2. **Planner prototype, for the maintainer's review, not to merge without it.** It is a stack
-   of draft pull requests into `edge`, to be merged in order: #222 (design), #228 (Phase 1,
-   migration `0008_print_plan`), #231 (per-printer times) and #232 (`feat/print-planner`,
-   head 6e83ffe, migration `0009_filament_on_hand`).
-
-   The maintainer tried it in the local preview on 2026-12-08 and asked for more. All of it is
-   built on #232:
-   - date overrides on schedules and an availability calendar;
-   - a Next up strip on Print → Parts and a "plan has changed" note;
-   - one plan per workspace across builds, in priority order with gap-fill;
-   - filament awareness ("Not on hand" with a back-on date, and a waiting list per colour);
-   - a "Plan settings" dialog that holds everything except the plan itself;
-   - planning the whole build, with a 365-day safety cap;
-   - a visual timeline: a Gantt chart on desktop and day rows on phones.
-
-   Gate at 21912b2: full vitest, 64 e2e and a security review, which found no high or medium
-   issues; its two lows are fixed in 08388bc. Later commits passed each agent's own checks.
-   Run the verifier again before the drafts leave draft.
-
-   The preview runs from a worktree on the latest commit (`npm run preview:demo`, port 5200).
-
-   Open for the maintainer:
-   - #231's content matching;
-   - the TPU default list;
-   - the 5 min faster-printer threshold;
-   - the Next up height on phones;
-   - the attended-band contrast under bars on the phone timeline.
-
-   New features start here and go to the hosted edition only on the maintainer's word.
+2. **Planner follow-ups** (none started): the "Not on hand" badge squeezes the colour name on
+   a desktop filament row; the full e2e suite in one process on the Mac cascades into sign-up
+   failures from about test 127 (CI's shards pass); the kept defaults listed in STATUS "Print
+   planner" are open to the maintainer. Hosted port only on the maintainer's word.
 
 3. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy). Hosted `main` is now
    12a5e00. Waiting for the maintainer's OK to go live:

@@ -352,6 +352,29 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
 - **Split part row grams (#207):** `partRowGrams` in `domain/accounting.ts` gives the weight
   `PartRow` shows (bases `part`, `plate`, `plate-share` marked `~`, `pieces`).
 
+- **Print planner (#232, r88; written by the coordinator from the agents' reports, owners
+  correct it):** plans which printer each plate goes on and when, for the whole build (365-day
+  safety cap, `DEFAULT_HORIZON_MS`). Pure planning in `domain/planner.ts` (`planPrints`),
+  inputs from `domain/plan-input.ts`, printer hours from `domain/schedule-windows.ts`
+  (`settings.planner.printers[id]` in the org settings, with date overrides;
+  `PUT /api/printers/[id]/schedule` and `.../schedule/override`, `applyToAll`). One plan per
+  workspace across builds: `GET /api/workspaces/[id]/plan-units` (5 s cache,
+  `server/builds/plan-units.ts`) and `PUT .../plan-order`; builds go in priority order and a
+  later build fills gaps of 60 min or more (`GAP_FILL_MS`). The client re-plans live
+  (`components/plan-live.svelte.ts`), so the plan follows prints done early or late; a changed
+  plan shows a "plan has changed" note. Filament: migration `0009_filament_on_hand`
+  (`build_filaments.not_on_hand`, `back_on`); stock keys are `sm:<id>` for a Spoolman spool,
+  otherwise `b:<build>:<role>`; a plate needing a colour not on hand waits (grouped by colour
+  in Plan settings). Migration `0008_print_plan` holds the planned printer per plate
+  (`server/builds/plan.ts`, `plan/apply`, `plan/assign`). Per-printer plate times, typed or
+  from a sliced file: `server/builds/plan-figures.ts`. UI: `PlanView` (Gantt on desktop via
+  `PlanGantt`/`plan-timeline.ts`, day rows on phones via `PlanAgenda`, `PlanBlockPop`),
+  `PlanSettings` dialog (Hours, Printers, Builds, Filament, Not planned, How it works),
+  `PlanCalendar` (one calendar for every printer), `PlanNextUp` on Print → Parts,
+  `FilamentOnHand` on the Overview. The typed-time and grams boxes (`SlicerTimeInput`,
+  `SlicerInput`) get their text only from `followProp`: a templated `value=` was rewritten by
+  a refresh landing mid-edit.
+
 ## Plates and 3MF (`plates-3mf`)
 
 - **Plate replacement guard** (#56): `guardPlateReplace` (`builds/plates.ts`) runs before
