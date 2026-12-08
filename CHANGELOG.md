@@ -9,6 +9,8 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 ### Fixed
 
 - Building the image from source (`docker build .`) downloads the kit pack again; it failed with a 404 because the default download address was garbled.
+- **The container stops promptly on `docker stop`.** Open live-update and camera streams no longer keep the server from closing: on `SIGTERM` or `SIGINT` it ends them, stops the printer connections, closes the database and exits, within about 5 seconds instead of Docker waiting 10 seconds and killing it.
+- **"Not printing" names every plate of a split part.** A part whose pieces are on several plates now reads "Plates 2 and 5" in the list, not only its first plate. No database migration.
 
 ## [0.10.1] - 2026-12-08
 
