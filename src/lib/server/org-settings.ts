@@ -1,6 +1,16 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from './db';
 import { keptByPrinterName } from '#lib/domain/spoolman.ts';
+import {
+	MAX_OVERRIDES,
+	overrideCutoff,
+	validateSchedule,
+	validateOverrideWindows,
+	validDate,
+	validZone,
+	type OverrideWindow,
+	type PrinterSchedule
+} from '#lib/domain/schedule-windows.ts';
 import { organizationSettings, printers } from './db/schema';
 
 export interface OrgSettings {
@@ -245,6 +255,129 @@ export function setExpected(
 		if (e) all[printerId] = e;
 		else delete all[printerId];
 		settings.expected = all;
+		return {};
+	});
+}
+
+/**
+ * Print planner, Phase 3a: each printer's "when can someone be here?" schedule, stored in the settings
+ * json as `planner.printers[printerId]`. Entries that no longer validate are ignored on read.
+ */
+type PlannerSettings = { printers?: Record<string, unknown>; buildOrder?: unknown };
+
+export function getPrinterSchedules(db: Db, orgId: string): Record<string, PrinterSchedule> {
+	const r = db
+		.select({ s: organizationSettings.settings })
+		.from(organizationSettings)
+		.where(eq(organizationSettings.organizationId, orgId))
+		.get();
+	const raw = ((r?.s ?? {}) as { planner?: PlannerSettings }).planner?.printers;
+	const out: Record<string, PrinterSchedule> = {};
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+	for (const [id, v] of Object.entries(raw)) {
+		const c = validateSchedule(v);
+		if (c.ok) out[id] = c.schedule;
+	}
+	return out;
+}
+
+/**
+ * Set (a validated schedule) or clear (null) one printer's schedule. The caller checks the printer
+ * belongs to the workspace and validates; clearing never needs the printer (that is how a deleted
+ * printer's entry is pruned).
+ */
+export function setPrinterSchedule(
+	db: Db,
+	orgId: string,
+	printerId: string,
+	schedule: PrinterSchedule | null
+): void {
+	upsert(db, orgId, (settings) => {
+		const planner = { ...((settings.planner as PlannerSettings | undefined) ?? {}) };
+		const all = { ...(planner.printers ?? {}) };
+		if (schedule) all[printerId] = schedule;
+		else delete all[printerId];
+		planner.printers = all;
+		settings.planner = planner;
+		return {};
+	});
+}
+
+export type OverrideResult =
+	{ ok: true; schedule: PrinterSchedule | null; changed: boolean } | { ok: false; error: string };
+
+/**
+ * Set (`windows` = a list; [] = away all day) or remove (`windows` = null) the override for one calendar
+ * date on one printer's schedule, without touching the rest. The caller checks the printer belongs to the
+ * workspace. A printer with no schedule gets one (no weekly windows, so always attended except on override
+ * dates) from `opts.tz`; without `opts.tz` that is an error for a set and a no-op for a remove.
+ * A date more than OVERRIDE_KEEP_DAYS in the past is refused (writes would prune it anyway).
+ */
+export function setScheduleOverride(
+	db: Db,
+	orgId: string,
+	printerId: string,
+	date: unknown,
+	windows: unknown,
+	opts: { tz?: unknown; now?: number } = {}
+): OverrideResult {
+	const now = opts.now ?? Date.now();
+	if (!validDate(date)) return { ok: false, error: 'date must be YYYY-MM-DD.' };
+	let wins: OverrideWindow[] | null = null;
+	if (windows !== null) {
+		const w = validateOverrideWindows(windows);
+		if (!w.ok) return { ok: false, error: w.error };
+		wins = w.windows;
+	}
+	const cur = getPrinterSchedules(db, orgId)[printerId] ?? null;
+	if (!cur && wins === null) return { ok: true, schedule: null, changed: false };
+	let tz: string;
+	if (cur) tz = cur.tz;
+	else if (validZone(opts.tz)) tz = opts.tz;
+	else return { ok: false, error: 'This printer has no schedule yet: send its time zone (tz).' };
+	if (wins && date < overrideCutoff(tz, now))
+		return { ok: false, error: 'That date is too far in the past.' };
+	const others = (cur?.overrides ?? []).filter((o) => o.date !== date);
+	if (wins && others.length + 1 > MAX_OVERRIDES)
+		return { ok: false, error: `At most ${MAX_OVERRIDES} date overrides.` };
+	const next = validateSchedule(
+		{
+			...(cur ?? { tz, windows: [] }),
+			overrides: wins ? [...others, { date, windows: wins }] : others
+		},
+		now
+	);
+	if (!next.ok) return { ok: false, error: next.error };
+	const same = JSON.stringify(cur) === JSON.stringify(next.schedule);
+	if (!same) setPrinterSchedule(db, orgId, printerId, next.schedule);
+	return { ok: true, schedule: next.schedule, changed: !same };
+}
+
+/** Most build ids the saved plan order keeps. */
+export const MAX_BUILD_ORDER = 200;
+
+/**
+ * Print planner, one shared plan per workspace: the builds' priority order, first = gets the printers
+ * first, stored as `planner.buildOrder` (build ids). Builds not listed follow in the default order.
+ */
+export function getPlannerBuildOrder(db: Db, orgId: string): string[] {
+	const r = db
+		.select({ s: organizationSettings.settings })
+		.from(organizationSettings)
+		.where(eq(organizationSettings.organizationId, orgId))
+		.get();
+	const raw = ((r?.s ?? {}) as { planner?: PlannerSettings }).planner?.buildOrder;
+	return Array.isArray(raw)
+		? [...new Set(raw.filter((x): x is string => typeof x === 'string'))].slice(0, MAX_BUILD_ORDER)
+		: [];
+}
+
+/** Replace the saved build order (the caller validates the ids); keeps `planner.printers`. */
+export function setPlannerBuildOrder(db: Db, orgId: string, ids: string[]): void {
+	upsert(db, orgId, (settings) => {
+		const planner = { ...((settings.planner as PlannerSettings | undefined) ?? {}) };
+		planner.buildOrder = [...new Set(ids)].slice(0, MAX_BUILD_ORDER);
+		settings.planner = planner;
 		return {};
 	});
 }

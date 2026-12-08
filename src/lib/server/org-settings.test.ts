@@ -8,8 +8,13 @@ import {
 	ledgerRole,
 	prelinkLedgerKey,
 	setDeduction,
+	getPlannerBuildOrder,
+	getPrinterSchedules,
+	setPlannerBuildOrder,
 	setOrgSettings,
-	setPrinterKeptBy
+	setPrinterKeptBy,
+	setPrinterSchedule,
+	setScheduleOverride
 } from './org-settings';
 import { eq } from 'drizzle-orm';
 
@@ -143,5 +148,84 @@ describe('spoolmanKeptByPrinter', () => {
 		setPrinterKeptBy(db, 'org1', 'p1', 'other');
 		setPrinterKeptBy(db, 'org1', 'gone', 'app');
 		expect(getKeptByPrinterName(db, 'org1')).toEqual({ 'Printer A': 'other' });
+	});
+});
+
+describe('setScheduleOverride', () => {
+	const NOW = Date.UTC(2026, 11, 8, 18, 0);
+	const base = { tz: 'America/Chicago', windows: [{ days: [1], start: '07:00', end: '08:00' }] };
+	it('sets, replaces and removes one date, leaving the weekly windows', () => {
+		setPrinterSchedule(db, 'org1', 'p1', base);
+		const set = (date: string, w: unknown) =>
+			setScheduleOverride(db, 'org1', 'p1', date, w, { now: NOW });
+		expect(set('2026-12-12', [])).toMatchObject({ ok: true, changed: true });
+		expect(set('2026-12-10', [{ start: '10:00', end: '12:00' }])).toMatchObject({ ok: true });
+		expect(getPrinterSchedules(db, 'org1').p1.overrides?.map((o) => o.date)).toEqual([
+			'2026-12-10',
+			'2026-12-12'
+		]);
+		expect(set('2026-12-12', [{ start: '09:00', end: '10:00' }])).toMatchObject({ changed: true });
+		expect(set('2026-12-12', [{ start: '09:00', end: '10:00' }])).toMatchObject({ changed: false });
+		expect(getPrinterSchedules(db, 'org1').p1.windows).toEqual(base.windows);
+		set('2026-12-10', null);
+		set('2026-12-12', null);
+		expect(getPrinterSchedules(db, 'org1').p1).toEqual(base);
+		expect(set('2026-12-12', null)).toMatchObject({ ok: true, changed: false });
+	});
+	it('refuses bad input and dates too far back, and keeps the 120 cap', () => {
+		setPrinterSchedule(db, 'org1', 'p1', base);
+		const set = (date: unknown, w: unknown) =>
+			setScheduleOverride(db, 'org1', 'p1', date, w, { now: NOW });
+		expect(set('2026-12-1', [])).toMatchObject({ ok: false });
+		expect(set('2026-12-12', undefined)).toMatchObject({ ok: false });
+		expect(set('2026-12-12', [{ start: '08:00', end: '08:00' }])).toMatchObject({ ok: false });
+		expect(set('2026-11-30', [])).toMatchObject({ ok: false });
+		expect(set('2026-12-01', [])).toMatchObject({ ok: true });
+		for (let i = 0; i < 119; i++)
+			set(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10), []);
+		expect(getPrinterSchedules(db, 'org1').p1.overrides).toHaveLength(120);
+		expect(set('2028-01-01', [])).toMatchObject({ ok: false });
+		expect(set('2027-01-01', [])).toMatchObject({ ok: true, changed: false }); // replace, not add
+	});
+	it('a printer without a schedule needs a zone to get one; removing does nothing', () => {
+		const run = (w: unknown, tz?: string) =>
+			setScheduleOverride(db, 'org1', 'p2', '2026-12-12', w, { tz, now: NOW });
+		expect(run([])).toMatchObject({ ok: false });
+		expect(run([], 'Mars/Olympus')).toMatchObject({ ok: false });
+		expect(run(null)).toEqual({ ok: true, schedule: null, changed: false });
+		expect(getPrinterSchedules(db, 'org1').p2).toBeUndefined();
+		expect(run([], 'UTC')).toMatchObject({ ok: true, changed: true });
+		expect(getPrinterSchedules(db, 'org1').p2).toEqual({
+			tz: 'UTC',
+			windows: [],
+			overrides: [{ date: '2026-12-12', windows: [] }]
+		});
+	});
+	it('old overrides are pruned when the schedule is read', () => {
+		setPrinterSchedule(db, 'org1', 'p1', {
+			...base,
+			overrides: [{ date: '2000-01-01', windows: [] }]
+		});
+		expect(getPrinterSchedules(db, 'org1').p1.overrides).toBeUndefined();
+	});
+});
+
+describe('planner build order', () => {
+	it('is empty until saved, de-duplicated, and kept next to the printer schedules', () => {
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual([]);
+		const base = { tz: 'UTC', windows: [{ days: [1], start: '07:00', end: '08:00' }] };
+		setPrinterSchedule(db, 'org1', 'p1', base);
+		setPlannerBuildOrder(db, 'org1', ['b2', 'b1', 'b2']);
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual(['b2', 'b1']);
+		expect(getPrinterSchedules(db, 'org1').p1).toBeTruthy();
+		// a later schedule write does not drop the order
+		setPrinterSchedule(db, 'org1', 'p1', null);
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual(['b2', 'b1']);
+	});
+	it('ignores anything that is not a list of strings', () => {
+		db.insert(organizationSettings)
+			.values({ organizationId: 'org1', settings: { planner: { buildOrder: 'x' } } })
+			.run();
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual([]);
 	});
 });

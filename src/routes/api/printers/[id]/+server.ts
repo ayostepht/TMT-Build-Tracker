@@ -1,6 +1,10 @@
 import { ApiError, requireEditor } from '#lib/server/access.ts';
 import { readJson, requireUserId, respond } from '#lib/server/api.ts';
-import { setPrinterKeptBy } from '#lib/server/org-settings.ts';
+import {
+	getPrinterSchedules,
+	setPrinterKeptBy,
+	setPrinterSchedule
+} from '#lib/server/org-settings.ts';
 import { getDb } from '#lib/server/db/index.ts';
 import { deletePrinter, getPrinter, toPublic, updatePrinter } from '#lib/server/printers/store.ts';
 import { getSupervisor } from '#lib/server/printers/supervisor.ts';
@@ -21,7 +25,9 @@ export const PATCH: RequestHandler = (event) =>
 		const row = updatePrinter(getDb(), event.params.id, org, await readJson(event));
 		getSupervisor()?.refresh(row.id);
 		cameraChanged(row.id);
-		return { printer: toPublic(row, true) };
+		return {
+			printer: toPublic(row, true, getPrinterSchedules(getDb(), org)[row.id] ?? null)
+		};
 	});
 
 export const DELETE: RequestHandler = (event) =>
@@ -30,6 +36,7 @@ export const DELETE: RequestHandler = (event) =>
 		const db = getDb();
 		deletePrinter(db, event.params.id, org);
 		setPrinterKeptBy(db, org, event.params.id, null); // drop its Spoolman choice
+		setPrinterSchedule(db, org, event.params.id, null); // and its planner schedule
 		cameraChanged(event.params.id);
 		getSupervisor()?.remove(event.params.id);
 	});
