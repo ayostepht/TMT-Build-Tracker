@@ -7,12 +7,18 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r89** (published `edge` d6c7e01, digest `sha256:61d36b7ea6c0…e1e121`, 2026-12-09 08:35 UTC,
+  `deploy-test` hook, one batched deploy): #238 (workspace Stats cache), #239 (shutdown
+  follow-ups), #240 (planner test date fix), #241 (e2e server runs from its own build copy),
+  #242 (Not on hand badge, unweighed hint, wizard long names). No migration (journal stays at
+  10). Hook: health ok. Rollback: restore `tmt-backup-pre-20261209-083534-d6c7e01.db` and pin
+  the r88 digest `sha256:5ae5e3e0da11…`.
 - **r88** (published `edge` f341897, digest `sha256:5ae5e3e0da11…b70eb`, 2026-12-08 22:25 UTC,
   `deploy-test` hook after `rehearse-test`): #232, the print planner (schedules and calendar,
   one plan per workspace, Next up, filament on hand, Plan settings, timeline), with #222, #228
   and #231 folded in. Migrations 8 → 10 (`0008_print_plan`, `0009_filament_on_hand`), rehearsed
   on a copy first: health ok. Rollback: restore `tmt-backup-pre-20261208-222541-f341897.db` and
-  pin the r87 digest `sha256:7b0e1387…`.
+  pin the r87 digest `sha256:7b0e1387…`. The maintainer checked it: "Test copy looks great!".
 - **r87** (published `edge` a6465cf, digest `sha256:7b0e1387…`, 2026-12-08 18:29 UTC,
   `deploy-test` hook): #234 (Printed by any path ticks every piece; a plate printed N times
   ticks each print's share) and #235 (U1 on paxx12 camera hint). No migration (journal 8).
