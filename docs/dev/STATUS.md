@@ -274,7 +274,11 @@ Route each to the agent named in brackets.
   database closes after adapter-node reports the server closed (exit 0); hard exit at 8 s
   (exit 1); the image sets `SHUTDOWN_TIMEOUT=5`. `getDb()` throws after `closeDb()`. Open:
   the model-conversion queue has no stop hook (a running conversion is cut off and repaired
-  at the next start by `failStaleModelJobs`) [kit-and-startup].
+  at the next start by `failStaleModelJobs`) [kit-and-startup]. #239 (r89): streams register
+  `onShutdown(fn)` and dispose it when they end (never `AbortSignal.any` with
+  `shutdownSignal()`); `trackRequest()` in `handle` lets shutdown wait for in-flight requests
+  before `closeDb()`, within the 8 s hard exit; the camera's first-frame wait answers 503 on
+  shutdown.
 - **"Not printing" list** (#223, r85) [build-state]: `SkippedPart.plates` lists every
   stored plate row that holds the part ("Plates 17 and 18", `domain/plate-words.ts`);
   `plateNumber`/`plateName` stay the first plate (the whole-plate skip toast uses them).
@@ -288,11 +292,9 @@ Route each to the agent named in brackets.
   local preview ("Planner looks good!"). Kept defaults the maintainer may revisit: content
   matching for per-printer files (#231), the TPU direct-drive list, the 5 min faster-printer
   threshold, the Next up strip height on phones, faint attended bands on the phone timeline.
-  Open: on a desktop filament row the "Not on hand · back …" badge squeezes the colour name
-  ("Primary P…") [app-shell]; the full e2e suite cascades into sign-up failures from about
-  test 127 when run in one process on the Mac (CI's four shards pass; cause not found)
-  [e2e-playwright]. Design notes stay in `docs/dev/plans/print-planner.md`. Hosted edition:
-  only on the maintainer's word.
+  The maintainer checked r88 signed in: "Test copy looks great!". The `setScheduleOverride`
+  tests pin `Date` (#240): reads prune overrides against the real clock. Design notes stay in `docs/dev/plans/print-planner.md`. Hosted edition:
+  port in work (`port/print-planner`), live only on the maintainer's word.
 - **Finished builds** (#190, 2026-12-07, on the test copy since r81) [app-shell]: a build is
   finished when its phase is `done` and nothing is left to print (`isFinishedBuild`,
   `BuildRow.finished`); it leaves the nav Builds menu, sits in a collapsed "Finished (n)" group
@@ -449,14 +451,18 @@ Route each to the agent named in brackets.
   spools added over time with a dated history (`build_filaments.spool_adds`), stock =
   starting + added; Spare sits after To print. Migrations `0001_grams_everywhere` and
   `0002_spool_adds` (both additive) are live on the test copy since r56 (rehearsal clean).
-  Open: `BuildHeader` "kg used of ~X kg estimated" has no missing-weight hint [app-shell];
-  per-part (twin) plates store no per-part file grams [plates-3mf]; the shell phone
+  `BuildHeader` says "· N unweighed" on desktop (#242; on phones only in the title and
+  accessible name). Twin plates store each twin's grams per run from the file (`slicerByPart`),
+  counted under the twin's own role; a twin part in several colours would count everything
+  under its main role (none exists today) [plates-3mf]. The shell phone
   Overview test flaked once before a pre-hydration-tap hardening, watch it [e2e-playwright].
 - **Stats and charts** (#47, merged into `edge` 2026-11-15 as #51, on the test copy since r57): a Stats tab per build and a
   workspace Stats page (`?months=3|6|12|24`), hand-built SVG charts (no dependency, only in
-  Stats chunks). Open: the workspace page loads every build's full view per request (about
-  9 ms per build with 500 runs; 50 builds ≈ 0.5 s) with no cache; if large workspaces show
-  up, add a short per-workspace cache or a lighter loader [build-state]. Workspace filament
+  Stats chunks). The workspace Stats page caches each build's summary per workspace and user
+  for 5 s, cleared by any build event (#238: 50 builds × 500 runs, 259 ms first load, 10 ms
+  repeated); writers that emit no event (build create or delete, Spoolman stock, a renamed
+  user) show within 5 s. A new code path that changes a build should emit a build event
+  [build-state]. Workspace filament
   and builds-table numbers are all-time totals for builds active in the window (no dated
   grams). The top bar collapses "Chapter settings" ~60 px sooner to fit the Stats link.
   The r57 findings (failures chart dropping part-level Failed runs, uneven hour rounding,

@@ -373,7 +373,8 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   `PlanCalendar` (one calendar for every printer), `PlanNextUp` on Print → Parts,
   `FilamentOnHand` on the Overview. The typed-time and grams boxes (`SlicerTimeInput`,
   `SlicerInput`) get their text only from `followProp`: a templated `value=` was rewritten by
-  a refresh landing mid-edit.
+  a refresh landing mid-edit. The e2e server runs from its own copy of the build at
+  `data/e2e/app` (#241, `playwright.config.ts`).
 
 ## Plates and 3MF (`plates-3mf`)
 

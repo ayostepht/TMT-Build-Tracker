@@ -188,45 +188,44 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Test copy: r88 = `edge` f341897** (2026-12-08 22:25 UTC, `deploy-test` hook after
-   `rehearse-test`, health ok, migrations 8 → 10; digest `sha256:5ae5e3e0da11…`; rollback:
-   restore `tmt-backup-pre-20261208-222541-f341897.db` and pin the r87 digest
-   `sha256:7b0e1387…`). r87 (#234, #235) was checked by the maintainer: "good there too".
-   New in r88: #232, the print planner (approved in the preview: "Planner looks good!"), with
-   the stack #222, #228 and #231 folded in and closed.
+1. **Test copy: r89 = `edge` d6c7e01** (2026-12-09 08:35 UTC, `deploy-test` hook, health ok,
+   no migration, journal 10; digest `sha256:61d36b7ea6c0…`; rollback: restore
+   `tmt-backup-pre-20261209-083534-d6c7e01.db` and pin the r88 digest `sha256:5ae5e3e0da11…`).
+   r88 (the print planner, #232) was checked by the maintainer: "Test copy looks great!".
+   New in r89 (overnight work the maintainer approved on 2026-12-08):
+   - #238: the workspace Stats page caches each build's summary for 5 s, cleared by any build
+     event;
+   - #239: shutdown follow-ups (streams drop their shutdown listener, in-flight requests drain
+     before the database closes, the camera's first-frame wait ends on shutdown);
+   - #240: a planner test no longer depends on today's date (it failed from 2026-12-09);
+   - #241: the e2e server runs from its own copy of the build (`data/e2e/app`), so a build in
+     the same checkout no longer breaks a local run;
+   - #242: the "Not on hand" badge reads "Back <day>" and no longer squeezes the colour name;
+     the header filament card says "· N unweighed" on desktop; the setup wizard header handles
+     long build names.
 
-   For the maintainer to check, signed in:
-   - the Plan tab of an existing build: the plan covers the whole build, Plan settings opens
-     with hours, printers, builds and filament;
-   - a printer's hours and a day out in the calendar change the plan;
-   - Print → Parts shows Next up; marking a colour "Not on hand" holds its plates;
-   - existing builds, plates and print logs look as before the upgrade.
+   For the maintainer to check, signed in: the Overview filament rows with a colour marked
+   Not on hand; the header's "unweighed" hint on a build with parts missing a weight; the
+   workspace Stats page. Open choice: show the unweighed hint on phones too (today only in
+   the card's title, to keep the phone header under its height limit).
 
    No merge freeze.
 
-2. **Planner follow-ups** (none started): the "Not on hand" badge squeezes the colour name on
-   a desktop filament row; the full e2e suite in one process on the Mac cascades into sign-up
-   failures from about test 127 (CI's shards pass); the kept defaults listed in STATUS "Print
-   planner" are open to the maintainer. Hosted port only on the maintainer's word.
+2. **Planner:** the kept defaults listed in STATUS "Print planner" stay open to the
+   maintainer. Release 0.11 with the planner is planned for 2026-12-09 (maintainer).
 
-3. **Hosted:** the live site runs `main` 4da689c (nineteenth deploy). Hosted `main` is now
-   12a5e00. Waiting for the maintainer's OK to go live:
-   - #94: the coordinator hooks;
-   - #95: one live job per printer;
-   - #96: ports of #223, #227 and #229;
-   - #97: graceful shutdown;
-   - #98: printed ticks, a port of #234.
-
-   None of them carries a migration. The image will be `sha-12a5e00`; the rollback image is
-   `sha-4da689c`.
+3. **Hosted:** the live site runs `main` 12a5e00 (twentieth deploy, checked by the
+   maintainer). Since then hosted `main` has #100 (dd5fc30, port of #181 and #241: test
+   hardening only). The planner port is in work on `port/print-planner` (one migration,
+   `0005_print_planner`); it merges into hosted `main` when its gate passes but goes to the
+   live site only on the maintainer's word.
 
 4. Release 0.10.1 is out (2026-12-08): tag `v0.10.1` on `main` ee0087b; `latest`, `0.10.1`,
    `0.10` share digest `sha256:6a65e6d1f793…`. Native arm64 runner dropped.
 5. `docs/architecture.md` has short entries for #180 to #183, #186, #190 and #192 written
    from the State notes; the owning agents correct them when they next touch those areas.
 6. Small, not started: the maintainer has not yet tried the job-only Now printing card of
-   #183; BuildHeader missing-weight hint; the
-   workspace page loads every build's full view per request.
+   #183.
 7. Hosted `main` and `edge` are protected (pull request, admins included, required checks
    up to date). The coordinator merges every pull request, one at a time.
 
@@ -294,12 +293,9 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   were active in the same checkout, and passed in every clean run; no cause found. Keep
   `--trace retain-on-failure` on if either shows up again, and never let two agents run e2e
   or builds in one checkout at once without the lock.
-- Shutdown (#224 here, hosted #97), from the security review (all low):
-  - Every stream calls `AbortSignal.any` with the long-lived shutdown signal. Check that the
-    image's Node 22 frees dependent signals, or use a listener that is removed on cleanup.
-  - A handler still running at the 5 s adapter timeout can meet a closed database. Count
-    in-flight requests and wait for them before `closeDb()`, within the 8 s hard exit.
-  - The camera stream's first-frame wait ignores the shutdown signal.
-- STATUS open items: BuildHeader missing-weight hint; twin plates file grams; wizard "Skip
-  setup" clipped at 390 px; the workspace Stats page loads every build view (cache later);
-  a part printing by hand with no arranged plate doesn't block a full design replace.
+- Shutdown, from the #239 security review (low, neither can happen with today's callers): a
+  `liveStream` subscribe callback that runs immediately could leak its subscription, and a
+  `session.watch` that ends the camera stream immediately could leak the watch. The STEP→GLB
+  worker still loads from `<cwd>/build/worker/`, not the e2e build copy (no spec converts).
+- STATUS open item: a part printing by hand with no arranged plate doesn't block a full design
+  replace.
