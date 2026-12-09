@@ -188,11 +188,12 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Test copy: r89 = `edge` d6c7e01** (2026-12-09 08:35 UTC, `deploy-test` hook, health ok,
-   no migration, journal 10; digest `sha256:61d36b7ea6c0…`; rollback: restore
-   `tmt-backup-pre-20261209-083534-d6c7e01.db` and pin the r88 digest `sha256:5ae5e3e0da11…`).
-   r88 (the print planner, #232) was checked by the maintainer: "Test copy looks great!".
-   New in r89 (overnight work the maintainer approved on 2026-12-08):
+1. **Test copy: r90 = `edge` 5825b85** (2026-12-09 09:29 UTC, `deploy-test` hook, health ok,
+   no migration, journal 10; digest `sha256:12d8e7515379…`; rollback: restore
+   `tmt-backup-pre-20261209-092937-5825b85.db` and pin the r89 digest `sha256:61d36b7ea6c0…`).
+   r89 was `edge` d6c7e01 (2026-12-09 08:35 UTC). r88 (the print planner, #232) was checked by
+   the maintainer: "Test copy looks great!". New in r89 and r90 (overnight work the maintainer
+   approved on 2026-12-08):
    - #238: the workspace Stats page caches each build's summary for 5 s, cleared by any build
      event;
    - #239: shutdown follow-ups (streams drop their shutdown listener, in-flight requests drain
@@ -202,7 +203,13 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
      the same checkout no longer breaks a local run;
    - #242: the "Not on hand" badge reads "Back <day>" and no longer squeezes the colour name;
      the header filament card says "· N unweighed" on desktop; the setup wizard header handles
-     long build names.
+     long build names;
+   - #244 (r90): planner hardening brought back from the hosted port's security review (the
+     plan-units cache is bounded and only keys on real builds of the workspace; schedule,
+     override and build-order saves read, merge and write in one locked transaction; schedules
+     of deleted printers are ignored) and the projected finish reads "14:00 (plates that can be
+     planned)". No migration: the hosted `printer_id` indexes aren't needed on SQLite at these
+     sizes.
 
    For the maintainer to check, signed in: the Overview filament rows with a colour marked
    Not on hand; the header's "unweighed" hint on a build with parts missing a weight; the
@@ -211,14 +218,22 @@ _Updated 2026-12-08. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
    No merge freeze.
 
-2. **Planner:** the kept defaults listed in STATUS "Print planner" stay open to the
-   maintainer. Release 0.11 with the planner is planned for 2026-12-09 (maintainer).
+2. **Release 0.11 (maintainer: "we'll do 0.11 tomorrow", i.e. 2026-12-09):** `edge` 5825b85
+   (r90) holds the planner and the overnight fixes. Release routine in STATUS item 0: promote
+   `edge` to `main`, a new `fixtures/v0.11.0/` folder (journal 10) for
+   `upgrade-from-release.test.ts`, the root CHANGELOG's Unreleased becomes 0.11.0, the
+   maintainer tags. The planner's kept defaults (STATUS "Print planner") stay open.
 
 3. **Hosted:** the live site runs `main` 12a5e00 (twentieth deploy, checked by the
-   maintainer). Since then hosted `main` has #100 (dd5fc30, port of #181 and #241: test
-   hardening only). The planner port is in work on `port/print-planner` (one migration,
-   `0005_print_planner`); it merges into hosted `main` when its gate passes but goes to the
-   live site only on the maintainer's word.
+   maintainer). Hosted `main` is dd5fc30: #100 (port of #181 and #241, tests only). **Hosted
+   #101, the planner port, waits for the maintainer's review before it merges** (head 23394f9,
+   all checks green; migration `0005_print_planner`, additive: two tables, two columns on
+   `build_filaments`, two `printer_id` indexes; security review 0 high and 0 medium, its four
+   lows fixed; screenshots checked by the coordinator, the Parts/Plan switch placement is right
+   in a live browser). Differences from self-hosted: no Spoolman stock (each build counts its
+   own spools), demo users can view and accept the plan but not change printer hours or build
+   priority. After the merge it reaches the live site only on the maintainer's word, with a
+   backup and a rehearsal of 0005 first.
 
 4. Release 0.10.1 is out (2026-12-08): tag `v0.10.1` on `main` ee0087b; `latest`, `0.10.1`,
    `0.10` share digest `sha256:6a65e6d1f793…`. Native arm64 runner dropped.

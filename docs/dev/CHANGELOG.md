@@ -7,6 +7,12 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r90** (published `edge` 5825b85, digest `sha256:12d8e7515379…71d4520`, 2026-12-09 09:29 UTC,
+  `deploy-test` hook): #244 (planner hardening from the hosted port's security review:
+  bounded plan-units cache, locked schedule and build-order saves, deleted printers'
+  schedules ignored; projected-finish spacing). No migration (journal stays at 10). Hook:
+  health ok. Rollback: restore `tmt-backup-pre-20261209-092937-5825b85.db` and pin the r89
+  digest `sha256:61d36b7ea6c0…`.
 - **r89** (published `edge` d6c7e01, digest `sha256:61d36b7ea6c0…e1e121`, 2026-12-09 08:35 UTC,
   `deploy-test` hook, one batched deploy): #238 (workspace Stats cache), #239 (shutdown
   follow-ups), #240 (planner test date fix), #241 (e2e server runs from its own build copy),
