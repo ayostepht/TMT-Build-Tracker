@@ -240,3 +240,23 @@ test('"The plan has changed" shows when an accepted plate would now go elsewhere
 	await expect(page.getByTestId('plan-changed')).toHaveCount(0);
 	void idA;
 });
+
+test('the projected finish keeps a space before the note when a plate cannot be planned', async ({
+	page
+}) => {
+	test.setTimeout(150_000);
+	const { buildId, idA, idB } = await setup(page, 'planmiss');
+	// Neither printer prints TPU, so the tire plates cannot be planned: the projection says so.
+	for (const id of [idA, idB]) {
+		const r = await page.request.put(`/api/printers/${id}/schedule`, {
+			data: { schedule: { tz: 'UTC', windows: [], tpu: false } },
+			headers: { origin: originOf(page) }
+		});
+		expect(r.ok()).toBe(true);
+	}
+	await openPlan(page, buildId);
+	// The clock and the note are one space apart (the note is a separate element).
+	await expect(page.getByTestId('plan-projected')).toHaveText(
+		/^Projected: all plates done .+ \d{1,2}:\d{2}(\s?[AP]M)? \(plates that can be planned\)$/
+	);
+});

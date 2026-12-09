@@ -3,7 +3,7 @@ import { inputPrinters } from '#lib/components/plan-view.ts';
 import { planInputs, stockEntries, type PlanJob, type StockEntry } from '#lib/domain/plan-input.ts';
 import type { PlanUnit } from '#lib/domain/planner.ts';
 import type { Db } from '../db';
-import { buildParts, printRuns, printerJobs } from '../db/schema';
+import { buildParts, builds, printRuns, printerJobs } from '../db/schema';
 import { getPlannerBuildOrder } from '../org-settings';
 import { listPublic } from '../printers/store';
 import { buildRows, type BuildRow } from './list';
@@ -186,19 +186,64 @@ export function workspacePlanUnits(
 	return { units, selfPriority: selfPriority ?? order.length, order, truncated, stock };
 }
 
+/** Most entries the plan-units memo holds. */
+export const MAX_MEMO_ENTRIES = 200;
+
+/**
+ * A small bounded memo with a time to live. When it is full, a `set` first drops the expired entries and
+ * then the OLDEST ones one by one (insertion order; setting a key again moves it to the newest end), so
+ * one burst of keys never empties everybody else's entries.
+ */
+export class TtlMemo<V> {
+	private map = new Map<string, { at: number; value: V }>();
+	constructor(
+		private ttl: number,
+		private max: number
+	) {}
+	get size(): number {
+		return this.map.size;
+	}
+	get(key: string, now: number): V | undefined {
+		const hit = this.map.get(key);
+		return hit && now - hit.at >= 0 && now - hit.at < this.ttl ? hit.value : undefined;
+	}
+	set(key: string, value: V, now: number): void {
+		this.map.delete(key);
+		if (this.map.size >= this.max) {
+			for (const [k, v] of this.map) if (now - v.at >= this.ttl || now < v.at) this.map.delete(k);
+			for (const k of this.map.keys()) {
+				if (this.map.size < this.max) break;
+				this.map.delete(k);
+			}
+		}
+		this.map.set(key, { at: now, value });
+	}
+	/** Drop every entry, or only the keys that start with `prefix`. */
+	clear(prefix?: string): void {
+		for (const k of [...this.map.keys()]) if (!prefix || k.startsWith(prefix)) this.map.delete(k);
+	}
+}
+
 /**
  * A short memo of `workspacePlanUnits` per workspace and excluded build. One answer costs a parts query per
  * build plus up to 25 view loads and `planInputs` runs, and every open Plan view asks again on each printer
  * event, so answers are reused for PLAN_UNITS_TTL_MS. There is no hook from build mutations: a change to
  * another build shows up within the TTL (the client also refetches every few minutes). Saving the order
  * clears the workspace's entries at once. Access is checked by the route before it gets here, and every
- * member sees the same answer.
+ * member sees the same answer. The excluded build is part of the key only when it is a real build of the
+ * workspace; anything else (made-up or another workspace's id) shares the no-exclude entry, so a member
+ * cannot mint keys. The memo holds at most MAX_MEMO_ENTRIES and evicts the oldest (see `TtlMemo`).
  */
 export const PLAN_UNITS_TTL_MS = 5000;
-const memo = new Map<string, { at: number; value: WorkspacePlanUnits }>();
+const memo = new TtlMemo<WorkspacePlanUnits>(PLAN_UNITS_TTL_MS, MAX_MEMO_ENTRIES);
+
+/** Test hook: how many entries the memo holds. */
+export function planUnitsCacheSize(): number {
+	return memo.size;
+}
 
 export function clearPlanUnitsCache(orgId?: string): void {
-	for (const k of [...memo.keys()]) if (!orgId || k.startsWith(`${orgId}\u0001`)) memo.delete(k);
+	memo.clear(orgId ? `${orgId}\u0001` : undefined);
 }
 
 export function workspacePlanUnitsCached(
@@ -208,11 +253,19 @@ export function workspacePlanUnitsCached(
 	excludeId: string | null,
 	now: number
 ): WorkspacePlanUnits {
-	const key = `${orgId}\u0001${excludeId ?? ''}`;
-	const hit = memo.get(key);
-	if (hit && now - hit.at >= 0 && now - hit.at < PLAN_UNITS_TTL_MS) return hit.value;
-	const value = workspacePlanUnits(db, orgId, userId, excludeId, now);
-	if (memo.size > 200) memo.clear(); // bounded: a few workspaces times their builds
-	memo.set(key, { at: now, value });
+	const exclude =
+		excludeId &&
+		db
+			.select({ id: builds.id })
+			.from(builds)
+			.where(and(eq(builds.id, excludeId), eq(builds.organizationId, orgId)))
+			.get()
+			? excludeId
+			: null;
+	const key = `${orgId}\u0001${exclude ?? ''}`;
+	const hit = memo.get(key, now);
+	if (hit) return hit;
+	const value = workspacePlanUnits(db, orgId, userId, exclude, now);
+	memo.set(key, value, now);
 	return value;
 }
