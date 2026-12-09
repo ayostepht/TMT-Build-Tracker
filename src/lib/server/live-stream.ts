@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from './db';
 import { session } from './db/auth.schema';
-import { shutdownSignal } from './shutdown';
+import { onShutdown } from './shutdown';
 /**
  * Server-sent-events response shared by the live endpoints.
  *
@@ -34,6 +34,7 @@ export function liveStream<E>(o: LiveStreamOptions<E>): Response {
 		start(controller) {
 			let done = false;
 			let unsub = () => {};
+			let unShutdown = () => {};
 			const beat = setInterval(() => {
 				if (!o.allowed() || (o.sessionValid && !o.sessionValid())) cleanup();
 				else send(': keepalive\n\n');
@@ -43,6 +44,8 @@ export function liveStream<E>(o: LiveStreamOptions<E>): Response {
 				done = true;
 				clearInterval(beat);
 				unsub();
+				o.signal.removeEventListener('abort', cleanup);
+				unShutdown();
 				o.release();
 				try {
 					controller.close();
@@ -62,9 +65,12 @@ export function liveStream<E>(o: LiveStreamOptions<E>): Response {
 				send(`data: ${JSON.stringify(e)}\n\n`);
 			});
 			// Ends when the client goes away or the server shuts down (which would otherwise wait).
-			const signal = AbortSignal.any([o.signal, shutdownSignal()]);
-			if (signal.aborted) return cleanup();
-			signal.addEventListener('abort', cleanup);
+			// Listen on the request signal directly and use `onShutdown` for the long-lived
+			// shutdown signal, so nothing accumulates on it; both are removed in `cleanup`.
+			if (o.signal.aborted) return cleanup();
+			o.signal.addEventListener('abort', cleanup);
+			unShutdown = onShutdown(cleanup);
+			if (done) return;
 			send('retry: 3000\n: connected\n\n');
 		},
 		cancel() {

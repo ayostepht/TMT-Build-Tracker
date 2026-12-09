@@ -7,12 +7,15 @@
  * long-lived responses, which keep `server.close()` waiting: live-update (SSE) streams and the
  * camera proxy. So this module adds a second listener for the same signals that
  *
- *   1. aborts `shutdownSignal()` (the streams combine it with their request signal and end),
+ *   1. aborts `shutdownSignal()` and runs the `onShutdown` listeners (streams register one and
+ *      remove it on cleanup; do not combine the long-lived signal with `AbortSignal.any`),
  *   2. stops the printer supervisor,
  *   3. arms a hard fallback exit (`HARD_EXIT_MS`, below Docker's 10 s grace),
  *
- * and, on `sveltekit:shutdown` (server closed), closes the SQLite database and exits 0.
- * Both listeners run for the same signal; neither replaces the other.
+ * and, on `sveltekit:shutdown` (server closed), waits until the requests still being handled
+ * (`trackRequest`, counted by `handle` until it returns its Response) are done, then closes the
+ * SQLite database and exits 0. Long-lived streams are not counted once their headers are out.
+ * Both listeners run for the same signal; neither replaces the other. The hard exit bounds the wait.
  */
 
 /** Hard fallback: exit even if something still holds the server open (Docker SIGKILLs at 10 s). */
@@ -36,6 +39,8 @@ export class Shutdown {
 	private ctl = new AbortController();
 	private timer: ReturnType<typeof setTimeout> | undefined;
 	private finished = false;
+	private inFlight = 0;
+	private idleWaiter: (() => void) | undefined;
 
 	constructor(private deps: ShutdownDeps) {}
 
@@ -51,6 +56,61 @@ export class Shutdown {
 
 	get started(): boolean {
 		return this.ctl.signal.aborted;
+	}
+
+	/**
+	 * Run `fn` once when shutdown begins (right away if it already did). Returns an idempotent
+	 * disposer that removes the listener; call it when the stream ends so nothing accumulates on
+	 * the long-lived signal.
+	 */
+	onShutdown(fn: () => void): () => void {
+		const run = () => {
+			try {
+				fn();
+			} catch (e) {
+				this.deps.log(`[tmt] shutdown listener failed: ${why(e)}`);
+			}
+		};
+		const signal = this.ctl.signal;
+		if (signal.aborted) {
+			run();
+			return () => {};
+		}
+		signal.addEventListener('abort', run, { once: true });
+		return () => signal.removeEventListener('abort', run);
+	}
+
+	/** Count a request in flight; the returned function (idempotent) marks it done. */
+	trackRequest(): () => void {
+		this.inFlight++;
+		let done = false;
+		return () => {
+			if (done) return;
+			done = true;
+			this.inFlight--;
+			if (this.inFlight === 0) {
+				const w = this.idleWaiter;
+				this.idleWaiter = undefined;
+				w?.();
+			}
+		};
+	}
+
+	get requestsInFlight(): number {
+		return this.inFlight;
+	}
+
+	/**
+	 * The HTTP server is closed: finish now if no request is being handled, else when the last one
+	 * ends. The hard exit armed in `begin` still bounds the wait.
+	 */
+	finishWhenIdle(code = 0): void {
+		if (this.inFlight === 0) {
+			this.finish(code);
+			return;
+		}
+		this.deps.log(`[tmt] waiting for ${this.inFlight} request(s) to finish`);
+		this.idleWaiter = () => this.finish(code);
 	}
 
 	/** First signal: end streams, stop background work, arm the hard exit. Idempotent. */
@@ -95,6 +155,16 @@ function instance(): Shutdown {
 	}));
 }
 
+/** Run `fn` once when shutdown begins; the returned disposer removes the listener (idempotent). */
+export function onShutdown(fn: () => void): () => void {
+	return instance().onShutdown(fn);
+}
+
+/** Count a request in flight until the returned function is called (idempotent). */
+export function trackRequest(): () => void {
+	return instance().trackRequest();
+}
+
 /** Aborted once shutdown has begun. Before `installShutdown` it only waits; install reuses this instance. */
 export function shutdownSignal(): AbortSignal {
 	return instance().signal;
@@ -115,7 +185,7 @@ export function installShutdown(deps: Pick<ShutdownDeps, 'stopBackground' | 'clo
 		process.on('SIGTERM', () => instance().begin('SIGTERM'));
 		process.on('SIGINT', () => instance().begin('SIGINT'));
 		// Emitted by adapter-node after `server.close()` completed.
-		(process as NodeJS.EventEmitter).on('sveltekit:shutdown', () => instance().finish(0));
+		(process as NodeJS.EventEmitter).on('sveltekit:shutdown', () => instance().finishWhenIdle(0));
 	}
 	return sd;
 }

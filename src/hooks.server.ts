@@ -18,6 +18,7 @@ import {
 	tooLargeResponse
 } from '#lib/server/body-limits.ts';
 import { securityHeaders, withHeaders } from '#lib/server/security-headers.ts';
+import { trackRequest } from '#lib/server/shutdown.ts';
 import { writeRateResponse } from '#lib/server/write-rate.ts';
 
 export const init: ServerInit = () => {
@@ -118,7 +119,14 @@ export const handleError: HandleServerError = ({ error, kind }) => {
 
 export const handle: Handle = async (input) => {
 	if (building) return input.resolve(input.event);
-	const res = await handleRequest(input);
+	// Counted until the Response is ready, so shutdown waits for it before closing the database.
+	const done = trackRequest();
+	let res: Response;
+	try {
+		res = await handleRequest(input);
+	} finally {
+		done();
+	}
 	return withHeaders(
 		res,
 		securityHeaders({
