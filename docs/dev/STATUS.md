@@ -293,7 +293,11 @@ Route each to the agent named in brackets.
   matching for per-printer files (#231), the TPU direct-drive list, the 5 min faster-printer
   threshold, the Next up strip height on phones, faint attended bands on the phone timeline.
   The maintainer checked r88 signed in: "Test copy looks great!". The `setScheduleOverride`
-  tests pin `Date` (#240): reads prune overrides against the real clock. Design notes stay in `docs/dev/plans/print-planner.md`. Hosted edition:
+  tests pin `Date` (#240): reads prune overrides against the real clock. #244 (r90): the
+  plan-units cache (`TtlMemo`, 200 entries, oldest out) keys `exclude` only on builds of that
+  workspace; schedule, override and build-order saves read, merge and write in one locked
+  transaction (`inTx` in `org-settings.ts`); `getPrinterSchedules` ignores deleted printers.
+  Open, low: a per-workspace cap on plan-units cache entries. Design notes stay in `docs/dev/plans/print-planner.md`. Hosted edition:
   port in work (`port/print-planner`), live only on the maintainer's word.
 - **Finished builds** (#190, 2026-12-07, on the test copy since r81) [app-shell]: a build is
   finished when its phase is `done` and nothing is left to print (`isFinishedBuild`,
