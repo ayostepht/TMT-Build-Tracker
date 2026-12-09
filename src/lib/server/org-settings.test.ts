@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDb, runMigrations, type Db } from './db';
 import { organization, organizationSettings, printers, spoolmanCache } from './db/schema';
 import {
@@ -153,6 +153,14 @@ describe('spoolmanKeptByPrinter', () => {
 
 describe('setScheduleOverride', () => {
 	const NOW = Date.UTC(2026, 11, 8, 18, 0);
+	// Reads (getPrinterSchedules -> validateSchedule) prune against the real clock, so pin Date too.
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(NOW);
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
 	const base = { tz: 'America/Chicago', windows: [{ days: [1], start: '07:00', end: '08:00' }] };
 	it('sets, replaces and removes one date, leaving the weekly windows', () => {
 		setPrinterSchedule(db, 'org1', 'p1', base);
