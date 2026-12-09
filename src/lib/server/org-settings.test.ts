@@ -3,6 +3,8 @@ import { openDb, runMigrations, type Db } from './db';
 import { organization, organizationSettings, printers, spoolmanCache } from './db/schema';
 import {
 	getDeductions,
+	getExpected,
+	setExpected,
 	getKeptByPrinterName,
 	getOrgSettings,
 	ledgerRole,
@@ -14,7 +16,9 @@ import {
 	setOrgSettings,
 	setPrinterKeptBy,
 	setPrinterSchedule,
-	setScheduleOverride
+	savePrinterSchedule,
+	setScheduleOverride,
+	updatePlannerBuildOrder
 } from './org-settings';
 import { eq } from 'drizzle-orm';
 
@@ -151,10 +155,18 @@ describe('spoolmanKeptByPrinter', () => {
 	});
 });
 
+function addPrinter(id: string, org = 'org1') {
+	db.insert(printers)
+		.values({ id, organizationId: org, name: id, kind: 'moonraker', host: 'printer.example.test' })
+		.run();
+}
+
 describe('setScheduleOverride', () => {
 	const NOW = Date.UTC(2026, 11, 8, 18, 0);
 	// Reads (getPrinterSchedules -> validateSchedule) prune against the real clock, so pin Date too.
 	beforeEach(() => {
+		addPrinter('p1');
+		addPrinter('p2');
 		vi.useFakeTimers({ toFake: ['Date'] });
 		vi.setSystemTime(NOW);
 	});
@@ -219,6 +231,7 @@ describe('setScheduleOverride', () => {
 });
 
 describe('planner build order', () => {
+	beforeEach(() => addPrinter('p1'));
 	it('is empty until saved, de-duplicated, and kept next to the printer schedules', () => {
 		expect(getPlannerBuildOrder(db, 'org1')).toEqual([]);
 		const base = { tz: 'UTC', windows: [{ days: [1], start: '07:00', end: '08:00' }] };
@@ -235,5 +248,89 @@ describe('planner build order', () => {
 			.values({ organizationId: 'org1', settings: { planner: { buildOrder: 'x' } } })
 			.run();
 		expect(getPlannerBuildOrder(db, 'org1')).toEqual([]);
+	});
+});
+
+describe('planner settings writes', () => {
+	const NOW = Date.UTC(2026, 11, 8, 18, 0);
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(NOW);
+		addPrinter('p1');
+		db.insert(organization)
+			.values({ id: 'org2', name: 'T2', slug: 't2', createdAt: new Date() })
+			.run();
+		addPrinter('other', 'org2');
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+	const base = { tz: 'UTC', windows: [{ days: [1], start: '07:00', end: '08:00' }] };
+	const away = [{ date: '2026-12-12', windows: [] }];
+
+	it('ignores the schedule of a deleted printer', () => {
+		setPrinterSchedule(db, 'org1', 'p1', base);
+		expect(getPrinterSchedules(db, 'org1').p1).toEqual(base);
+		db.delete(printers).where(eq(printers.id, 'p1')).run();
+		expect(getPrinterSchedules(db, 'org1')).toEqual({});
+	});
+	it("does not return another workspace's printer entries", () => {
+		setPrinterSchedule(db, 'org1', 'other', base); // written by mistake under org1
+		expect(getPrinterSchedules(db, 'org1')).toEqual({});
+	});
+	it('keepOverrides keeps the saved date overrides; without it they follow the sent schedule', () => {
+		setPrinterSchedule(db, 'org1', 'p1', { ...base, overrides: away });
+		const next = { tz: 'UTC', windows: [{ days: [2], start: '09:00', end: '10:00' }] };
+		const kept = savePrinterSchedule(db, 'org1', 'p1', next, { keepOverrides: true });
+		expect(kept).toEqual({ ok: true, schedule: { ...next, overrides: away } });
+		expect(getPrinterSchedules(db, 'org1').p1).toEqual({ ...next, overrides: away });
+		const cleared = savePrinterSchedule(db, 'org1', 'p1', { ...next, overrides: [] });
+		expect(cleared).toMatchObject({ ok: true });
+		expect(getPrinterSchedules(db, 'org1').p1.overrides).toBeUndefined();
+	});
+	it('refuses to set a schedule for a missing printer or one of another workspace; clearing is allowed', () => {
+		expect(savePrinterSchedule(db, 'org1', 'nope', base)).toEqual({ ok: false, notFound: true });
+		expect(savePrinterSchedule(db, 'org1', 'other', base)).toEqual({ ok: false, notFound: true });
+		expect(getPrinterSchedules(db, 'org2')).toEqual({});
+		expect(savePrinterSchedule(db, 'org1', 'nope', null)).toEqual({ ok: true, schedule: null });
+		expect(
+			setScheduleOverride(db, 'org1', 'other', '2026-12-12', [], { tz: 'UTC', now: NOW })
+		).toMatchObject({ ok: false });
+	});
+	it('updatePlannerBuildOrder merges with the saved order and dedupes', () => {
+		setPlannerBuildOrder(db, 'org1', ['a', 'b', 'c']);
+		const order = updatePlannerBuildOrder(db, 'org1', (saved) => {
+			expect(saved).toEqual(['a', 'b', 'c']);
+			return ['c', ...saved.filter((x) => x !== 'c'), 'c'];
+		});
+		expect(order).toEqual(['c', 'a', 'b']);
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual(['c', 'a', 'b']);
+	});
+	it('a schedule or order save does not lose other settings', () => {
+		setOrgSettings(db, 'org1', { spoolmanUrl: 'http://sm.test:7912', autoLogPrints: true });
+		setExpected(db, 'org1', 'p1', { buildId: 'b1', plate: 2, at: 1 });
+		setDeduction(db, 'org1', 'run1', [[3, 12.5, 'primary']]);
+		setPrinterKeptBy(db, 'org1', 'p1', 'other');
+		savePrinterSchedule(db, 'org1', 'p1', base);
+		updatePlannerBuildOrder(db, 'org1', () => ['b1']);
+		setScheduleOverride(db, 'org1', 'p1', '2026-12-12', [], { now: NOW });
+		expect(getOrgSettings(db, 'org1')).toMatchObject({
+			spoolmanUrl: 'http://sm.test:7912',
+			autoLogPrints: true,
+			spoolmanKeptByPrinter: { p1: 'other' }
+		});
+		expect(getExpected(db, 'org1', 'p1')).toMatchObject({ buildId: 'b1', plate: 2 });
+		expect(getDeductions(db, 'org1').run1).toEqual([[3, 12.5, 'primary']]);
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual(['b1']);
+		expect(getPrinterSchedules(db, 'org1').p1.overrides).toHaveLength(1);
+	});
+	it('rolls the whole write back when the compute step throws', () => {
+		setPlannerBuildOrder(db, 'org1', ['a']);
+		expect(() =>
+			updatePlannerBuildOrder(db, 'org1', () => {
+				throw new Error('boom');
+			})
+		).toThrow('boom');
+		expect(getPlannerBuildOrder(db, 'org1')).toEqual(['a']);
 	});
 });

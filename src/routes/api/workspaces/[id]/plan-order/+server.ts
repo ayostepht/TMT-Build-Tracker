@@ -3,11 +3,7 @@ import { readJson, requireUserId, respond } from '#lib/server/api.ts';
 import { buildRows } from '#lib/server/builds/list.ts';
 import { clearPlanUnitsCache } from '#lib/server/builds/plan-units.ts';
 import { getDb } from '#lib/server/db/index.ts';
-import {
-	getPlannerBuildOrder,
-	MAX_BUILD_ORDER,
-	setPlannerBuildOrder
-} from '#lib/server/org-settings.ts';
+import { MAX_BUILD_ORDER, updatePlannerBuildOrder } from '#lib/server/org-settings.ts';
 import { emitPrinterEvent } from '#lib/server/printers/bus.ts';
 import type { RequestHandler } from './$types';
 
@@ -32,12 +28,14 @@ export const PUT: RequestHandler = (event) =>
 			raw.some((x) => typeof x !== 'string')
 		)
 			throw new ApiError(400, `order must be a list of at most ${MAX_BUILD_ORDER} build ids`);
-		const known = new Set(buildRows(db, [org]).map((r) => r.id));
-		const sent = [...new Set(raw as string[])].filter((id) => known.has(id));
-		// Saved ids of builds that no longer exist are pruned here, so they never crowd out real ones.
-		const kept = getPlannerBuildOrder(db, org).filter((id) => known.has(id) && !sent.includes(id));
-		const order = [...sent, ...kept].slice(0, MAX_BUILD_ORDER);
-		setPlannerBuildOrder(db, org, order);
+		// One settings write: the saved order is read inside it, so a concurrent save is merged.
+		const order = updatePlannerBuildOrder(db, org, (saved) => {
+			const known = new Set(buildRows(db, [org]).map((r) => r.id));
+			const sent = [...new Set(raw as string[])].filter((id) => known.has(id));
+			// Saved ids of builds that no longer exist are pruned here, so they never crowd out real ones.
+			const kept = saved.filter((id) => known.has(id) && !sent.includes(id));
+			return [...sent, ...kept];
+		});
 		clearPlanUnitsCache(org);
 		emitPrinterEvent(org, { type: 'config', printerId: '' });
 		return { order };

@@ -16,6 +16,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Fixed
 
+- The Plan view's projected finish now has a space before "(plates that can be planned)" (it read "14:00(plates that can be planned)").
 - **A part marked Printed shows all its pieces ticked.** Setting a part (or a plate) to Printed, or logging it without a plate, left every piece unticked ("0/16 pieces" on the tires); now all pieces tick, a plate that prints twice ticks each print's share (8/16, then 16/16), and putting the part back to To print or Printing takes the inherited ticks off again while the ones you ticked by hand stay.
 - Three small layout fixes: on a wide screen a colour marked "Not on hand" with a return date no longer squeezes its name on the Overview (the badge drops under the name when they do not fit); the Filament card in the build header now says how many parts have no weight ("of ~8.4 kg · 4 unweighed" on a wide screen) so a low estimate is not a surprise; and "Skip setup" in the setup wizard stays fully on screen on phones, even with a long build name.
 - Building the image from source (`docker build .`) downloads the kit pack again; it failed with a 404 because the default download address was garbled.

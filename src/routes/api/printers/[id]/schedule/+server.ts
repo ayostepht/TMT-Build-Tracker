@@ -1,8 +1,8 @@
 import { ApiError, requireEditor, requireMember } from '#lib/server/access.ts';
 import { readJson, requireUserId, respond } from '#lib/server/api.ts';
 import { getDb } from '#lib/server/db/index.ts';
-import { validateSchedule } from '#lib/domain/schedule-windows.ts';
-import { getPrinterSchedules, setPrinterSchedule } from '#lib/server/org-settings.ts';
+import { validateSchedule, type PrinterSchedule } from '#lib/domain/schedule-windows.ts';
+import { getPrinterSchedules, savePrinterSchedule } from '#lib/server/org-settings.ts';
 import { emitPrinterEvent } from '#lib/server/printers/bus.ts';
 import { getPrinter } from '#lib/server/printers/store.ts';
 import type { RequestHandler } from './$types';
@@ -37,7 +37,7 @@ export const PUT: RequestHandler = (event) =>
 		requireEditor(db, org, userId); // 404 for non-members, 403 for viewers
 		const body = (await readJson(event)) as { schedule?: unknown } | null;
 		const raw = body && typeof body === 'object' && 'schedule' in body ? body.schedule : body;
-		let schedule = null;
+		let schedule: PrinterSchedule | null = null;
 		// null, {} or no windows and no properties clears; anything else must validate.
 		const empty =
 			raw == null ||
@@ -46,14 +46,12 @@ export const PUT: RequestHandler = (event) =>
 			const c = validateSchedule(raw);
 			if (!c.ok) throw new ApiError(400, c.error);
 			schedule = c.schedule;
-			// A save that does not mention `overrides` (the weekly-windows sheet) keeps the saved date
-			// overrides; send `overrides: []` to clear them.
-			if (!(typeof raw === 'object' && raw && 'overrides' in raw)) {
-				const kept = getPrinterSchedules(db, org)[event.params.id]?.overrides;
-				if (kept?.length) schedule = { ...schedule, overrides: kept };
-			}
 		}
-		setPrinterSchedule(db, org, event.params.id, schedule);
+		// A save that does not mention `overrides` (the weekly-windows sheet) keeps the saved date
+		// overrides; send `overrides: []` to clear them. The merge happens inside the one settings write.
+		const keepOverrides = !(typeof raw === 'object' && raw && 'overrides' in raw);
+		const saved = savePrinterSchedule(db, org, event.params.id, schedule, { keepOverrides });
+		if (!saved.ok) throw new ApiError(404, 'Not found');
 		emitPrinterEvent(org, { type: 'config', printerId: event.params.id });
-		return { schedule };
+		return { schedule: saved.schedule };
 	});

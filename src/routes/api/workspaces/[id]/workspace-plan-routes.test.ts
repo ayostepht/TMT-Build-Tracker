@@ -117,6 +117,14 @@ describe('GET /api/workspaces/[id]/plan-units', () => {
 		expect(await code(UNITS(ev('owner', 'nope')))).toBe(404);
 		expect(await code(UNITS(ev('viewer', 'org1', undefined, `?exclude=${ids.A}`)))).toBe(200);
 	});
+	it('an exclude that is not a build of this workspace is treated as no exclude', async () => {
+		const none = await json(UNITS(ev('editor', 'org1')));
+		for (const x of ['nope', ids.other, ids.draft.slice(0, 5)]) {
+			const r = await json(UNITS(ev('editor', 'org1', undefined, `?exclude=${x}`)));
+			expect(r.order).toEqual(none.order);
+			expect(r.order.some((o: { self: boolean }) => o.self)).toBe(false);
+		}
+	});
 	it('returns the other active builds tagged with build and priority; drafts, finished and the excluded build are left out', async () => {
 		const r = await json(UNITS(ev('editor', 'org1', undefined, `?exclude=${ids.A}`)));
 		const tagged = new Set(r.units.map((u: { buildId: string }) => u.buildId));
