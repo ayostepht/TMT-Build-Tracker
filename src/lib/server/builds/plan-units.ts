@@ -1,13 +1,14 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { inputPrinters } from '#lib/components/plan-view.ts';
 import { planInputs, stockEntries, type PlanJob, type StockEntry } from '#lib/domain/plan-input.ts';
-import type { PlanUnit } from '#lib/domain/planner.ts';
+import type { PlanUnit, PlannerPrinter } from '#lib/domain/planner.ts';
 import type { Db } from '../db';
 import { buildParts, builds, printRuns, printerJobs } from '../db/schema';
 import { getPlannerBuildOrder } from '../org-settings';
 import { listPublic } from '../printers/store';
 import { buildRows, type BuildRow } from './list';
 import { loadBuildView } from './view';
+import { clearLivePlan } from './plan-live';
 
 /**
  * One shared plan per workspace: what the plan of one build needs to know about the workspace's OTHER
@@ -116,6 +117,19 @@ export function workspacePlanUnits(
 	excludeId: string | null,
 	now: number
 ): WorkspacePlanUnits {
+	const { printers: _p, ...out } = collectPlan(db, orgId, userId, excludeId, now);
+	void _p;
+	return out;
+}
+
+/** `workspacePlanUnits` plus the planner's printers (busy until, schedule, preferences), for the live plan. */
+export function collectPlan(
+	db: Db,
+	orgId: string,
+	userId: string,
+	excludeId: string | null,
+	now: number
+): WorkspacePlanUnits & { printers: PlannerPrinter[] } {
 	// Active: not a draft (buildRows leaves drafts out), not finished. The caller's own build always counts.
 	const rows = buildRows(db, [orgId]).filter((r) => !r.finished || r.id === excludeId);
 	const printers = listPublic(db, orgId, false);
@@ -123,6 +137,7 @@ export function workspacePlanUnits(
 	const sec = new Map(printers.map((p) => [p.id, p.status?.remainingSec]));
 
 	const units: PlanUnit[] = [];
+	const lanePrinters = new Map<string, PlannerPrinter>();
 	const order: PlanOrderEntry[] = [];
 	const stock: StockEntry[] = [];
 	let selfPriority: number | null = null;
@@ -163,7 +178,13 @@ export function workspacePlanUnits(
 					remainingSec: typeof rem === 'number' && Number.isFinite(rem) ? rem : null
 				};
 			});
-		const mine = planInputs(view, planPrinters, { now, jobs }).units;
+		const made = planInputs(view, planPrinters, { now, jobs });
+		const mine = made.units;
+		for (const p of made.printers) {
+			const cur = lanePrinters.get(p.id);
+			if (!cur) lanePrinters.set(p.id, { ...p });
+			else if (p.busyUntil != null) cur.busyUntil = Math.max(cur.busyUntil ?? 0, p.busyUntil);
+		}
 		if (!mine.length) continue; // nothing left to print: not part of the plan
 		if (units.length + mine.length > MAX_PLAN_UNITS) {
 			truncated = true;
@@ -183,7 +204,14 @@ export function workspacePlanUnits(
 		const self = rows.find((r) => r.id === excludeId);
 		if (self) order.push({ id: self.id, name: self.name, self: true });
 	}
-	return { units, selfPriority: selfPriority ?? order.length, order, truncated, stock };
+	return {
+		units,
+		selfPriority: selfPriority ?? order.length,
+		order,
+		truncated,
+		stock,
+		printers: [...lanePrinters.values()]
+	};
 }
 
 /** Most entries the plan-units memo holds. */
@@ -244,6 +272,7 @@ export function planUnitsCacheSize(): number {
 
 export function clearPlanUnitsCache(orgId?: string): void {
 	memo.clear(orgId ? `${orgId}\u0001` : undefined);
+	clearLivePlan(orgId);
 }
 
 export function workspacePlanUnitsCached(

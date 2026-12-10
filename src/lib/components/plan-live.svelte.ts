@@ -17,8 +17,17 @@
  * filament (see `stockKeyOf`); a hold on it, from either build, holds both.
  */
 import { printerStoreFor } from '#lib/client/printer-store.svelte.ts';
-import { getWorkspacePlanUnits } from '#lib/client/api.ts';
+import { getWorkspacePlanUnits, movePlan, swapPlan, unpinPlan } from '#lib/client/api.ts';
 import { combineStock, planInputs, stockEntries, type StockEntry } from '#lib/domain/plan-input.ts';
+import {
+	moveTarget,
+	suggestSwaps,
+	swapTargets,
+	validateMove,
+	type MoveCheck,
+	type PlateRef,
+	type SwapSuggestion
+} from '#lib/domain/plan-move.ts';
 import type { PlanResult, PlanUnit } from '#lib/domain/planner.ts';
 import { getBuildCtx } from './build-context.svelte.ts';
 import {
@@ -135,7 +144,7 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 		const r = planStable(
 			allUnits,
 			zoned,
-			{ now: tick, stock: filament.stock, holds: filament.holds },
+			{ now: tick, stock: filament.stock, holds: filament.holds, selfBuildId: ctx.view.build.id },
 			shown
 		);
 		shown = r;
@@ -179,8 +188,70 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 		return m;
 	});
 
-	/** Accepted, unpinned plates the live plan now puts on another printer. */
-	const changes = $derived(planChanges(plan, ctx.view));
+	/** Always empty: a plate's printer follows the live plan now, there is no accepted plan to differ from. */
+	const changes: ReturnType<typeof planChanges> = [];
+
+	// ---- manual moves (pin and re-flow; semantics in the header of domain/planner.ts)
+	const selfId = $derived(ctx.view.build.id);
+	const unitsOfPlate = (p: PlateRef) =>
+		allUnits.filter((u) => u.plate === p.plate && (u.buildId ?? selfId) === (p.buildId ?? selfId));
+	/** May this plate (of this build or another's) go to `printerId`? Hard issues refuse, soft ones need a confirm. */
+	function checkMove(plate: PlateRef, printerId: string): MoveCheck {
+		return validateMove({
+			units: unitsOfPlate(plate),
+			printerId,
+			printers: zoned,
+			stock: filament.stock,
+			holds: filament.holds,
+			now: tick
+		});
+	}
+	/**
+	 * Move one of THIS build's plates to `position` on `printerId` (0 = next on it; the plate's own rows are not
+	 * counted) and pin it there. Throws the server's `ApiError` ('move-refused' / 'move-needs-confirm': read it
+	 * with `moveIssues`); call `checkMove` first to ask before sending.
+	 */
+	async function moveTo(plate: number, printerId: string, position: number, confirm = false) {
+		const t = moveTarget(full, printerId, position, { plate }, selfId);
+		const r = await movePlan(selfId, { plate, ...t }, confirm);
+		void loadOthers();
+		return r;
+	}
+	/** Plates to swap `plate` with: same main colour, similar duration, closest first (see `suggestSwaps`). */
+	function swapSuggestions(plate: PlateRef, limit?: number): SwapSuggestion[] {
+		return suggestSwaps(full, allUnits, plate, {
+			printers: zoned,
+			stock: filament.stock,
+			holds: filament.holds,
+			now: tick,
+			selfBuildId: selfId,
+			limit
+		});
+	}
+	/** Both halves of a swap checked, before asking the maker to confirm. null when a plate is not in the plan. */
+	function checkSwap(a: PlateRef, b: PlateRef): { a: MoveCheck; b: MoveCheck } | null {
+		const t = swapTargets(full, a, b, selfId);
+		return t && { a: checkMove(a, t.a.printerId), b: checkMove(b, t.b.printerId) };
+	}
+	/** Swap one of THIS build's plates (`a`) with a plate of this or another build of the workspace; each takes the other's printer and place. */
+	async function swapWith(a: number, b: PlateRef, confirm = false) {
+		const t = swapTargets(full, { plate: a }, b, selfId);
+		if (!t) throw new Error('Both plates must be in the plan');
+		const other = b.buildId && b.buildId !== selfId ? { buildId: b.buildId } : {};
+		const r = await swapPlan(
+			selfId,
+			{ plate: a, ...t.a },
+			{ ...other, plate: b.plate, ...t.b },
+			confirm
+		);
+		void loadOthers();
+		return r;
+	}
+	/** Take the pin and manual place off plates of this build (they keep their printer, unpinned). */
+	async function unpin(plates: number[]) {
+		await unpinPlan(selfId, plates);
+		void loadOthers();
+	}
 
 	return {
 		store,
@@ -218,6 +289,19 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 		},
 		get nextOn() {
 			return nextOn;
-		}
+		},
+		/** Every unit of the shared plan (this build's carry no `buildId`), and the planner's printers with their preferences. */
+		get units() {
+			return allUnits;
+		},
+		get printers() {
+			return zoned;
+		},
+		checkMove,
+		moveTo,
+		swapSuggestions,
+		checkSwap,
+		swapWith,
+		unpin
 	};
 }

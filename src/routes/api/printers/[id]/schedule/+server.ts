@@ -50,7 +50,12 @@ export const PUT: RequestHandler = (event) =>
 		// A save that does not mention `overrides` (the weekly-windows sheet) keeps the saved date
 		// overrides; send `overrides: []` to clear them. The merge happens inside the one settings write.
 		const keepOverrides = !(typeof raw === 'object' && raw && 'overrides' in raw);
-		const saved = savePrinterSchedule(db, org, event.params.id, schedule, { keepOverrides });
+		// ...and so does one that does not mention `prefer` (the preferences have their own route).
+		const keepPrefer = !(typeof raw === 'object' && raw && 'prefer' in raw);
+		const saved = savePrinterSchedule(db, org, event.params.id, schedule, {
+			keepOverrides,
+			keepPrefer
+		});
 		if (!saved.ok) throw new ApiError(404, 'Not found');
 		emitPrinterEvent(org, { type: 'config', printerId: event.params.id });
 		return { schedule: saved.schedule };

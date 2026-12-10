@@ -28,6 +28,7 @@ import { platePieces } from './plate-pieces.ts';
 import {
 	DEFAULT_HORIZON_MS,
 	type FilamentHold,
+	type IneligibleKind,
 	type PlanUnit,
 	type PlannerPrinter,
 	type UnitFilament
@@ -255,6 +256,10 @@ function unitFilaments(
 			key: stockKeyOf(view.build.id, f),
 			role,
 			name: f.name,
+			...(f.material || f.tpu
+				? { material: f.tpu && !/tpu/i.test(f.material ?? '') ? 'TPU' : f.material }
+				: {}),
+			...(f.hex ? { hex: f.hex } : {}),
 			grams: per * w,
 			...(Object.keys(gramsOn).length ? { gramsOn } : {})
 		});
@@ -348,7 +353,8 @@ export function planInputs(
 			busyUntil: busyUntil && busyUntil > now ? busyUntil : null,
 			attend: attendOf(p.schedule, now, now + horizonMs + 3 * 86400_000),
 			changeoverSec: Math.max(0, (p.schedule?.changeoverMin ?? changeoverDefault) * 60),
-			tz: p.schedule?.tz
+			tz: p.schedule?.tz,
+			...(p.schedule?.prefer ? { prefer: p.schedule.prefer } : {})
 		};
 	});
 	const printingSomewhere = [...busy.entries()]
@@ -388,6 +394,9 @@ export function planInputs(
 			mutex.push(`copies:${pl.parts[0]}`);
 		for (const s of slugs) if (platePieces(view, pl, s)) mutex.push(`split:${s}`);
 		const pinned = pl.plannedPinned && pl.plannedPrinterId ? pl.plannedPrinterId : undefined;
+		// a manual move (pin and re-flow): its place in the printer's queue (see planner.ts, "Manual moves")
+		const pinPos = pinned && pl.plannedPinPos != null ? pl.plannedPinPos : undefined;
+		const pinAfter = pinPos != null && pl.plannedPinAfter ? pl.plannedPinAfter : undefined;
 		const bed = plateBedOf(pl);
 		const partName = pl.perPartRuns ? (u.parts[0]?.name ?? u.key) : null;
 
@@ -398,6 +407,7 @@ export function planInputs(
 			const run = wins + r + 1;
 			const seconds: PlanUnit['secondsOn'] = {};
 			const ineligible: Record<string, string> = {};
+			const ineligibleKind: Record<string, IneligibleKind> = {};
 			const caveats: Record<string, string> = {};
 			for (const pr of printers) {
 				const fig = pl.printerFigures?.[pr.id];
@@ -405,6 +415,7 @@ export function planInputs(
 				const t = plateSecondsOn(pl, pr.id, { speedFactor: pr.speedFactor ?? undefined });
 				if (t.seconds == null) {
 					ineligible[pr.id] = 'no time estimate for this plate yet';
+					ineligibleKind[pr.id] = 'no-time';
 					continue;
 				}
 				if (!hasFigure) {
@@ -412,6 +423,7 @@ export function planInputs(
 						if (!plateFitsBed(bed, pr.bed)) {
 							ineligible[pr.id] =
 								`bed ${num(pr.bed.bedX)} × ${num(pr.bed.bedY)} is smaller than the plate's ${num(bed.bedX)} × ${num(bed.bedY)}`;
+							ineligibleKind[pr.id] = 'too-big';
 							continue;
 						}
 					} else caveats[pr.id] = 'bed size unknown, check it fits';
@@ -420,12 +432,14 @@ export function planInputs(
 				if (slots != null && roles.length > slots) {
 					ineligible[pr.id] =
 						`needs ${roles.length} filaments, has ${slots} slot${slots === 1 ? '' : 's'}`;
+					ineligibleKind[pr.id] = 'too-few-slots';
 					continue;
 				}
 				if (tpuRoles.length) {
 					const tpu = pr.schedule?.tpu ?? pr.tpu ?? null;
 					if (tpu === false) {
 						ineligible[pr.id] = 'does not print TPU';
+						ineligibleKind[pr.id] = 'no-tpu';
 						continue;
 					}
 					if (tpu == null)
@@ -449,9 +463,13 @@ export function planInputs(
 				label,
 				secondsOn: seconds,
 				ineligible,
+				...(Object.keys(ineligibleKind).length ? { ineligibleKind } : {}),
 				...(Object.keys(caveats).length ? { caveats } : {}),
 				mutex,
+				slugs,
 				...(pinned ? { pinned } : {}),
+				...(pinPos != null ? { pinPos } : {}),
+				...(pinAfter ? { pinAfter } : {}),
 				...(isBusy && b ? { notBefore: b.until } : {}),
 				filaments: fil,
 				order:

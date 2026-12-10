@@ -71,6 +71,13 @@
       "when": 1796746270741,
       "tag": "0009_filament_on_hand",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796878496754,
+      "tag": "0010_plan_manual_pins",
+      "breakpoints": true
     }
   ]
 }
