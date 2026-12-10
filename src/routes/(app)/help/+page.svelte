@@ -5,6 +5,8 @@
 	const SECTIONS = [
 		{ id: 'getting-started', label: 'Getting started' },
 		{ id: 'printing-day', label: 'Printing day' },
+		{ id: 'plan-prints', label: 'Plan your prints' },
+		{ id: 'pieces-per-plate', label: 'Pieces per plate' },
 		{ id: 'connect-printer', label: 'Connect a printer' },
 		{ id: 'glossary', label: 'Glossary' },
 		{ id: 'faq', label: 'FAQ' }
@@ -258,6 +260,169 @@
 			</li>
 		</ul>
 		<p class="muted">Printers are watched, never controlled. See the FAQ.</p>
+	</section>
+
+	<section class="ds-card help-section" id="plan-prints" aria-labelledby="h-plan">
+		<h2 id="h-plan">Plan your prints</h2>
+		<p>
+			With a few printers and people who are only there some of the time, the <b>Plan</b> view works out
+			which printer each plate should go on, and when. It is a proposal for your team: nothing is ever
+			sent to a printer, and you can still print any plate on any printer.
+		</p>
+		<h3>1. Say when someone can be at each printer</h3>
+		<ul class="help-list">
+			<li>
+				On the <b>Printers</b> page, press <b>When can someone be here?</b> on the printer's card
+				(editors and owners; everyone else sees the summary). Add a time window: tick the days, set
+				<b>From</b> and <b>To</b> (a window that ends earlier than it starts runs into the next
+				day), then <b>Save</b>. Add more windows for other days or hours. A printer with no windows
+				counts as always attended.
+			</li>
+			<li>
+				The same sheet has the printer's <b>Time zone</b>, <b>Filament slots</b>,
+				<b>Changeover (minutes)</b> (the time needed between two prints) and <b>Prints TPU</b>. The
+				plan uses them to decide which plates a printer can take.
+			</li>
+			<li>
+				<b>Days out:</b> on the Print tab's Plan view, press <b>Plan settings</b>, open
+				<b>Hours</b> and <b>This week</b>, tap the day and choose <b>I'm out this day</b>. That day
+				has no hours on any printer. <b>Usual hours</b> in the same place sets the weekly hours for
+				all printers at once, and <b>Reset to my usual hours</b> undoes a change to one day.
+			</li>
+		</ul>
+		<h3>2. Look at the plan</h3>
+		<ul class="help-list">
+			<li>
+				Open the build's <b>Print</b> tab and switch from <b>Parts</b> to <b>Plan</b>. The switch
+				only shows when your workspace has at least one printer.
+			</li>
+			<li>
+				The Plan shows a card for each printer with its next prints and a short reason for each (for
+				example when you are back at the printer, or that one printer is faster for that plate). On
+				a wide screen there are also lanes for the coming week, and the line at the top,
+				<b>Projected</b>, says when all the plates would be done.
+			</li>
+			<li>
+				<b>Plan settings</b> opens the plan's hours, printers, build order, filament and what could
+				not be planned. The tab <b>How it works</b> explains the rules. The plan is a quick estimate:
+				it does not know about failed prints or who is looking after which printer.
+			</li>
+		</ul>
+		<h3>3. Move it, swap it, pin it</h3>
+		<ul class="help-list">
+			<li>
+				The plan follows itself: each plate shows <b>→ printer name</b> next to its status, and the Print
+				tab's Printer filter can show one printer's plates. When something changes, the plan updates;
+				there is nothing to accept.
+			</li>
+			<li>
+				To change it by hand, drag a block on the Plan's timeline (on a wide screen) to another
+				printer or to another place in its queue. Or open a plate (tap it on a phone, or use its
+				popover from the keyboard) and choose <b>Print this next</b>, <b>Move to…</b> (printer and
+				place) or <b>Swap with…</b>. Swap suggests plates with the same main filament color and a
+				similar time, closest first, so you can print something else tonight without changing
+				filament.
+			</li>
+			<li>
+				A moved plate is marked <b>Moved by hand</b> and stays at that printer and place; everything
+				else is planned around it. <b>Unpin</b> hands it back to the plan.
+				<b>Pin to this printer</b>
+				keeps a plate on a printer without fixing its place.
+			</li>
+			<li>
+				A move a printer cannot take (no TPU, too big) is refused with the reason. A softer problem
+				(the filament is not on hand, the plate is outside the printer's preferences, the bed size
+				is unknown) asks first.
+			</li>
+			<li>
+				<b>Printer preferences</b> (Plan settings, <b>Printers</b>) let a printer prefer materials
+				such as TPU, colors, color slots or parts. The plan favors that printer, but uses another
+				one when that finishes much sooner (about 4 hours), and the plate says why.
+			</li>
+			<li>People who can only view see the plan without any buttons and cannot move plates.</li>
+		</ul>
+		<h3>Next up and Next on</h3>
+		<p>
+			On the Parts view, the <b>Next up</b> strip shows what the plan prints next on each printer,
+			so you do not have to open the Plan. <b>Start…</b> appears on a printer that is free now. The
+			plate the plan puts first on a printer also carries a <b>Next on</b> chip with that printer's
+			name. Start… only marks the plate as printing, as on
+			<a href="#printing-day">Printing day</a>.
+		</p>
+		<h3>When a color is not on hand</h3>
+		<p>
+			The plan keeps count of the filament left in each color. Mark a color <b>Not on hand</b> on
+			the Overview's Filament card (<b>Not on hand…</b>), or in Plan settings under
+			<b>Filament</b>, and the plan skips every plate that needs it. Fill in
+			<b>Back on (optional)</b> to say when it returns; with no date it stays out until you switch
+			it back. Plates held back this way, and plates that would use more than is left, wait in
+			<b>Waiting for filament</b> with how much is left.
+		</p>
+		<h3>What cannot be planned</h3>
+		<p>
+			Plates the plan leaves out are listed under <b>Plan settings</b> →
+			<b>Not planned</b> (the Plan also shows "n can't be planned"), each with its reason:
+		</p>
+		<ul class="help-list">
+			<li>
+				<b>No time estimate yet:</b> the plate has no print time, from your slicer or typed in. Add one
+				on the Files tab.
+			</li>
+			<li>
+				<b>No printer fits:</b> the plate is bigger than the printer's bed, needs more filaments than
+				its slots, or has TPU and the printer is set to not print it. The reason names each printer and
+				what is wrong.
+			</li>
+			<li>
+				<b>Pinned to a printer that cannot print it</b>, or that is no longer in the workspace. Move
+				or unpin the plate.
+			</li>
+			<li>
+				<b>Too far out:</b> it would not start within the plan's safety limit of a year, usually because
+				a printer has almost no hours set.
+			</li>
+		</ul>
+		<p class="muted">
+			The plan only covers plates that are still to print. A printer with no known bed size is
+			allowed, with a note to check that the plate fits.
+		</p>
+	</section>
+
+	<section class="ds-card help-section" id="pieces-per-plate" aria-labelledby="h-pieces">
+		<h2 id="h-pieces">Pieces per plate</h2>
+		<p>
+			Some parts are made of several pieces (Harness and Straps, for example) and your slicer may
+			put them on different plates. Tell the app which pieces are on which plate and each plate is
+			tracked on its own.
+		</p>
+		<ul class="help-list">
+			<li>
+				<b>The picker:</b> in the plate's status menu (or the part's) on the Print tab, choose
+				<b>Pieces on this plate…</b>. It opens <b>Pieces of … per plate</b> with a
+				<b>Choose a plate</b> menu for every piece. <b>Save</b> applies it and
+				<b>Whole part on every plate</b> takes it back.
+			</li>
+			<li>
+				<b>Keep my plates:</b> when you upload your own sliced file on the Files tab, choose
+				<b>Keep my plates, only learn times and grams</b>. Your plates stay as they are, and the
+				review lists <b>Pieces of … on this plate</b>, filled in from the names in your file.
+				Nothing is saved unless you tick <b>Record these pieces of …</b>; the upload works without
+				it.
+			</li>
+			<li>
+				With <b>Use these plates</b>, the same list is part of the review, and every piece must be
+				on exactly one plate before the upload can be applied.
+			</li>
+		</ul>
+		<p>
+			When a part is on several plates, each plate's row shows its own status and <b
+				>n of y pieces</b
+			>
+			with that plate's share of the grams. The part is <b>Printed</b> when every piece is done,
+			only one plate of it can be printing at a time, and logs you made earlier stay as they are. It
+			cannot be changed while the part is printing. More on
+			<a href="#printing-day">Printing day</a>, under A part on several plates.
+		</p>
 	</section>
 
 	<section class="ds-card help-section" id="connect-printer" aria-labelledby="h-connect">
