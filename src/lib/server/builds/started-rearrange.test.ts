@@ -50,7 +50,9 @@ const mk = () =>
 		'owner'
 	);
 const view = (id: string) => loadBuildView(db, id, 'owner')!;
-const plates = (id: string) => JSON.stringify(view(id).plates);
+// The live plan's printer is not part of the arrangement: compare the plates without it.
+const plates = (id: string) =>
+	JSON.stringify(view(id).plates.map((p) => ({ ...p, plannedPrinterId: undefined })));
 const move = (id: string) =>
 	updateBuildDesign(db, id, 'owner', { partRoles: { 'wing-left': 'primary' } });
 

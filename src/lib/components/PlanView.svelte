@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { applyPlan, pinPlanned } from '#lib/client/api.ts';
+	import { pinPlanned } from '#lib/client/api.ts';
 	import type { PlanRow } from '#lib/domain/planner.ts';
 	import { printersHrefFor } from '#lib/workspace-links.ts';
 	import { getBuildCtx } from './build-context.svelte.ts';
@@ -8,10 +8,8 @@
 	import PlanSettings from './PlanSettings.svelte';
 	import PlanTimeline from './PlanTimeline.svelte';
 	import { onMount } from 'svelte';
-	import PlanSheet from './PlanSheet.svelte';
 	import StartOnPrinter from './StartOnPrinter.svelte';
 	import {
-		acceptAssignments,
 		clockLabel,
 		dateLabel,
 		busyLabel,
@@ -20,15 +18,16 @@
 		startTarget,
 		whenLabel
 	} from './plan-view.ts';
-	import type { Plate } from '#lib/domain/types.ts';
 
 	/**
 	 * The Print tab's "Plan" view (print planner Phase 3c): the proposed plan, computed live in the browser
-	 * from the build view and the printer store, never stored until someone accepts it. Phone: one card
+	 * from the build view and the printer store. There is nothing to accept: the plan simply follows what is
+	 * left to print, and only a pin (a plate held on a printer, or moved by hand) is stored. Phone: one card
 	 * per printer with its next three prints. Desktop (1440 px and up): the same data as lanes over a
 	 * 7-day axis with the attended windows shaded, above the cards. Viewers see it read-only.
 	 * Nothing here ever sends anything to a printer. Test ids: `plan-view`, `plan-printer`, `plan-state`,
-	 * `plan-row`, `plan-start`, `plan-pin`, `plan-move`, `plan-accept`, `plan-projected`, `plan-lanes`, `plan-full`.
+	 * `plan-row`, `plan-start`, `plan-pin`, `plan-unpin`, `plan-move`, `plan-hand` (the "moved by hand" tag),
+	 * `plan-projected`, `plan-lanes`, `plan-full`.
 	 * The settings (hours, printers, builds, filament, not planned, how it works) live in the Plan settings dialog.
 	 */
 	let { live, onplate }: { live: PlanLive; onplate?: (plate: number) => void } = $props();
@@ -39,9 +38,6 @@
 	const inputs = $derived(live.inputs);
 	const plan = $derived(live.plan);
 	const cards = $derived(live.cards);
-	const changes = $derived(live.changes);
-	let showChanges = $state(false);
-	const toAccept = $derived(acceptAssignments(plan, ctx.view));
 	const anyRows = $derived(plan.lanes.some((l) => l.rows.length));
 	const plateOf = (n: number) => ctx.view.plates.find((p) => p.number === n);
 	const printersHref = $derived(
@@ -56,36 +52,17 @@
 
 	// ---- actions
 	let busy = $state(false);
-	async function accept() {
-		if (busy || !toAccept.length) return;
-		busy = true;
-		await ctx.act(() => applyPlan(ctx.id, toAccept));
-		busy = false;
-	}
-	async function acceptChanges() {
-		if (busy || !changes.length) return;
-		busy = true;
-		await ctx.act(() =>
-			applyPlan(
-				ctx.id,
-				changes.map((c) => ({ plate: c.plate, printerId: c.toId }))
-			)
-		);
-		busy = false;
-	}
-	const printerName = (id: string) => store.printers.find((p) => p.id === id)?.name ?? 'a printer';
 	async function pin(row: PlanRow, printerId: string, on: boolean) {
 		if (busy) return;
 		busy = true;
-		await ctx.act(() => pinPlanned(ctx.id, [row.plate], printerId, on));
+		await ctx.act(() =>
+			on ? pinPlanned(ctx.id, [row.plate], printerId) : live.unpin([row.plate])
+		);
 		busy = false;
 	}
-	let movePlate = $state<Plate | null>(null);
-	let moveOpen = $state(false);
-	function move(row: PlanRow) {
-		movePlate = plateOf(row.plate) ?? null;
-		moveOpen = !!movePlate;
-	}
+	let timeline = $state<PlanTimeline>();
+	/** "Move…" on a list row: the same sheet as a tap on the block (printer and place, Swap with…, Unpin). */
+	const move = (row: PlanRow) => timeline?.openFor(row, 'move');
 	let startFor = $state<{
 		plate: number;
 		slugs: string[];
@@ -102,6 +79,8 @@
 		startOpen = true;
 	}
 	const pinnedHere = (row: PlanRow, printerId: string) => {
+		// A saved pin (plain or manual). `row.pinned` is no use: `planStable` pins every kept row to its printer.
+		if (row.manual) return true;
 		const pl = plateOf(row.plate);
 		return !!pl?.plannedPinned && pl.plannedPrinterId === printerId;
 	};
@@ -128,8 +107,9 @@
 	<div class="plv-head">
 		<h2 id="plv-t">Plan</h2>
 		<p class="plv-lead">
-			A proposal, worked out live from your printers, their schedules and what is left to print.
-			Nothing is sent to a printer.
+			Worked out live from your printers, their schedules and what is left to print, so it changes
+			by itself as prints finish. Move a plate to hold it where you want it. Nothing is sent to a
+			printer.
 		</p>
 	</div>
 
@@ -143,40 +123,6 @@
 				Add one on the <a href={printersHref}>Printers page</a>.{/if}
 		</p>
 	{:else}
-		{#if changes.length}
-			<div class="plv-changed" data-testid="plan-changed" role="status">
-				<p class="plv-changed-t">
-					The plan has changed since it was accepted: {changes.length} plate{changes.length === 1
-						? ''
-						: 's'} would move.
-				</p>
-				<div class="plv-acts">
-					<button
-						class="btn sm ghost"
-						type="button"
-						data-testid="plan-changed-show"
-						aria-expanded={showChanges}
-						onclick={() => (showChanges = !showChanges)}>{showChanges ? 'Hide' : 'Show'}</button
-					>
-					{#if ctx.canEdit && ctx.view.build.kind === 'build'}
-						<button
-							class="btn sm primary"
-							type="button"
-							data-testid="plan-changed-accept"
-							disabled={busy}
-							onclick={acceptChanges}>Accept the new plan</button
-						>
-					{/if}
-				</div>
-				{#if showChanges}
-					<ul class="plv-changed-list" data-testid="plan-changed-list">
-						{#each changes as c (c.plate)}
-							<li>Plate {c.plate}: {printerName(c.fromId)} to {c.toName}</li>
-						{/each}
-					</ul>
-				{/if}
-			</div>
-		{/if}
 		<div class="plv-bar">
 			<p class="plv-proj" data-testid="plan-projected">
 				{#if plan.projectedFinish != null}
@@ -189,32 +135,18 @@
 					Nothing left to plan.
 				{/if}
 			</p>
-			{#if ctx.canEdit && ctx.view.build.kind === 'build'}
-				<button
-					class="btn primary"
-					type="button"
-					data-testid="plan-accept"
-					disabled={busy || !toAccept.length}
-					onclick={accept}
-					>{toAccept.length
-						? `Accept plan (${toAccept.length} plate${toAccept.length === 1 ? '' : 's'})`
-						: anyRows
-							? 'Plan accepted'
-							: 'Accept plan'}</button
-				>
-			{/if}
 		</div>
 
 		<PlanSettings {live} {printersHref} {onplate} />
 
 		<PlanTimeline
+			bind:this={timeline}
 			{live}
 			canAct={ctx.canEdit}
 			startable={canStartRow}
 			{pinnedHere}
 			onstart={start}
 			onpin={pin}
-			onmove={move}
 			onlist={showList}
 		/>
 
@@ -254,7 +186,12 @@
 											Starts {r.start <= tick + 60_000 ? 'now' : whenLabel(r.start, tick, tz)} · done
 											{whenLabel(r.end, tick, tz)}
 										</div>
-										<p class="plv-why">{r.reason}</p>
+										<p class="plv-why">
+											{r.reason}
+											{#if r.manual}<span class="plv-hand" data-testid="plan-hand"
+													>Moved by hand</span
+												>{/if}
+										</p>
 										{#if ctx.canEdit && ctx.view.build.kind === 'build'}
 											<div class="plv-acts">
 												{#if i === 0 && c.canStart}
@@ -270,18 +207,15 @@
 													<button
 														class="btn sm ghost"
 														type="button"
-														data-testid="plan-pin"
-														aria-pressed="true"
+														data-testid="plan-unpin"
 														disabled={busy}
-														onclick={() => pin(r, c.lane.printerId, false)}
-														>Pinned here · Unpin</button
+														onclick={() => pin(r, c.lane.printerId, false)}>Unpin</button
 													>
 												{:else}
 													<button
 														class="btn sm ghost"
 														type="button"
 														data-testid="plan-pin"
-														aria-pressed="false"
 														disabled={busy}
 														onclick={() => pin(r, c.lane.printerId, true)}
 														>Pin to this printer</button
@@ -329,7 +263,6 @@
 </section>
 
 {#if ctx.canEdit}
-	{#if movePlate}<PlanSheet bind:open={moveOpen} plate={movePlate} pin />{/if}
 	{#if startFor}
 		<StartOnPrinter
 			bind:open={startOpen}
@@ -369,26 +302,6 @@
 	.plv-proj {
 		margin: 0;
 		font-size: var(--fs-base);
-	}
-	.plv-changed {
-		display: grid;
-		gap: var(--sp-4);
-		padding: var(--sp-6) var(--sp-8);
-		border: 1px solid var(--line);
-		border-left: 4px solid var(--plan-bar-edge);
-		border-radius: var(--r-xl);
-		background: var(--card);
-	}
-	.plv-changed-t {
-		margin: 0;
-		font-size: var(--fs-base);
-	}
-	.plv-changed-list {
-		margin: 0;
-		padding-left: var(--sp-9);
-		font-size: var(--fs-sm);
-		display: grid;
-		gap: var(--sp-2);
 	}
 	.plv-cards {
 		display: grid;
@@ -453,6 +366,17 @@
 	.plv-why {
 		margin: 0;
 		font-size: var(--fs-sm);
+	}
+	.plv-hand {
+		display: inline-block;
+		margin-left: var(--sp-3);
+		padding: 0 var(--sp-4);
+		border: 1px solid var(--plan-bar-edge);
+		border-radius: var(--r-pill);
+		background: var(--plan-bar-pinned);
+		font-size: var(--fs-xs);
+		font-weight: 600;
+		white-space: nowrap;
 	}
 	.plv-acts {
 		display: flex;

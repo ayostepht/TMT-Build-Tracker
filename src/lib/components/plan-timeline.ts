@@ -40,7 +40,12 @@ export interface TlBlock {
 	/** The plate's main filament colour; null for another build's block. */
 	hex: string | null;
 	tpu: boolean;
+	/** Held on its printer (a plain pin or a manual move). */
 	pinned: boolean;
+	/** Moved by hand: it has a place in the printer's queue. */
+	manual: boolean;
+	/** What of the printer's preferences the plate matches ("TPU"); empty = none. */
+	prefer: string[];
 	buildName?: string;
 	/** Running job: 0..100 when the printer reports it. */
 	progress?: number | null;
@@ -153,6 +158,8 @@ export function buildTimeline(input: TlInput): TlLane[] {
 				hex: run?.plate != null ? plateColour(view, run.plate).hex : null,
 				tpu: false,
 				pinned: false,
+				manual: false,
+				prefer: [],
 				progress: run?.progress ?? null
 			});
 		for (const r of lane?.rows ?? []) {
@@ -169,7 +176,10 @@ export function buildTimeline(input: TlInput): TlLane[] {
 				name: shortName(r.label),
 				hex: c.hex,
 				tpu: c.tpu,
-				pinned: own && input.pinned(r),
+				// `r.pinned` is not used: the stable re-plan (`planStable`) pins every unit to the printer already shown.
+				pinned: own && (!!r.manual || input.pinned(r)),
+				manual: own && !!r.manual,
+				prefer: own ? (r.preferred ?? []) : [],
 				buildName: r.buildName
 			});
 		}
@@ -297,7 +307,8 @@ export function blockAria(b: TlBlock, printerName: string, now: number, tz: stri
 				}`
 			: `${b.plate != null ? `Plate ${b.plate}` : ''}${b.name && b.name !== `Plate ${b.plate}` ? ` ${b.name}` : ''} on ${printerName}, ${whenLabel(b.start, now, tz)} to ${whenLabel(b.end, now, tz)}, ${durLabel(b.end - b.start)}`;
 	const tags = [
-		b.pinned ? 'pinned' : '',
+		b.manual ? 'moved by hand' : b.pinned ? 'pinned' : '',
+		b.prefer?.length ? `preferred here for ${b.prefer.join(', ')}` : '',
 		b.kind === 'other' ? `planned for ${b.buildName ?? 'another build'}` : ''
 	]
 		.filter(Boolean)

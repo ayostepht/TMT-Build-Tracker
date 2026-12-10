@@ -132,6 +132,16 @@ describe('labels', () => {
 		);
 		expect(text).toContain('Plate 23 Tires on Alpha');
 		expect(text).toContain('pinned');
+		const hand = blockAria(
+			{
+				...b({ pinned: true, manual: true, prefer: ['TPU'], start: NOW, end: NOW + H })
+			} as TlBlock,
+			'Alpha',
+			NOW,
+			TZ
+		);
+		expect(hand).toContain('moved by hand');
+		expect(hand).toContain('preferred here for TPU');
 		const other = blockAria(
 			{ ...b({ kind: 'other', buildName: 'Second chair', start: NOW, end: NOW + H }) } as TlBlock,
 			'Alpha',

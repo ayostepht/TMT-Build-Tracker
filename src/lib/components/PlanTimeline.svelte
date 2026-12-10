@@ -5,6 +5,8 @@
 	import PlanAgenda from './PlanAgenda.svelte';
 	import PlanBlockPop from './PlanBlockPop.svelte';
 	import PlanGantt from './PlanGantt.svelte';
+	import PlanMoveConfirm from './PlanMoveConfirm.svelte';
+	import { createMoveFlow } from './plan-move-flow.svelte.ts';
 	import {
 		ZOOMS,
 		blockAria,
@@ -19,7 +21,10 @@
 	 * The Plan view's main element: when each printer prints what. A Gantt chart from 1024 px (one row per
 	 * printer, Day | Week | Whole build, scrolling sideways) and a day-by-day agenda on a phone. It draws the
 	 * whole shared plan (other builds' prints in grey), and a block opens its details with the card actions.
-	 * Test ids: `plan-timeline`, `plan-tl-zoom-day|week|build`, `plan-tl-list`.
+	 * Editors can move this build's plates: drag a block to another printer or place on the Gantt, or open it
+	 * and use Print this next, Move to…, Swap with… and Unpin (the phone's route). A moved plate is pinned and
+	 * the rest of the plan flows around it; `createMoveFlow` asks for a yes when the move needs one.
+	 * Test ids: `plan-timeline`, `plan-tl-zoom-day|week|build`, `plan-tl-list`, `plan-move-notice`.
 	 */
 	let {
 		live,
@@ -28,7 +33,6 @@
 		pinnedHere,
 		onstart,
 		onpin,
-		onmove,
 		onlist
 	}: {
 		live: PlanLive;
@@ -38,11 +42,15 @@
 		pinnedHere: (row: PlanRow, printerId: string) => boolean;
 		onstart: (row: PlanRow, printerId: string) => void;
 		onpin: (row: PlanRow, printerId: string, on: boolean) => void;
-		onmove: (row: PlanRow) => void;
 		/** Open the printer list (the phone's "+N more printers"). */
 		onlist: () => void;
 	} = $props();
 	const ctx = getBuildCtx();
+	// `live` is created once by the Plan view and never swapped.
+	// svelte-ignore state_referenced_locally
+	const flow = createMoveFlow(live);
+	/** The viewer may move this build's plates (the server checks too). */
+	const canMove = $derived(canAct && ctx.view.build.kind === 'build');
 
 	// Gantt from 1024 px, agenda below it.
 	let wide = $state(false);
@@ -89,6 +97,19 @@
 	const zoom = $derived(picked ?? defaultZoom(range.from, range.to));
 
 	let sel = $state<TlBlock | null>(null);
+	let popView = $state<'main' | 'move' | 'swap'>('main');
+	/** Open a plan row's popover, on a view (the list view's "Move…" button). */
+	export function openFor(row: PlanRow, view: 'main' | 'move' | 'swap' = 'main') {
+		const b = lanes.flatMap((l) => l.blocks).find((x) => x.kind === 'plan' && x.row === row);
+		const hit =
+			b ??
+			lanes
+				.flatMap((l) => l.blocks)
+				.find((x) => x.kind === 'plan' && x.plate === row.plate && x.printerId === row.printerId);
+		if (!hit) return;
+		popView = view;
+		sel = hit;
+	}
 	const selLane = $derived(lanes.find((l) => l.printerId === sel?.printerId));
 	const sorted = $derived(
 		lanes
@@ -115,6 +136,18 @@
 		{/if}
 	</header>
 
+	{#if flow.notice}
+		<p
+			class="ptl-notice"
+			class:ptl-notice-bad={flow.notice.tone === 'bad'}
+			role={flow.notice.tone === 'bad' ? 'alert' : 'status'}
+			data-testid="plan-move-notice"
+		>
+			<span>{flow.notice.text}</span>
+			<button class="btn sm ghost" type="button" onclick={() => flow.dismiss()}>Dismiss</button>
+		</p>
+	{/if}
+
 	{#if !hasBlocks}
 		<p class="ptl-empty" data-testid="plan-tl-empty">Nothing to show on a timeline yet.</p>
 	{:else if wide}
@@ -126,7 +159,14 @@
 			{now}
 			{tz}
 			{multi}
-			onselect={(b) => (sel = b)}
+			onselect={(b) => {
+				popView = 'main';
+				sel = b;
+			}}
+			canDrag={canMove}
+			checkDrop={(b, printerId) => live.checkMove({ plate: b.plate ?? 0 }, printerId)}
+			ondrop={(b, printerId, position, check) =>
+				void flow.move(b.plate ?? 0, printerId, position, check)}
 		/>
 	{:else}
 		<PlanAgenda
@@ -136,7 +176,10 @@
 			{now}
 			{tz}
 			{multi}
-			onselect={(b) => (sel = b)}
+			onselect={(b) => {
+				popView = 'main';
+				sel = b;
+			}}
 			{onlist}
 		/>
 	{/if}
@@ -146,6 +189,7 @@
 		<span><i class="ptl-k ptl-k-idle"></i>printer free, waiting for you</span>
 		<span><i class="ptl-k ptl-k-out"></i>day out</span>
 		<span>Colour is the plate's main filament</span>
+		{#if wide && canMove}<span>Drag a block to move it, or open it for more</span>{/if}
 		{#if multi}<span><i class="ptl-k ptl-k-other"></i>another build</span>{/if}
 	</p>
 
@@ -158,15 +202,18 @@
 
 <PlanBlockPop
 	bind:block={sel}
+	bind:view={popView}
+	{live}
+	{flow}
 	printerName={selLane?.name ?? ''}
 	{now}
 	{tz}
-	canAct={canAct && ctx.view.build.kind === 'build'}
+	canAct={canMove}
 	canStart={!!sel?.row && startable(sel.row)}
 	onstart={(r) => onstart(r, r.printerId)}
-	onpin={(r, on) => onpin(r, r.printerId, on)}
-	{onmove}
+	onpin={(r) => onpin(r, r.printerId, true)}
 />
+<PlanMoveConfirm {flow} />
 
 <style>
 	.ptl {
@@ -217,6 +264,23 @@
 	.ptl-empty {
 		margin: 0;
 		color: var(--muted);
+	}
+	.ptl-notice {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--sp-4);
+		margin: 0;
+		padding: var(--sp-4) var(--sp-6);
+		border: 1px solid var(--line);
+		border-left: 4px solid var(--ok);
+		border-radius: var(--r-md);
+		background: var(--card);
+		font-size: var(--fs-sm);
+	}
+	.ptl-notice-bad {
+		border-left-color: var(--bad);
 	}
 	.ptl-key {
 		display: flex;

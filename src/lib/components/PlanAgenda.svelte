@@ -14,7 +14,8 @@
 	 * left to right (06 / 12 / 18 marked, like the hours calendar). A print is a bar in its lane; one that
 	 * crosses midnight carries on in the next day's row, a chevron marks the cut. Shows the next 7 days,
 	 * then "Show N more days" or "Whole build". More than six printers: six lanes and a "+N" note that
-	 * opens the list view. Blocks are buttons; the colour is the plate's main filament.
+	 * opens the list view. Blocks are buttons; the colour is the plate's main filament, a pin marks a plate that
+	 * is held on its printer. Tapping a block opens its sheet (Print this next, Move to…, Swap with…, Unpin).
 	 * Test ids: `plan-tl-agenda`, `plan-tl-day`, `plan-tl-block`, `plan-tl-more`, `plan-tl-all`,
 	 * `plan-tl-morelanes`.
 	 */
@@ -122,8 +123,19 @@
 										data-plate={b.plate}
 										data-printer={b.printerId}
 										data-kind={b.kind}
+										data-pinned={b.pinned || undefined}
 										onclick={() => onselect(b)}
 									>
+										{#if b.pinned && (p.w / 100) * tw >= 18}<svg
+												class="ptl-apin"
+												viewBox="0 0 16 16"
+												data-testid="plan-tl-pin"
+												aria-hidden="true"
+												><path
+													d="M9.5 1.5 14.5 6.5l-1.6.7-2.3 2.3.2 3.2-1 1L6.6 10.4 3 14l-.9-.9 3.6-3.6L2.6 6.4l1-1 3.2.2 2.3-2.3z"
+													fill="currentColor"
+												/></svg
+											>{/if}
 										{#if p.contFromPrev}<em class="ptl-chev ptl-chev-l" aria-hidden="true">‹</em
 											>{/if}
 										<span>{text(p)}</span>
@@ -168,6 +180,12 @@
 </div>
 
 <style>
+	.ptl-apin {
+		flex: none;
+		width: 9px;
+		height: 9px;
+		margin-right: 1px;
+	}
 	.ptl-agenda {
 		display: grid;
 		gap: var(--sp-2);

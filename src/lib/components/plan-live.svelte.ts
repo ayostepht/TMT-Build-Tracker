@@ -7,8 +7,8 @@
  * One shared plan per workspace: the other active builds' units come from the server
  * (`/api/workspaces/[id]/plan-units`, refetched when the view, the printers or an org event changes it, and
  * every few minutes) and are planned together with this build's by `planPrints`. Everything the build's
- * screens show (`plan`, `cards`, `changes`, `nextOn`) is this build's share of that plan; the other builds
- * only appear as `busy` spans on the printer cards. Accept plan still writes this build's plates only.
+ * screens show (`plan`, `cards`, `nextOn`) is this build's share of that plan; the other builds
+ * only appear as `busy` spans on the printer cards. Manual moves, swaps and unpins write this build's plates only (a pin is the only thing stored).
  *
  * Filament: the plan keeps a running total of grams per filament and leaves out a plate that would run one
  * out (`plan.waiting`), and plates that need a filament marked "Not on hand" wait for its 'back on' date (local
@@ -36,7 +36,6 @@ import {
 	inZone,
 	localZone,
 	ownPlan,
-	planChanges,
 	planJobs,
 	planStable,
 	printerNow
@@ -188,9 +187,6 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 		return m;
 	});
 
-	/** Always empty: a plate's printer follows the live plan now, there is no accepted plan to differ from. */
-	const changes: ReturnType<typeof planChanges> = [];
-
 	// ---- manual moves (pin and re-flow; semantics in the header of domain/planner.ts)
 	const selfId = $derived(ctx.view.build.id);
 	const unitsOfPlate = (p: PlateRef) =>
@@ -283,9 +279,6 @@ export function createPlanLive(enabled: () => boolean = () => true) {
 		refresh: loadOthers,
 		get cards() {
 			return cards;
-		},
-		get changes() {
-			return changes;
 		},
 		get nextOn() {
 			return nextOn;

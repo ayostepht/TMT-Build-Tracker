@@ -887,13 +887,6 @@ export const setPrinter = (
 export const assignPlanned = (id: string, plates: number[], printerId: string | null) =>
 	call('PUT', `${b(id)}/plan/assign`, { plates, printerId });
 
-/**
- * @deprecated The route is gone (a plate's printer follows the live plan; only pins are saved), so this answers
- * 404. Still exported only so PlanView.svelte compiles until the UI drops "Accept plan".
- */
-export const applyPlan = (id: string, assignments: { plate: number; printerId: string }[]) =>
-	call('POST', `${b(id)}/plan/apply`, { assignments });
-
 /** Pin plates to a printer (the planner may not move them), or unpin with `pinned: false`. */
 export const pinPlanned = (id: string, plates: number[], printerId: string, pinned = true) =>
 	call('PUT', `${b(id)}/plan/assign`, { plates, printerId, pinned });

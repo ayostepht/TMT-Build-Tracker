@@ -1,24 +1,31 @@
 <script lang="ts">
 	import { putPrinterSchedule } from '#lib/client/api.ts';
 	import { DEFAULT_CHANGEOVER_MIN, validateSchedule } from '#lib/domain/schedule-windows.ts';
+	import { describePrefs } from '#lib/domain/printer-prefs.ts';
 	import type { PrinterPublic } from '#lib/printers/status.ts';
+	import PrinterPrefsEditor from './PrinterPrefsEditor.svelte';
+	import type { PrefOptions } from './plan-prefs.ts';
 
 	/**
 	 * The plan's per-printer settings in one compact list: filament slots, "prints TPU" and the changeover
 	 * minutes. Editors change them inline and save one printer at a time with the whole-schedule PUT,
-	 * keeping its weekly windows and date overrides. Viewers read the list.
+	 * keeping its weekly windows and date overrides, and (folded under "Preferences") what the printer
+	 * prefers, which `PrinterPrefsEditor` saves by itself. Viewers read the list.
 	 */
 	let {
 		printers,
 		canEdit,
 		viewerTz,
 		printersHref,
+		prefOptions,
 		onsaved
 	}: {
 		printers: PrinterPublic[];
 		canEdit: boolean;
 		viewerTz: string;
 		printersHref: string | null;
+		/** What the preferences can be picked from (colors of the workspace's builds, color slots, parts). */
+		prefOptions: PrefOptions;
 		onsaved?: () => void;
 	} = $props();
 
@@ -37,6 +44,8 @@
 	let saving = $state<string | null>(null);
 	let errors = $state<Record<string, string | undefined>>({});
 	let done = $state<string | null>(null);
+	/** Which printers' preferences are folded open: the saved state decides only until the user toggles it. */
+	let prefsOpen = $state<Record<string, boolean>>({});
 
 	const draft = (p: PrinterPublic): Draft => drafts[p.id] ?? baseOf(p);
 	function edit(p: PrinterPublic, patch: Partial<Draft>) {
@@ -134,11 +143,35 @@
 					</div>
 					{#if errors[p.id]}<p class="ppr-bad" role="alert">{errors[p.id]}</p>{/if}
 					{#if done === p.id}<p class="ppr-ok" role="status">Saved.</p>{/if}
+					<details
+						class="ppr-prefs"
+						open={prefsOpen[p.id] ?? !!p.planner.schedule?.prefer}
+						ontoggle={(e) => (prefsOpen[p.id] = e.currentTarget.open)}
+					>
+						<summary data-testid="prefs-open"
+							>Preferences{#if p.planner.schedule?.prefer}
+								<span class="ppr-sum">
+									· {describePrefs(p.planner.schedule.prefer)}</span
+								>{/if}</summary
+						>
+						<PrinterPrefsEditor
+							printerId={p.id}
+							printerName={p.name}
+							prefer={p.planner.schedule?.prefer}
+							options={prefOptions}
+							tz={viewerTz}
+							tpu={d.tpu}
+							{canEdit}
+							{onsaved}
+						/>
+					</details>
 				{:else}
 					<p class="ppr-read">
 						{d.slots} filament {d.slots === '1' ? 'slot' : 'slots'} · {d.tpu
 							? 'prints TPU'
-							: 'no TPU'} · {d.changeover} min changeover
+							: 'no TPU'} · {d.changeover} min changeover{p.planner.schedule?.prefer
+							? ` · prefers ${describePrefs(p.planner.schedule.prefer)}`
+							: ''}
 					</p>
 				{/if}
 			</li>
@@ -219,6 +252,23 @@
 		height: 20px;
 		margin: 0;
 		accent-color: var(--accent);
+	}
+	.ppr-prefs > summary {
+		cursor: pointer;
+		min-height: 32px;
+		display: flex;
+		align-items: center;
+		font-size: var(--fs-sm);
+		font-weight: 600;
+	}
+	.ppr-prefs[open] > summary {
+		margin-bottom: var(--sp-4);
+	}
+	.ppr-sum {
+		font-weight: 400;
+		color: var(--muted);
+		margin-left: var(--sp-2);
+		overflow-wrap: anywhere;
 	}
 	.ppr-bad {
 		margin: 0;

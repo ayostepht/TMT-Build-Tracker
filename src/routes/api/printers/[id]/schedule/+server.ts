@@ -1,6 +1,7 @@
 import { ApiError, requireEditor, requireMember } from '#lib/server/access.ts';
 import { readJson, requireUserId, respond } from '#lib/server/api.ts';
 import { getDb } from '#lib/server/db/index.ts';
+import { clearPlanUnitsCache } from '#lib/server/builds/plan-units.ts';
 import { validateSchedule, type PrinterSchedule } from '#lib/domain/schedule-windows.ts';
 import { getPrinterSchedules, savePrinterSchedule } from '#lib/server/org-settings.ts';
 import { emitPrinterEvent } from '#lib/server/printers/bus.ts';
@@ -57,6 +58,7 @@ export const PUT: RequestHandler = (event) =>
 			keepPrefer
 		});
 		if (!saved.ok) throw new ApiError(404, 'Not found');
+		clearPlanUnitsCache(org);
 		emitPrinterEvent(org, { type: 'config', printerId: event.params.id });
 		return { schedule: saved.schedule };
 	});

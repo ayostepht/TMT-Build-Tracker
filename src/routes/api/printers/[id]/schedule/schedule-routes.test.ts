@@ -10,6 +10,9 @@ import { GET as LIST } from '../../+server.ts';
 import { DELETE as DELETE_PRINTER } from '../+server.ts';
 import { GET, PUT } from './+server.ts';
 import { PUT as OVERRIDE } from './override/+server.ts';
+import { PATCH as PATCH_PRINTER } from '../+server.ts';
+import { POST as POST_PRINTER } from '../../+server.ts';
+import { planUnitsCacheSize, workspacePlanUnitsCached } from '#lib/server/builds/plan-units.ts';
 
 // Print planner 3a: a printer's schedule. Members read; editors and owners write; viewers 403;
 // another workspace's printer 404; validated; pruned with the printer; never in the secrets.
@@ -239,5 +242,51 @@ describe('schedule date overrides', () => {
 		});
 		await PUT(ev('owner', 'pa', { schedule: { ...SCHED, overrides: [] } }));
 		expect(sched('pa').overrides).toBeUndefined();
+	});
+});
+
+// The planned printer of every plate comes from the cached live plan: anything that changes a planner
+// input must forget it, or the plan lags by the cache's 5 s.
+describe('planner cache is cleared by planner-input saves', () => {
+	const seed = () => {
+		workspacePlanUnitsCached(getDb(), 'org1', 'owner', null, Date.now());
+		expect(planUnitsCacheSize()).toBeGreaterThan(0);
+	};
+	const send = (as: string, id: string, method: string, body: unknown) =>
+		({
+			request: new Request('http://x.test/api', {
+				method,
+				body: JSON.stringify(body),
+				headers: { 'content-type': 'application/json' }
+			}),
+			locals: { user: { id: as } },
+			params: { id },
+			url: new URL('http://x.test/api')
+		}) as never;
+	it('schedule save, date override, printer update, create and delete', async () => {
+		seed();
+		await PUT(ev('owner', 'pa', { schedule: SCHED }));
+		expect(planUnitsCacheSize()).toBe(0);
+		seed();
+		await OVERRIDE(ev('owner', 'pa', { date: '2031-01-05', windows: [] }));
+		expect(planUnitsCacheSize()).toBe(0);
+		seed();
+		expect(await code(PATCH_PRINTER(send('owner', 'pa', 'PATCH', { name: 'pa2' })))).toBe(200);
+		expect(planUnitsCacheSize()).toBe(0);
+		seed();
+		const made = await POST_PRINTER(
+			send('owner', '', 'POST', {
+				organizationId: 'org1',
+				name: 'pn',
+				kind: 'manual',
+				host: 'manual'
+			})
+		);
+		expect(made.status).toBe(200);
+		const id = (await made.json()).printer.id;
+		expect(planUnitsCacheSize()).toBe(0);
+		seed();
+		expect(await code(DELETE_PRINTER(send('owner', id, 'DELETE', {})))).toBe(200);
+		expect(planUnitsCacheSize()).toBe(0);
 	});
 });

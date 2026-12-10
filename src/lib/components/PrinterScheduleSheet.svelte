@@ -9,6 +9,8 @@
 		type ScheduleWindow
 	} from '#lib/domain/schedule-windows.ts';
 	import type { PrinterPlannerDefaults } from '#lib/printers/planner-defaults.ts';
+	import PrinterPrefsEditor from './PrinterPrefsEditor.svelte';
+	import { COMMON_MATERIALS, type PrefOptions } from './plan-prefs.ts';
 
 	/**
 	 * "When can someone be here?": a printer's weekly windows, time zone and planner properties, in a
@@ -31,6 +33,18 @@
 	} = $props();
 
 	const uid = $props.id();
+	/** Outside a build only materials and the kit's color slots can be offered; the Plan settings add the build's colors. */
+	const prefOptions: PrefOptions = {
+		materials: COMMON_MATERIALS,
+		colors: [],
+		roles: [
+			{ key: 'primary', label: 'Primary', hex: null },
+			{ key: 'accent', label: 'Accent', hex: null },
+			{ key: 'soft', label: 'Soft', hex: null },
+			{ key: 'tire', label: 'Tire', hex: null }
+		],
+		parts: []
+	};
 	let dlg = $state<HTMLDialogElement>();
 	let trigger: HTMLElement | null = null;
 
@@ -241,6 +255,18 @@
 				</label>
 
 				{#if error}<p class="psh-bad" role="alert" data-testid="schedule-error">{error}</p>{/if}
+
+				<h3 class="psh-h3">Prefers</h3>
+				<PrinterPrefsEditor
+					{printerId}
+					{printerName}
+					prefer={schedule?.prefer}
+					options={prefOptions}
+					tz={tz.trim() || undefined}
+					{tpu}
+					canEdit
+					{onsaved}
+				/>
 			</div>
 			<footer class="ds-modal__foot psh-foot">
 				<button
@@ -266,6 +292,11 @@
 </dialog>
 
 <style>
+	.psh-h3 {
+		margin: var(--sp-6) 0 0;
+		font-family: var(--f-display);
+		font-size: var(--fs-lg);
+	}
 	.psh-head {
 		display: flex;
 		align-items: center;
