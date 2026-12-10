@@ -7,6 +7,19 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r92** (published `edge` ea5926c, digest `sha256:28dc1caa335d…7dd45df2d`, 2026-12-10 07:12 UTC,
+  `deploy-test` hook, one batched deploy): #248 (Stats refresh at once after build create,
+  Spoolman stock writes, user rename and account deletion), #250 (live and camera streams
+  release their subscription once; plan-units cache capped per workspace; STEP worker found
+  from the running build), #251 (Help: "Plan your prints", "Pieces per plate"), #253 (e2e for
+  the header's unweighed hint). No migration (journal stays at 10). Hook: health ok. Rollback:
+  restore `tmt-backup-pre-20261210-071241-ea5926c.db` and pin the r91 digest
+  `sha256:57e50c3c9d08…`.
+- **r91** (published `edge` 5a2516b, digest `sha256:57e50c3c9d08…9d002b7b`, 2026-12-10 06:01 UTC,
+  `deploy-test` hook): release 0.11.0 (#247) and #249 (the planner plans the rest of a plate
+  that is partly on a printer, e.g. 6 of 8 tires left). No migration (journal stays at 10).
+  Hook: health ok. Rollback: restore `tmt-backup-pre-20261210-060141-5a2516b.db` and pin the
+  r90 digest `sha256:12d8e7515379…`.
 - **r90** (published `edge` 5825b85, digest `sha256:12d8e7515379…71d4520`, 2026-12-09 09:29 UTC,
   `deploy-test` hook): #244 (planner hardening from the hosted port's security review:
   bounded plan-units cache, locked schedule and build-order saves, deleted printers'
