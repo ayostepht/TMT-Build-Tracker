@@ -2,7 +2,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { openDb, runMigrations, type Db } from '../db';
 import { buildPlatePlans, member, organization, printers, templates, user } from '../db/schema';
 import { templateSeeds } from '../seed';
@@ -45,6 +45,23 @@ beforeEach(() => {
 			.run();
 	b = createBuild(db, { organizationId: 'org1', templateId, designId: null, name: 'B' }, 'owner');
 	clearPlanUnitsCache();
+});
+
+describe('a failing live plan', () => {
+	it('does not break the build view: pins only, and the next read works again', async () => {
+		const planner = await import('#lib/domain/planner.ts');
+		const spy = vi.spyOn(planner, 'planPrints').mockImplementation(() => {
+			throw new Error('boom');
+		});
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		expect(() => view()).not.toThrow();
+		expect(view().plates.some((p) => p.plannedPrinterId)).toBe(false);
+		expect(log).toHaveBeenCalled();
+		spy.mockRestore();
+		log.mockRestore();
+		clearPlanUnitsCache();
+		expect(view().plates.some((p) => p.plannedPrinterId)).toBe(true);
+	});
 });
 
 describe('livePlannedPrinters and attachPlan', () => {

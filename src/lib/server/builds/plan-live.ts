@@ -63,6 +63,10 @@ export function livePlannedPrinters(db: Db, orgId: string, now: number = Date.no
 					}
 			}
 		}
+	} catch {
+		// A failing plan must not take every build view down: fall back to pins only for a moment.
+		out.clear();
+		console.error('[tmt] live plan failed; showing pinned plates only');
 	} finally {
 		computing = false;
 	}

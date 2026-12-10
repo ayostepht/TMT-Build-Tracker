@@ -21,6 +21,7 @@ import { planUnitsCacheSize, workspacePlanUnitsCached } from '#lib/server/builds
 import { savePrinterSchedule } from '#lib/server/org-settings.ts';
 import { POST as MOVE } from './+server.ts';
 import { POST as UNPIN } from '../unpin/+server.ts';
+import { subscribeBuildEvents } from '#lib/server/events.ts';
 import { POST as SWAP } from '../swap/+server.ts';
 import { PUT as ASSIGN } from '../assign/+server.ts';
 
@@ -288,6 +289,23 @@ describe('POST /plan/swap', () => {
 		);
 		expect([409, 400]).toContain(r.status);
 		expect([rowsOf(b1).length, rowsOf(b2).length]).toEqual(before);
+	});
+
+	it('refuses a draft on either side before anything is written or published', async () => {
+		const seen: string[] = [];
+		const off = subscribeBuildEvents(b1, (e) => seen.push(e.type));
+		const body = {
+			a: { plate: plates1[3], ...mkTarget('p2') },
+			b: { plate: 1, buildId: draft, ...mkTarget('p1') },
+			confirm: true
+		};
+		const before = rowsOf(b1).length;
+		const swaps = acts(b1, 'plan.swap').length;
+		expect((await call(SWAP(ev('owner', b1, body)))).status).toBe(400);
+		off();
+		expect(seen).toEqual([]);
+		expect(rowsOf(b1).length).toBe(before);
+		expect(acts(b1, 'plan.swap')).toHaveLength(swaps);
 	});
 
 	it('clears the plan-units cache of the workspace', async () => {

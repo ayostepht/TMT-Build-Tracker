@@ -336,6 +336,9 @@ export function swapPlates(db: Db, buildId: string, userId: string, body: unknow
 	if (!accA || !accB || accA.organizationId !== accB.organizationId)
 		throw new ApiError(404, 'Not found');
 	if (!accA.canEdit || !accB.canEdit) throw new ApiError(403, 'Your role cannot edit');
+	// Drafts have no plan: refuse before anything is written or published.
+	if (accA.kind === 'draft' || accB.kind === 'draft')
+		throw new ApiError(400, 'Drafts have no build tracking. Make it a build first.');
 	if (bBuild === buildId && body.a.plate === body.b.plate)
 		throw new ApiError(400, 'Pick two different plates');
 	const org = accA.organizationId;
@@ -345,58 +348,63 @@ export function swapPlates(db: Db, buildId: string, userId: string, body: unknow
 	const buildName = (id: string) =>
 		db.select({ name: builds.name }).from(builds).where(eq(builds.id, id)).get()?.name ?? '';
 
-	db.transaction((txRaw) => {
-		const tx = txRaw as unknown as Db;
-		const viewA = loadBuildView(tx, buildId, userId);
-		const viewB = bBuild === buildId ? viewA : loadBuildView(tx, bBuild, userId);
-		if (!viewA || !viewB) throw new ApiError(404, 'Not found');
-		// Everything is checked before anything is written (a refusal leaves no half swap).
-		const specA = parseSpec(tx, viewA, body.a);
-		const specB = parseSpec(tx, viewB, body.b);
-		names.a = printerName(tx, viewA, specA.printerId);
-		names.b = printerName(tx, viewB, specB.printerId);
-		const now = new Date();
-		const wa = checkSpec(tx, viewA, now, specA, confirm);
-		const wb = checkSpec(tx, viewB, now, specB, confirm);
-		warnings = [...wa, ...wb];
-		printerIds.push(specA.printerId, specB.printerId);
-		const payloadFor = (self: 'a' | 'b') => {
-			const mine = self === 'a' ? specA : specB;
-			const other = self === 'a' ? specB : specA;
-			const otherBuild = self === 'a' ? bBuild : buildId;
-			return {
-				plate: mine.plate,
-				printer: names[self],
-				printerId: mine.printerId,
-				withPlate: other.plate,
-				withPrinter: names[self === 'a' ? 'b' : 'a'],
-				...(otherBuild !== (self === 'a' ? buildId : bBuild)
-					? { withBuild: buildName(otherBuild) }
-					: {})
+	try {
+		db.transaction((txRaw) => {
+			const tx = txRaw as unknown as Db;
+			const viewA = loadBuildView(tx, buildId, userId);
+			const viewB = bBuild === buildId ? viewA : loadBuildView(tx, bBuild, userId);
+			if (!viewA || !viewB) throw new ApiError(404, 'Not found');
+			// Everything is checked before anything is written (a refusal leaves no half swap).
+			const specA = parseSpec(tx, viewA, body.a);
+			const specB = parseSpec(tx, viewB, body.b);
+			names.a = printerName(tx, viewA, specA.printerId);
+			names.b = printerName(tx, viewB, specB.printerId);
+			const now = new Date();
+			const wa = checkSpec(tx, viewA, now, specA, confirm);
+			const wb = checkSpec(tx, viewB, now, specB, confirm);
+			warnings = [...wa, ...wb];
+			printerIds.push(specA.printerId, specB.printerId);
+			const payloadFor = (self: 'a' | 'b') => {
+				const mine = self === 'a' ? specA : specB;
+				const other = self === 'a' ? specB : specA;
+				const otherBuild = self === 'a' ? bBuild : buildId;
+				return {
+					plate: mine.plate,
+					printer: names[self],
+					printerId: mine.printerId,
+					withPlate: other.plate,
+					withPrinter: names[self === 'a' ? 'b' : 'a'],
+					...(otherBuild !== (self === 'a' ? buildId : bBuild)
+						? { withBuild: buildName(otherBuild) }
+						: {})
+				};
 			};
-		};
-		if (bBuild === buildId) {
-			mutateBuild(tx, buildId, userId, (t, v, n) => {
-				const ra = pinPlate(t, v, userId, n, specA);
-				const rb = pinPlate(t, v, userId, n, specB);
-				if (!ra.changed && !rb.changed) return { kind: 'plan.swap', skip: true };
-				return { kind: 'plan.swap', payload: payloadFor('a') };
-			});
-		} else {
-			mutateBuild(tx, buildId, userId, (t, v, n) => {
-				const r = pinPlate(t, v, userId, n, specA);
-				return r.changed
-					? { kind: 'plan.swap', payload: payloadFor('a') }
-					: { kind: 'plan.swap', skip: true };
-			});
-			mutateBuild(tx, bBuild, userId, (t, v, n) => {
-				const r = pinPlate(t, v, userId, n, specB);
-				return r.changed
-					? { kind: 'plan.swap', payload: payloadFor('b') }
-					: { kind: 'plan.swap', skip: true };
-			});
-		}
-	});
+			if (bBuild === buildId) {
+				mutateBuild(tx, buildId, userId, (t, v, n) => {
+					const ra = pinPlate(t, v, userId, n, specA);
+					const rb = pinPlate(t, v, userId, n, specB);
+					if (!ra.changed && !rb.changed) return { kind: 'plan.swap', skip: true };
+					return { kind: 'plan.swap', payload: payloadFor('a') };
+				});
+			} else {
+				mutateBuild(tx, buildId, userId, (t, v, n) => {
+					const r = pinPlate(t, v, userId, n, specA);
+					return r.changed
+						? { kind: 'plan.swap', payload: payloadFor('a') }
+						: { kind: 'plan.swap', skip: true };
+				});
+				mutateBuild(tx, bBuild, userId, (t, v, n) => {
+					const r = pinPlate(t, v, userId, n, specB);
+					return r.changed
+						? { kind: 'plan.swap', payload: payloadFor('b') }
+						: { kind: 'plan.swap', skip: true };
+				});
+			}
+		});
+	} finally {
+		// the inner mutations cleared the cache before the outer transaction committed (or rolled back)
+		clearPlanUnitsCache(org);
+	}
 	nudge(org, printerIds);
 	return { warnings };
 }
