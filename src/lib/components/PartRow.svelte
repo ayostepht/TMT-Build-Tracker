@@ -229,7 +229,7 @@
 	data-id={part.slug}
 >
 	<div class="row-main">
-		<div>
+		<div class="row-id">
 			<div class="pname">
 				<button
 					class="pbtn"
@@ -283,7 +283,9 @@
 		</div>
 		<div class="settings">
 			{#if part.custom}<span class="pset hot" data-testid="part-custom">Custom</span>{/if}
-			{#if plate}<span class="pset plate" title="Plate in the print profile"
+			{#if plate && !(plateHeader && allPlates.length < 2)}<span
+					class="pset plate"
+					title="Plate in the print profile"
 					>{plateNumber != null || allPlates.length < 2
 						? `Plate ${plate.number}`
 						: `Plates ${allPlates.map((p) => p.number).join(' + ')}`}</span
@@ -297,14 +299,14 @@
 			{#if part.brim}<span class="pset hot">{part.brim} brim</span>{/if}
 			{#if part.components.length}
 				{#if prog}
-					<span class="pset" class:hot={prog.done < prog.of} data-testid="part-pieces"
+					<span class="pset pset-state" class:hot={prog.done < prog.of} data-testid="part-pieces"
 						>{prog.done} of {prog.of} pieces{rowStatus === 'Printing' && onPrinter
 							? ` · ${onPrinter.length} printing`
 							: ''}</span
 					>
 				{:else}
 					<span
-						class="pset"
+						class="pset pset-state"
 						class:hot={doneComps < part.components.length}
 						data-testid="part-pieces"
 						>{doneComps}/{part.components.length} pieces{onPrinter
@@ -651,24 +653,45 @@
 		justify-self: end;
 	}
 
-	/* Part settings tags (was the global .set). */
+	/* Slicer settings read as one mono log line ("×2 · 2 walls · 15% · supports"), not chips. The
+	   pieces count is state, so it stays a toned badge. */
 	.pset {
-		font: 500 var(--fs-xs) / 1 var(--f-mono);
-		background: var(--paper);
-		border: 1px solid var(--line);
-		border-radius: var(--r-sm);
-		padding: var(--sp-2) var(--sp-3);
+		font: 400 var(--fs-xs) / 1.4 var(--f-mono);
+		font-variant-numeric: tabular-nums;
+		color: var(--muted);
+	}
+	.pset:not(.pset-state):not(:first-child)::before {
+		content: '·';
+		margin-inline: var(--sp-3);
 	}
 	.pset.plate {
-		background: var(--accent-soft);
 		color: var(--accent);
-		border-color: transparent;
 		font-weight: 600;
 	}
 	.pset.hot {
-		background: var(--warn-soft);
 		color: var(--warn);
-		border-color: transparent;
+	}
+	.pset-state {
+		margin-inline-start: var(--sp-4);
+		padding: 0 var(--sp-3);
+		border-radius: var(--r-sm);
+		background: var(--paper);
+	}
+	.pset-state.hot {
+		background: var(--warn-soft);
+	}
+	.pset-state:first-child {
+		margin-inline-start: 0;
+	}
+	/* "Add weight" is a warn-coloured text action. */
+	.wt-add {
+		border: 0;
+		background: none;
+		padding: 0;
+		color: var(--warn);
+		font: inherit;
+		text-decoration: underline;
+		text-underline-offset: 2px;
 	}
 	.just-now {
 		font-weight: 600;

@@ -68,9 +68,13 @@ test('A plate run shows in the Print log of a part on that plate, tagged with th
 	await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('dialog')).toBeHidden();
 
+	// Rows no longer repeat the plate chip under a plate heading: scope to that plate's group.
 	const part = page
+		.locator('section.group')
+		.filter({
+			has: page.locator('.group-head h2', { hasText: new RegExp(`^Plate ${plate}(?!\\d)`) })
+		})
 		.locator('.row[data-s="Printed"]')
-		.filter({ hasText: `Plate ${plate}` })
 		.first();
 	await part.getByRole('button', { name: /^Details for / }).click();
 	const log = part.locator('.detail table.log');

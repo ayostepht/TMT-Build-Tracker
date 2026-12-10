@@ -112,7 +112,7 @@
 	aria-label="Filament"
 	data-testid="filament-tiles"
 >
-	<div class="ft-cols" aria-hidden="true">
+	<div class="ft-cols ds-label" aria-hidden="true">
 		<span>Filament</span><span>Used</span><span>To print</span><span>Spare</span><span></span><span
 			>Spools</span
 		>
@@ -176,10 +176,11 @@
 				{/snippet}
 				{#snippet badge()}
 					<span
-						class="ds-badge ft-verdict"
+						class="ft-verdict"
 						data-testid="filament-spare"
-						class:ds-badge--ok={!unknownStock && spare >= 0}
-						class:ds-badge--bad={!unknownStock && spare < 0}
+						class:ft-ok={!unknownStock && spare >= 0 && !s.unknownParts.length}
+						class:ft-warn={!unknownStock && spare >= 0 && s.unknownParts.length > 0}
+						class:ft-short={!unknownStock && spare < 0}
 						>{#if unknownStock}spare unknown{:else if spare >= 0}{s.unknownParts.length
 								? '≤ '
 								: ''}{fmt(spare)} g spare{:else}short {s.unknownParts.length ? '≥ ' : ''}{fmt(
@@ -480,7 +481,7 @@
 						</span>
 						<span class="ft-l2">
 							{@render bar()}
-							<span class="ft-mono"
+							<span class="ft-mono ds-mono ds-mono--xs"
 								>{fmt(s.used)} g used{s.lostG >= 0.5 ? ` (${fmt(s.lostG)} g lost)` : ''} · {s
 									.unknownParts.length
 									? '≥ '
@@ -519,7 +520,7 @@
 			</li>
 		{/if}
 
-		<li class="ft-row ft-time" data-testid="filament-tile">
+		<li class="ft-row ft-time ds-rule" data-testid="filament-tile">
 			<div class="ft-timehead">
 				<span class="ft-who"
 					><span class="clock" aria-hidden="true"></span><span class="ft-name">Print time</span
@@ -539,7 +540,7 @@
 				<span class="ft-bar" title="Share of estimated print time done">
 					<span class="kept" style="width:{timeDone}%;background:var(--ok)"></span>
 				</span>
-				<span class="ft-mono"
+				<span class="ft-mono ds-mono ds-mono--xs"
 					><span data-testid="time-logged"
 						>{r1(time.loggedHours)} h logged ({r1(time.keptHours)} good · {r1(time.lostHours)} failed)</span
 					>
@@ -584,10 +585,10 @@
 	}
 	.ft-head {
 		display: grid;
-		gap: 6px;
+		gap: 4px;
 		width: 100%;
-		min-height: 56px;
-		padding: 10px var(--sp-5);
+		min-height: 48px;
+		padding: var(--sp-4) var(--sp-6);
 		background: none;
 		border: 0;
 		text-align: left;
@@ -637,16 +638,14 @@
 		min-width: 0;
 	}
 	.ft-time .ft-l2 {
-		padding: 0 var(--sp-5);
+		padding: 0 var(--sp-6);
 	}
 	.ft-mono {
-		font: 400 var(--fs-xs) / 1.3 var(--f-mono);
 		color: var(--muted);
-		font-variant-numeric: tabular-nums;
 	}
 	.ft-bar {
 		display: block;
-		height: 8px;
+		height: 6px;
 		border-radius: var(--r-sm);
 		background: var(--line);
 		position: relative;
@@ -682,16 +681,29 @@
 		background: var(--accent);
 		opacity: 0.45;
 	}
+	/* Spare grams: coloured mono text by state (words unchanged), not a pill. */
 	.ft-verdict {
 		white-space: nowrap;
 		flex: none;
+		font: 500 var(--fs-sm) / 1.2 var(--f-mono);
+		font-variant-numeric: tabular-nums;
+		color: var(--muted);
+	}
+	.ft-verdict.ft-ok {
+		color: var(--ok);
+	}
+	.ft-verdict.ft-warn {
+		color: var(--warn);
+	}
+	.ft-verdict.ft-short {
+		color: var(--bad);
 	}
 	.ft-edit {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--sp-3) var(--sp-5);
-		padding: 2px var(--sp-5) 12px;
+		padding: 2px var(--sp-6) var(--sp-5);
 	}
 	.ft-gap {
 		font-size: var(--fs-xs);
@@ -706,8 +718,10 @@
 		flex-basis: 100%;
 	}
 	.ft-sm {
-		padding: 4px var(--sp-5) 10px;
+		padding: 2px var(--sp-6) var(--sp-4);
 		min-width: 0;
+		font-size: var(--fs-xs);
+		color: var(--muted);
 	}
 	.ft-noh {
 		color: var(--warn);
@@ -733,7 +747,7 @@
 		white-space: nowrap;
 	}
 	.ft-oh {
-		padding: 0 var(--sp-5) 6px;
+		padding: 0 var(--sp-6) var(--sp-3);
 		min-width: 0;
 	}
 	.ft-edit .ft-oh {
@@ -742,8 +756,8 @@
 	}
 	.ft-sm-off p {
 		margin: 0;
-		padding: 8px var(--sp-5);
-		font-size: var(--fs-sm);
+		padding: var(--sp-4) var(--sp-6);
+		font-size: var(--fs-xs);
 	}
 	.ft-sm :global(.sl) {
 		justify-items: start;
@@ -762,27 +776,28 @@
 	}
 	.ft-time {
 		display: grid;
-		gap: 6px;
-		padding: 10px 0;
+		gap: var(--sp-3);
+		padding: var(--sp-5) 0;
 	}
 	.ft-timehead {
 		display: flex;
 		align-items: center;
 		gap: var(--sp-4);
-		padding: 0 var(--sp-5);
+		padding: 0 var(--sp-6);
 		min-width: 0;
 		flex-wrap: wrap;
 	}
 	.ft-timeleft {
-		font-size: var(--fs-sm);
+		font: 400 var(--fs-xs) / 1.3 var(--f-mono);
+		font-variant-numeric: tabular-nums;
 		color: var(--muted);
 	}
 	.ft-timeleft b {
 		color: var(--ink);
-		font-variant-numeric: tabular-nums;
+		font-weight: 500;
 	}
 	.ft-note {
-		padding: 0 var(--sp-5);
+		padding: 0 var(--sp-6);
 		font-size: var(--fs-xs);
 		color: var(--muted);
 	}
@@ -806,7 +821,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		min-height: 44px;
+		min-height: 32px;
 		padding: 0 var(--sp-3);
 		background: none;
 		border: 0;
@@ -819,13 +834,23 @@
 		background: var(--accent-soft);
 	}
 	.ft-plus {
-		min-width: 44px;
-		min-height: 44px;
+		min-width: 32px;
+		min-height: 32px;
+		padding: 0;
 		font-size: var(--fs-lg, 1.25rem);
 		line-height: 1;
 	}
+	@media (pointer: coarse) {
+		.ft-total,
+		.ft-plus {
+			min-height: 44px;
+		}
+		.ft-plus {
+			min-width: 44px;
+		}
+	}
 	.ft-panel {
-		padding: 0 var(--sp-6) 12px;
+		padding: 0 var(--sp-6) var(--sp-5);
 		display: grid;
 		gap: var(--sp-4);
 	}
@@ -928,17 +953,14 @@
 			grid-template-columns: minmax(0, 1.5fr) 110px 90px 120px minmax(80px, 1fr) 150px;
 			align-items: center;
 			gap: var(--sp-5);
-			padding: 8px var(--sp-6);
+			padding: var(--sp-3) var(--sp-6);
 		}
 		.ft-cols {
 			border-bottom: 1px solid var(--line);
-			font: 600 var(--fs-xs) / 1 var(--f-body);
-			color: var(--muted);
-			text-transform: uppercase;
-			letter-spacing: 0.06em;
+			padding-block: var(--sp-3);
 		}
 		.ft-wide {
-			min-height: 48px;
+			min-height: 44px;
 		}
 		/* A long name plus the "Not on hand · back …" badge: the badge drops under the name, the name stays whole. */
 		.ft-wide .ft-who {
@@ -968,16 +990,18 @@
 			justify-content: flex-end;
 		}
 		.ft-sm {
-			padding: 0 var(--sp-6) 10px;
+			padding: 0 var(--sp-6) var(--sp-4);
 		}
 		.ft-sub:has(> *) {
 			display: flex;
 			gap: var(--sp-5);
-			padding: 0 var(--sp-6) 6px;
-			margin-top: -4px;
+			padding: 0 var(--sp-6) var(--sp-3);
+			margin-top: calc(-1 * var(--sp-2));
+			font-size: var(--fs-xs);
+			color: var(--muted);
 		}
 		.ft-time {
-			padding: 10px var(--sp-6);
+			padding: var(--sp-5) var(--sp-6);
 		}
 		.ft-timehead,
 		.ft-time .ft-l2,

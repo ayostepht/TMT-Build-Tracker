@@ -48,14 +48,16 @@
 </p>
 
 <style>
+	/* One compact log line, then the footnote as small muted text after a hairline. */
 	.last {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: 4px 12px;
+		align-items: baseline;
+		gap: 2px 10px;
 		margin: 0;
 		color: var(--muted);
-		font-size: var(--fs-md);
+		font: 400 var(--fs-sm)/1.4 var(--f-mono);
+		font-variant-numeric: tabular-nums;
 	}
 	.last-t {
 		min-width: 0;
@@ -64,12 +66,27 @@
 	.last time {
 		white-space: nowrap;
 	}
+	.last .pill-link {
+		font-family: var(--f-body);
+	}
+	.foot {
+		margin: var(--sp-4) 0 0;
+		padding-top: var(--sp-5);
+		border-top: 1px solid var(--line);
+		color: var(--muted);
+		font-size: var(--fs-xs);
+		line-height: 1.5;
+	}
 	.cont {
 		grid-auto-flow: column;
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
 		border-color: var(--accent);
+		padding-block: var(--sp-5);
+	}
+	.cont .muted {
+		font-size: var(--fs-sm);
 	}
 	@media (max-width: 760px) {
 		.cont {

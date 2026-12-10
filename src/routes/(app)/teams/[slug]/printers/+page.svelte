@@ -38,7 +38,7 @@
 			>
 		{/if}
 	</div>
-	<p class="muted">
+	<p class="muted pr-intro">
 		Live progress of the printers your chapter prints on, and the prints they ran. Status is
 		read-only: this app never starts, stops or moves a printer. Printers are set up on the
 		Integrations page.
@@ -61,7 +61,7 @@
 		</div>
 	{/if}
 
-	<div class="grid" data-testid="printer-list">
+	<div class="ds-list" data-testid="printer-list">
 		{#each store.printers as p (p.id)}
 			<PrinterCard
 				printer={p}
@@ -88,10 +88,10 @@
 	{/if}
 
 	{#snippet jobRow(j: PrinterJobView, older: boolean)}
-		<li class="ds-card ds-card--compact jobrow">
-			<div>
-				<b>{j.fileName || 'Unnamed print'}</b>
-				<div class="muted small">
+		<li class="jobrow">
+			<div class="jobmain">
+				<b class="jobfile">{j.fileName || 'Unnamed print'}</b>
+				<div class="muted jobmeta">
 					{j.printerName} · {j.status}{j.progress != null ? ` · ${Math.round(j.progress)}%` : ''} · {when(
 						j.startedAt
 					)}
@@ -139,7 +139,7 @@
 	{#if split.shown.length || split.other.length}
 		<h2>Recent prints</h2>
 		{#if split.shown.length}
-			<ul class="tpl-list" data-testid="job-list">
+			<ul class="ds-list" data-testid="job-list">
 				{#each split.shown as j (j.id)}
 					{@render jobRow(j, false)}
 				{/each}
@@ -150,7 +150,7 @@
 		{#if split.other.length}
 			<details class="pr-other" data-testid="other-jobs">
 				<summary>Other prints on this printer ({split.other.length})</summary>
-				<ul class="tpl-list" data-testid="other-job-list">
+				<ul class="ds-list" data-testid="other-job-list">
 					{#each split.other as j (j.id)}
 						{@render jobRow(j, true)}
 					{/each}
@@ -164,7 +164,7 @@
 	/* The page's vertical rhythm: sections and the printer list never touch. */
 	.pr-page {
 		display: grid;
-		gap: var(--sp-8);
+		gap: var(--sp-6);
 		align-content: start;
 	}
 	.pr-page > h2:not(:first-child) {
@@ -200,10 +200,20 @@
 	.pr-empty p {
 		margin: 0;
 	}
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-		gap: var(--sp-6);
+	.pr-intro {
+		max-width: 70ch;
+		font-size: var(--fs-sm);
+	}
+	.jobrow {
+		padding: var(--sp-4) var(--sp-7);
+	}
+	.jobfile {
+		font: 600 var(--fs-sm) / 1.4 var(--f-mono);
+		overflow-wrap: anywhere;
+	}
+	.jobmeta {
+		font: 400 var(--fs-xs) / 1.5 var(--f-mono);
+		font-variant-numeric: tabular-nums;
 	}
 	.small {
 		font-size: var(--fs-sm);

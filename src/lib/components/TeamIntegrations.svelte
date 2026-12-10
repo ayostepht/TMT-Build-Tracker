@@ -321,9 +321,8 @@
 		color: var(--muted);
 	}
 	.ti-steps {
-		border: 1px solid var(--line);
-		border-radius: var(--r-lg);
-		padding: var(--sp-5) var(--sp-6);
+		border-top: 1px solid var(--line);
+		padding-top: var(--sp-5);
 	}
 	.ti-steps h4 {
 		margin: 0 0 var(--sp-3);
@@ -343,9 +342,10 @@
 		font-size: var(--fs-md);
 	}
 	.ti-kept {
-		border: 1px solid var(--line);
-		border-radius: var(--r-lg);
-		padding: var(--sp-4) var(--sp-6) var(--sp-5);
+		border: 0;
+		border-top: 1px solid var(--line);
+		border-radius: 0;
+		padding: var(--sp-5) 0 0;
 		margin: 0;
 		display: grid;
 		gap: var(--sp-4);

@@ -249,8 +249,8 @@
 <style>
 	.cam {
 		display: grid;
-		gap: var(--sp-3);
-		max-width: 640px;
+		gap: var(--sp-2);
+		max-width: 100%;
 	}
 	.camhead {
 		display: flex;
@@ -323,11 +323,15 @@
 	.cambar {
 		display: flex;
 		align-items: center;
-		gap: var(--sp-5);
-		font-size: var(--fs-xs);
+		gap: var(--sp-4);
+		font: 400 var(--fs-xs) / 1.3 var(--f-mono);
+		white-space: nowrap;
+		min-width: 0;
 	}
 	.muted {
 		color: var(--muted);
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.camdlg {
 		width: min(960px, calc(100vw - 32px));
@@ -355,6 +359,9 @@
 		border-radius: var(--r-md);
 	}
 	@media (pointer: coarse) {
+		.camhead {
+			min-height: 44px;
+		}
 		.camdlg-close {
 			min-height: 44px;
 			min-width: 44px;

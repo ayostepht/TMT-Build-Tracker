@@ -139,21 +139,17 @@
 	}
 </script>
 
-<article
-	class="ds-card nc-card"
-	data-testid="now-card"
-	style="border-left-color:{ctx.filament(item.roles[0])?.hex ?? 'var(--accent)'}"
->
+<article class="card nc-card" class:nc-one={liveJobs.length === 1} data-testid="now-card">
 	<div class="now-head">
 		<div>
-			<div class="now-plate">
+			<div class="now-plate ds-label">
 				Plate {item.plate}{#if item.run}<span class="ds-badge ds-badge--sm ds-badge--warn nc-run"
 						>Run {item.run.run} of {item.run.of}</span
 					>{/if}
 			</div>
 			<h3>{item.name}</h3>
 		</div>
-		<div class="now-meta">
+		<div class="now-meta ds-mono">
 			{#each item.roles as r (r)}<RoleChip filament={ctx.filament(r)} role={r} />{/each}
 			{#if plate}
 				{#if item.subset}
@@ -169,13 +165,15 @@
 		</div>
 	</div>
 	<div class="now-parts">
-		{#each item.parts as p (p.slug)}
-			<button
-				class="now-part"
-				type="button"
-				title="Open in the build guide"
-				onclick={() => ctx.openGuide(p.slug)}
-				>{p.name}{p.qty && p.qty > 1 ? ` ×${p.qty}` : ''}</button
+		{#each item.parts as p, i (p.slug)}
+			<span class="now-pt"
+				><button
+					class="now-part"
+					type="button"
+					title="Open in the build guide"
+					onclick={() => ctx.openGuide(p.slug)}
+					>{p.name}{p.qty && p.qty > 1 ? ` ×${p.qty}` : ''}</button
+				>{#if i < item.parts.length - 1}<span class="now-dot" aria-hidden="true">·</span>{/if}</span
 			>
 		{/each}
 	</div>
@@ -210,6 +208,37 @@
 		</p>
 	{/each}
 
+	<div class="now-foot" class:nc-empty={item.jobOnly && !compact}>
+		{#if !compact && !item.jobOnly}
+			{#if item.pieces.length}
+				<span
+					>Only these pieces are on the printer; grams and time are their share by piece count, so
+					they are approximate. A success ticks just these pieces and the rest of the part stays to
+					print; a failure flags the part for reprint.</span
+				>
+			{:else}
+				<span
+					>{item.subset
+						? `Only these ${item.parts.length} parts of the plate are on the printer. `
+						: ''}A success marks these printed{item.run ? ' once all runs are in' : ''}; a failure
+					flags them for reprint.</span
+				>
+			{/if}
+		{/if}
+		{#if plate}
+			<div class="now-actions">
+				{#if !item.jobOnly}<PlateControl {plate} size="md" />{/if}
+				{#if compact}
+					<a
+						class="btn ghost nc-text"
+						href={resolve('/(app)/builds/[id]/print', { id: ctx.id })}
+						data-testid="now-details">Details</a
+					>
+				{/if}
+			</div>
+		{/if}
+	</div>
+
 	{#each liveJobs as j (j.id)}<PrinterLive job={j} store={pstore} />{/each}
 	{#if pstore.error}
 		<p class="muted" role="status" data-testid="printer-status-error">
@@ -227,8 +256,8 @@
 	{/if}
 
 	{#if !compact && !item.jobOnly}
-		<div class="now-step">
-			<div class="now-step-title">1 · Sent to printer</div>
+		<div class="now-step ds-rule">
+			<div class="now-step-title ds-label">1 · Sent to printer</div>
 			<div class="now-grid">
 				<label for="{fid}-st"
 					>Started
@@ -282,7 +311,7 @@
 	{/if}
 
 	{#if !item.jobOnly}
-		<div class="now-timer">
+		<div class="now-timer ds-mono">
 			{#if item.startedAt}
 				<span class="now-elapsed">{fmtDur(elapsedMs)}</span> elapsed ·
 				{#if estMs}
@@ -301,51 +330,13 @@
 			{/if}
 		</div>
 	{/if}
-
-	<div class="now-foot" class:nc-empty={item.jobOnly && !compact}>
-		{#if !compact && !item.jobOnly}
-			{#if item.pieces.length}
-				<span
-					>Only these pieces are on the printer; grams and time are their share by piece count, so
-					they are approximate. A success ticks just these pieces and the rest of the part stays to
-					print; a failure flags the part for reprint.</span
-				>
-			{:else}
-				<span
-					>{item.subset
-						? `Only these ${item.parts.length} parts of the plate are on the printer. `
-						: ''}A success marks these printed{item.run ? ' once all runs are in' : ''}; a failure
-					flags them for reprint.</span
-				>
-			{/if}
-		{/if}
-		{#if plate}
-			<div class="now-actions">
-				{#if !item.jobOnly}<PlateControl {plate} size="md" />{/if}
-				{#if compact}
-					<a
-						class="btn ghost nc-text"
-						href={resolve('/(app)/builds/[id]/print', { id: ctx.id })}
-						data-testid="now-details">Details</a
-					>
-				{/if}
-			</div>
-		{/if}
-	</div>
 </article>
 
 <style>
-	/* ds-card plus what is specific to a running plate: the filament-coloured left edge and halo. */
+	/* One block: the card's single border plus a 3px rule in the status colour. The printer, the
+	   start form and the foot are sections of it, not boxes. */
 	.nc-card {
-		background: var(--card);
-		border: 1px solid var(--line);
-		border-left: 6px solid var(--accent);
-		border-radius: var(--r-lg);
-		display: grid;
-		min-width: 0;
-		box-shadow: 0 0 0 3px var(--run-soft);
-		padding: var(--sp-7);
-		gap: var(--sp-5);
+		border-left: 3px solid var(--run);
 		/* One shrinkable column: a grid's implicit auto column would grow to the min-content of
 		   the widest child (a long <select> option, an iOS datetime-local) and spill past the card. */
 		grid-template-columns: minmax(0, 1fr);
@@ -397,5 +388,38 @@
 		margin-inline-end: var(--sp-4);
 		min-width: 44px;
 		justify-content: flex-start;
+	}
+	/* Wide screens, one running job with a camera: the camera takes a 360px right column beside the live
+	   details, the start form and the timer (PrinterLive's wrapper steps aside with display: contents), so
+	   nothing is left empty under the details. Head, parts and foot span both columns. DOM order is
+	   unchanged. No camera, or two jobs on the plate: the stacked layout stays. */
+	@media (min-width: 900px) {
+		:global(.nc-card.nc-one:has(.livecam:not(:empty))) {
+			grid-template-columns: minmax(0, 1fr) 360px;
+			column-gap: var(--sp-8);
+		}
+		:global(
+			.nc-card.nc-one:has(.livecam:not(:empty))
+				> :is(.now-head, .now-parts, .now-foot, .nc-pieces, .nc-jobonly)
+		) {
+			grid-column: 1 / -1;
+		}
+		:global(.nc-card.nc-one:has(.livecam:not(:empty)) > .live) {
+			display: contents;
+		}
+		:global(.nc-card.nc-one:has(.livecam:not(:empty)) .live-main),
+		:global(.nc-card.nc-one:has(.livecam:not(:empty)) .livecam) {
+			border-top: 1px solid var(--line);
+			padding-top: var(--sp-6);
+			box-sizing: border-box;
+		}
+		:global(.nc-card.nc-one:has(.livecam:not(:empty)) .livecam) {
+			grid-column: 2;
+			grid-row: span 3;
+			max-width: none;
+		}
+		:global(.nc-card.nc-one:has(.livecam:not(:empty)) > :is(.now-step, .now-timer)) {
+			grid-column: 1;
+		}
 	}
 </style>

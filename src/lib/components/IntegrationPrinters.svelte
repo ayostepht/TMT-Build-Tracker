@@ -379,7 +379,13 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: var(--sp-3);
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: var(--r-md);
+		overflow: hidden;
+	}
+	.ig-rows > li + li {
+		border-top: 1px solid var(--line);
 	}
 	.ig-row {
 		display: flex;
@@ -387,9 +393,6 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--sp-4);
-		border: 1px solid var(--line);
-		border-radius: var(--r-lg);
-		background: var(--card);
 		padding: var(--sp-4) var(--sp-6);
 	}
 	.ig-who {
@@ -406,7 +409,7 @@
 		gap: var(--sp-3);
 	}
 	.ig-none {
-		padding: var(--sp-4) 0;
+		padding: var(--sp-4) var(--sp-6);
 	}
 	@media (pointer: coarse) {
 		.ig-acts .btn {

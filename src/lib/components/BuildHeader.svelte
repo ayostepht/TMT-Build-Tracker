@@ -180,13 +180,13 @@
 </header>
 
 <style>
-	/* Header grid. Wide: title | four cards | live dot, details line below. Narrower: cards get
-	   their own full-width row under the title. */
+	/* Header grid: title | live dot, details line, then the KPI strip on its own full-width row
+	   (beside the title it left the name too little room). */
 	.bh {
 		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-areas: 'title sync' 'kpis kpis' 'overall overall';
+		grid-template-areas: 'title sync' 'overall overall' 'kpis kpis';
 		align-items: center;
-		gap: var(--sp-5) var(--sp-9);
+		gap: var(--sp-3) var(--sp-9);
 	}
 	.bh-title {
 		grid-area: title;
@@ -198,11 +198,16 @@
 	.bh .overall {
 		grid-area: overall;
 	}
+	.bh .overall-top {
+		gap: 2px var(--sp-6);
+		font-size: var(--fs-sm);
+	}
+	/* Flat KPI strip: no box per tile, hairlines between, one small-caps label style. */
 	.bh-kpis {
 		grid-area: kpis;
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: var(--sp-4);
+		gap: 0;
 		min-width: 0;
 	}
 	.bh-kpi {
@@ -210,7 +215,14 @@
 		min-width: 0;
 		color: inherit;
 		text-decoration: none;
-		border-radius: var(--r-md);
+		border-radius: var(--r-sm, 3px);
+		padding: var(--sp-2) var(--sp-5);
+	}
+	.bh-kpi:first-child {
+		padding-left: 0;
+	}
+	.bh-kpi + .bh-kpi {
+		border-left: 1px solid var(--line);
 	}
 	.bh-kpi-in {
 		display: block;
@@ -218,20 +230,41 @@
 	}
 	.bh-kpi :global(.st-tile) {
 		height: 100%;
-		transition: border-color 0.12s;
+		padding: 0;
+		gap: 3px;
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
 	}
-	.bh-kpi:hover :global(.st-tile) {
-		border-color: var(--accent);
+	.bh-kpi :global(.st-label) {
+		font: 600 11px/1.3 var(--f-body);
+		letter-spacing: 0.08em;
+	}
+	.bh-kpi :global(.st-value) {
+		font-size: var(--fs-2xl);
+		transition: color 0.12s;
+	}
+	.bh-kpi :global(.st-split) {
+		height: 3px;
+		box-shadow: none;
+		background: var(--line);
+	}
+	.bh-kpi :global(.st-detail) {
+		font: 400 var(--fs-xs)/1.4 var(--f-mono);
+		font-variant-numeric: tabular-nums;
+	}
+	.bh-kpi:hover :global(.st-value),
+	.bh-kpi:focus-visible :global(.st-value) {
+		color: var(--accent);
+	}
+	.bh-kpi:hover :global(.st-label) {
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	.bh-kpi:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
-	}
-	@media (min-width: 1000px) {
-		.bh {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 640px) auto;
-			grid-template-areas: 'title kpis sync' 'overall overall overall';
-		}
 	}
 	.bh-phase {
 		margin-left: var(--sp-4);
@@ -280,8 +313,17 @@
 			gap: 4px 6px;
 			align-items: center;
 		}
-		.bh-kpis {
-			gap: var(--sp-3);
+		/* Phones: four across, no boxes, hairlines between; each link stays 44px tall. */
+		.bh-kpi {
+			padding: var(--sp-2) var(--sp-4);
+			min-height: 44px;
+		}
+		.bh-kpi :global(.st-label) {
+			font-size: 10px;
+			letter-spacing: 0.06em;
+		}
+		.bh-kpi :global(.st-value) {
+			font-size: var(--fs-xl);
 		}
 		/* Phones: label, value and bar only; the detail sentence is in each card's link name. */
 		.bh-kpi :global(.st-detail) {
@@ -294,9 +336,6 @@
 		/* The Design tab is a work area: no cards on phones. */
 		.bh.compact .bh-kpis {
 			display: none;
-		}
-		.bh-kpi :global(.st-tile) {
-			padding: var(--sp-4) var(--sp-4) var(--sp-4);
 		}
 		.bh-long :global(.st-value) {
 			font-size: var(--fs-md);

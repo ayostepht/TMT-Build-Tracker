@@ -45,109 +45,159 @@
 	}
 </script>
 
-<div class="live" data-testid="printer-live">
-	<div class="live-head">
-		<span class="live-name">{job.printerName}</span>
-		<span class="live-state" role="status" aria-live="polite"
-			>{job.status === 'paused'
-				? 'Paused'
-				: live?.state === 'offline'
-					? 'Printer offline'
-					: 'Printing'}</span
-		>
-	</div>
-	<div class="prog">
-		<div
-			class="pl-bar"
-			role="progressbar"
-			aria-valuenow={pct ?? 0}
-			aria-valuemin="0"
-			aria-valuemax="100"
-			aria-label="Printer progress"
-		>
-			<span style="width:{pct ?? 0}%;background:var(--accent)"></span>
+<div
+	class="live"
+	data-testid="printer-live"
+	data-state={job.status === 'paused'
+		? 'paused'
+		: live?.state === 'offline'
+			? 'offline'
+			: 'printing'}
+>
+	<div class="live-main">
+		<div class="live-head">
+			<span class="live-name">{job.printerName}</span>
+			<span class="live-state" role="status" aria-live="polite"
+				>{job.status === 'paused'
+					? 'Paused'
+					: live?.state === 'offline'
+						? 'Printer offline'
+						: 'Printing'}</span
+			>
 		</div>
-		<b class="num" data-testid="live-pct">{pct != null ? Math.round(pct) : '–'}%</b>
-	</div>
-	{#if choices.length}
-		<div class="which" data-testid="live-part">
-			<span data-testid="live-part-text">{runLine || 'Choose which run this is'}</span>
-			{#if ctx.canEdit}
-				<label class="chg"
-					><span class="sr-only">Change run</span>
-					<select
-						disabled={busy}
-						data-testid="live-part-change"
-						value={slug ?? ''}
-						onchange={(e) => change(e.currentTarget.value)}
+		<div class="prog">
+			<div
+				class="pl-bar"
+				role="progressbar"
+				aria-valuenow={pct ?? 0}
+				aria-valuemin="0"
+				aria-valuemax="100"
+				aria-label="Printer progress"
+			>
+				<span style="width:{pct ?? 0}%"></span>
+			</div>
+			<b class="num" data-testid="live-pct">{pct != null ? Math.round(pct) : '–'}%</b>
+		</div>
+		{#if choices.length}
+			<div class="which" data-testid="live-part">
+				<span data-testid="live-part-text">{runLine || 'Choose which run this is'}</span>
+				{#if ctx.canEdit}
+					<label class="chg"
+						><span class="sr-only">Change run</span>
+						<select
+							disabled={busy}
+							data-testid="live-part-change"
+							value={slug ?? ''}
+							onchange={(e) => change(e.currentTarget.value)}
+						>
+							{#if !slug}<option value="">Change…</option>{/if}
+							{#each choices as c (c.slug)}
+								<option value={c.slug}>{runOptionLabel(ctx, c)}</option>
+							{/each}
+						</select>
+					</label>
+				{/if}
+			</div>
+		{/if}
+		<div class="facts">
+			{#if live?.layer !== undefined && live.totalLayers}<span data-testid="live-layer"
+					>Layer {live.layer} / {live.totalLayers}</span
+				>{:else if live?.totalLayers}<span data-testid="live-layer">{live.totalLayers} layers</span
+				>{/if}
+			{#if live?.remainingSec !== undefined}<span data-testid="live-left"
+					>{fmtRemaining(live.remainingSec)} left</span
+				>{/if}
+			{#if live?.nozzles && live.nozzles.length > 1}
+				{#each live.nozzles as n, i (i)}
+					<span
+						class:act={n.active}
+						title={n.active ? 'In use' : undefined}
+						data-testid="live-nozzle">T{i + 1} {n.c == null ? '–' : `${Math.round(n.c)}°`}</span
 					>
-						{#if !slug}<option value="">Change…</option>{/if}
-						{#each choices as c (c.slug)}
-							<option value={c.slug}>{runOptionLabel(ctx, c)}</option>
-						{/each}
-					</select>
-				</label>
-			{/if}
+				{/each}
+			{:else if live?.nozzleC !== undefined}<span>nozzle {Math.round(live.nozzleC)}°</span>{/if}
+			{#if live?.bedC !== undefined}<span>bed {Math.round(live.bedC)}°</span>{/if}
+			{#if live?.chamberC !== undefined}<span data-testid="live-chamber"
+					>chamber {Math.round(live.chamberC)}°</span
+				>{/if}
 		</div>
-	{/if}
-	<div class="facts">
-		{#if live?.layer !== undefined && live.totalLayers}<span data-testid="live-layer"
-				>Layer {live.layer} / {live.totalLayers}</span
-			>{:else if live?.totalLayers}<span data-testid="live-layer">{live.totalLayers} layers</span
-			>{/if}
-		{#if live?.remainingSec !== undefined}<span data-testid="live-left"
-				>{fmtRemaining(live.remainingSec)} left</span
-			>{/if}
-		{#if live?.nozzles && live.nozzles.length > 1}
-			{#each live.nozzles as n, i (i)}
-				<span class:act={n.active} title={n.active ? 'In use' : undefined} data-testid="live-nozzle"
-					>T{i + 1} {n.c == null ? '–' : `${Math.round(n.c)}°`}</span
+		{#if ctx.canEdit}
+			<div class="acts">
+				<button class="btn ghost sm" type="button" disabled={busy} onclick={unlink}
+					>Not this plate</button
 				>
-			{/each}
-		{:else if live?.nozzleC !== undefined}<span>Nozzle {Math.round(live.nozzleC)}°</span>{/if}
-		{#if live?.bedC !== undefined}<span>Bed {Math.round(live.bedC)}°</span>{/if}
-		{#if live?.chamberC !== undefined}<span data-testid="live-chamber"
-				>Chamber {Math.round(live.chamberC)}°</span
-			>{/if}
-		{#if ctx.canEdit}<button class="btn ghost sm" type="button" disabled={busy} onclick={unlink}
-				>Not this plate</button
-			>{/if}
+			</div>
+		{/if}
 	</div>
-	<CameraTile printerId={job.printerId} name={job.printerName} />
+	<div class="livecam"><CameraTile printerId={job.printerId} name={job.printerName} /></div>
 </div>
 
 <style>
+	/* Flat section: a hairline above, no box. Details left, camera right (wraps below on a phone). */
 	.live {
-		border: 1px solid var(--line);
-		background: var(--accent-soft);
-		border-radius: var(--r-lg);
-		padding: var(--sp-5) var(--sp-6);
+		border-top: 1px solid var(--line);
+		padding-top: var(--sp-6);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: var(--sp-6) var(--sp-8);
+		min-width: 0;
+		box-sizing: border-box;
+		--live-tone: var(--run);
+	}
+	.live[data-state='paused'] {
+		--live-tone: var(--warn);
+	}
+	.live[data-state='offline'] {
+		--live-tone: var(--bad);
+	}
+	.live-main {
+		flex: 1 1 320px;
 		display: grid;
 		gap: var(--sp-3);
 		min-width: 0;
-		box-sizing: border-box;
+	}
+	.livecam {
+		flex: 1 1 320px;
+		max-width: 360px;
+		min-width: 0;
+	}
+	.livecam:empty {
+		display: none;
+	}
+	@media (max-width: 899px) {
+		.livecam {
+			max-width: none;
+		}
 	}
 	.live-head {
 		display: flex;
-		justify-content: space-between;
+		align-items: baseline;
 		gap: var(--sp-4);
 		font-size: var(--fs-sm);
+		min-width: 0;
 	}
 	.live-name {
 		font-weight: 600;
+		overflow-wrap: anywhere;
 	}
 	.live-state {
-		color: var(--accent);
+		color: var(--live-tone);
+		font-weight: 600;
 	}
 	.prog {
 		display: flex;
 		align-items: center;
 		gap: var(--sp-5);
 	}
+	.prog .num {
+		font: 600 var(--fs-sm) / 1 var(--f-mono);
+		font-variant-numeric: tabular-nums;
+	}
 	.pl-bar {
 		flex: 1;
-		height: 10px;
-		border-radius: var(--r-md);
+		height: 4px;
+		border-radius: 2px;
 		background: var(--line);
 		overflow: hidden;
 		display: flex;
@@ -155,6 +205,7 @@
 	.pl-bar span {
 		display: block;
 		height: 100%;
+		background: var(--live-tone);
 		transition: width 0.3s;
 	}
 	@media (prefers-reduced-motion: reduce) {
@@ -194,13 +245,24 @@
 	.facts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--sp-1) var(--sp-7);
-		font-size: var(--fs-sm);
+		font: 400 var(--fs-sm) / 1.5 var(--f-mono);
+		font-variant-numeric: tabular-nums;
 		color: var(--muted);
-		align-items: center;
+	}
+	.facts > span:not(:last-child)::after {
+		content: '·';
+		margin: 0 var(--sp-4);
 	}
 	.facts .act {
 		color: var(--ink);
 		font-weight: 600;
+	}
+	.acts {
+		display: flex;
+	}
+	@media (pointer: coarse) {
+		.acts .btn {
+			min-height: 44px;
+		}
 	}
 </style>

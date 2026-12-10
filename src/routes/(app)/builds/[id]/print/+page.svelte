@@ -303,7 +303,7 @@
 				{#if curBy === 'plate' && /^\d+$/.test(g.key) && histOpen[g.key] && histCount(g.key)}
 					<PlateHistory plateNumber={Number(g.key)} />
 				{/if}
-				<div class="rows">
+				<div class="rows ds-list">
 					{#each g.parts as p (p.slug)}
 						<PartRow
 							part={p}
