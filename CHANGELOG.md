@@ -6,6 +6,10 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Added
+
+- The Help page has a "Plan your prints" section (printer hours and days out, the Plan view, Accept plan, pinning a plate, Next up, colors that are not on hand, and why a plate can't be planned) and a short "Pieces per plate" section on "Keep my plates" and parts on several plates.
+
 ### Fixed
 
 - The Stats tab updates right away after a new build, a deleted account, a Spoolman stock refresh or link, and a renamed member; before, these could take up to 5 seconds to show.
