@@ -6,6 +6,10 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Plan keeps the rest of a plate when only some pieces are printing.** Sending 2 of 8 tires to a printer no longer drops the tires plate from the Plan: the pieces still to print are planned as one more print after the running one, with time and filament scaled to what is left.
+
 ## [0.11.0] - 2026-12-09
 
 **Upgrading:** back up your `/data` folder first. This release adds two database migrations (0008 and 0009, both additive: new tables for planned printers and for per-printer plate times, and two columns on a build's filaments for "Not on hand"; existing data is not rewritten). They run automatically when the container starts and cannot be undone, so to go back to 0.10.x you restore the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).
@@ -26,7 +30,6 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 - **The container stops promptly on `docker stop`.** Open live-update and camera streams no longer keep the server from closing: on `SIGTERM` or `SIGINT` it ends them, stops the printer connections, closes the database and exits, within about 5 seconds instead of Docker waiting 10 seconds and killing it.
 - **"Not printing" names every plate of a split part.** A part whose pieces are on several plates now reads "Plates 2 and 5" in the list, not only its first plate. No database migration.
 - The chapter page's tab bar (Builds, Members, Printers, Stats, Integrations) fits a 360 px phone instead of cutting "Integrations" off at the edge; on narrower screens it scrolls with a fade at the edge that has more tabs.
-- **The Plan keeps the rest of a plate when only some pieces are printing.** Sending 2 of 8 tires to a printer no longer drops the tires plate from the Plan: the pieces still to print are planned as one more print after the running one, with time and filament scaled to what is left.
 
 ## [0.10.1] - 2026-12-08
 
