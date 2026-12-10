@@ -6,6 +6,10 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Fixed
+
+- The Stats tab updates right away after a new build, a deleted account, a Spoolman stock refresh or link, and a renamed member; before, these could take up to 5 seconds to show.
+
 ## [0.11.0] - 2026-12-09
 
 **Upgrading:** back up your `/data` folder first. This release adds two database migrations (0008 and 0009, both additive: new tables for planned printers and for per-printer plate times, and two columns on a build's filaments for "Not on hand"; existing data is not rewritten). They run automatically when the container starts and cannot be undone, so to go back to 0.10.x you restore the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).

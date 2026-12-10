@@ -16,8 +16,8 @@ import { loadBuildView } from '../builds/view';
 import { createBuild } from '../builds/create';
 import { templateSeeds } from '../seed';
 import { seedTemplates } from '../seed/run';
-import { addRun, setPartStatus } from '../builds/actions';
-import { emitBuildEvent } from '../events';
+import { addRun, deleteBuild, setPartStatus } from '../builds/actions';
+import { emitBuildEvent, noteWorkspaceChange } from '../events';
 import {
 	clearWorkspaceStatsCache,
 	loadWorkspaceStats,
@@ -209,6 +209,39 @@ describe('workspace stats cache', () => {
 		addRuns(a, 1); // a writer that emits nothing
 		expect(hours()).toBe(4); // served from the cache
 		vi.setSystemTime(Date.now() + STATS_TTL_MS + 1);
+		expect(hours()).toBe(8);
+	});
+
+	const count = () => loadWorkspaceStats(db, 'org1', 'owner', { now: NOW }).kpis.builds.total;
+
+	it('a new build shows at once, without waiting for the TTL', () => {
+		mk('org1', 'Build A');
+		expect(count()).toBe(1);
+		// the stats window ends at NOW; a build created on the real clock would fall outside it
+		const id = createBuild(
+			db,
+			{ organizationId: 'org1', templateId, designId: null, name: 'B' },
+			'owner'
+		);
+		db.update(builds).set({ createdAt: CREATED }).where(eq(builds.id, id)).run();
+		expect(count()).toBe(2);
+	});
+
+	it('a deleted build shows at once, without waiting for the TTL', () => {
+		const a = mk('org1', 'Build A');
+		mk('org1', 'Build B');
+		expect(count()).toBe(2);
+		deleteBuild(db, a, 'owner');
+		expect(count()).toBe(1);
+	});
+
+	it('noteWorkspaceChange drops the cache for a direct write', () => {
+		const a = mk('org1', 'Build A');
+		addRuns(a, 1);
+		expect(hours()).toBe(4);
+		addRuns(a, 1);
+		expect(hours()).toBe(4);
+		noteWorkspaceChange();
 		expect(hours()).toBe(8);
 	});
 

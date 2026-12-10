@@ -36,6 +36,7 @@ import {
 	type FilePlan
 } from './account';
 import { ApiError } from './access';
+import { noteWorkspaceChange } from './events';
 import { repointBuildsOffTemplates } from './builds/repoint';
 import { QuotaError, quotaLimit } from './quota';
 
@@ -178,6 +179,9 @@ export function createAuth(db: Db) {
 				update: { before: async (a) => ({ data: unusedTokensCleared(a) }) }
 			},
 			user: {
+				// A renamed user shows in build views (member names) and workspace Stats; no build event
+				// is emitted for it, so tell the Stats cache. Silent counter bump, cannot throw.
+				update: { after: async () => noteWorkspaceChange() },
 				create: {
 					// Public: provider-verified email only. Self-hosted: the SIGNUP switch.
 					// Runs for email sign-up and SSO first login alike.
