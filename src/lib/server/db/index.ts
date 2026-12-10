@@ -34,5 +34,22 @@ let instance: Db | undefined;
 
 /** Lazily opened singleton so importing this module never touches disk (e.g. during build). */
 export function getDb(): Db {
+	if (closed) throw new Error('The database is closed: the server is shutting down');
 	return (instance ??= openDb(databaseUrl()));
+}
+
+let closed = false;
+
+/** Close the singleton's SQLite handle on shutdown; `getDb()` throws afterwards. No-op if never opened. */
+export function closeDb(): void {
+	closed = true;
+	if (!instance) return;
+	const db = instance;
+	instance = undefined;
+	sqliteOf(db).close();
+}
+
+/** Tests only: allow `getDb()` to open a fresh connection again after `closeDb()`. */
+export function resetClosedDbForTests(): void {
+	closed = false;
 }

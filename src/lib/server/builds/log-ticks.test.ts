@@ -160,8 +160,11 @@ describe('a hand "To print"', () => {
 		expect(ticked()).toEqual(ALL);
 	});
 
-	it('a hand Printed stores no ticks and no record', () => {
+	it('a hand Printed ticks every piece and records them, so a hand To print takes them off again', () => {
 		setPartStatus(db, id, 'owner', H, { status: 'Printed' });
+		expect(ticked()).toEqual(ALL);
+		expect(logTicks()).toEqual(ALL);
+		setPartStatus(db, id, 'owner', H, { status: 'To print' });
 		expect(stored()).toEqual({});
 	});
 });
@@ -226,6 +229,16 @@ describe('writes that do not know the record', () => {
 		expect(v.state[H].status).toBe('To print');
 		expect(ticked()).toEqual([0, 1]);
 		expect(pieceTickError(v, H, { '0': false })).not.toBeNull();
+	});
+});
+
+describe('a record index past the part', () => {
+	it('is dropped when the build loads, so a corrupt or crafted log:<i> key makes no phantom tick', () => {
+		setStored({ '0': true, 'log:0': true, 'log:8': true, 'log:9': true, 'log:9999': true });
+		expect(logTicks()).toEqual([0, 8]);
+		expect(ticked()).toEqual([0]);
+		setStored({ 'log:50': true });
+		expect(logTicks()).toBeUndefined();
 	});
 });
 

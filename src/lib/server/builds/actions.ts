@@ -48,6 +48,8 @@ import {
 	activity,
 	buildCustomPieces,
 	buildFilaments,
+	buildPlatePlans,
+	buildPlatePrinterFigures,
 	buildPlates,
 	builds,
 	organization,
@@ -64,10 +66,13 @@ import { parsePrinter } from '#lib/printers/printer.ts';
 import { isPersonalOrg } from '../teams';
 import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
+import { applyPlan, assignPlan } from './plan';
+import { figureSecondsFor, setPlateTime } from './plan-figures';
 import { REOPEN_PHASE, shouldReopen } from '#lib/domain/finished.ts';
 import { mergePieceTick } from '#lib/domain/piece-ticks.ts';
 import { carryLogTicks } from '#lib/domain/log-ticks.ts';
 import { isObj, type Obj } from '#lib/domain/guards.ts';
+import { dateIn, validDate } from '#lib/domain/schedule-windows.ts';
 import { MAX_PRINT_SECONDS, sanePrintSeconds } from '#lib/domain/format.ts';
 import { BUILD_HOSPITAL_MAX, BUILD_NAME_MAX, BUILD_RECIPIENT_MAX, PART_SLUG_MAX } from './limits';
 
@@ -845,9 +850,16 @@ function runOutcome(
 			(body.result === 'Success' || body.result === 'Failed') &&
 			(body.split === undefined || body.split === null)
 		) {
-			const only = view.plates.find((p) => p.number === plateNumber)?.parts;
+			const pl = view.plates.find((p) => p.number === plateNumber);
+			const only = pl?.parts;
 			const slug = only?.length === 1 ? only[0] : null;
-			if (slug && view.parts.find((p) => p.slug === slug)?.copies) {
+			// A plate that prints several times counts whole runs, each covering its share of the pieces.
+			if (
+				slug &&
+				!pl?.perPartRuns &&
+				!(pl && pl.runs > 1) &&
+				view.parts.find((p) => p.slug === slug)?.copies
+			) {
 				const left = piecesLeft(view, slug);
 				if (view.state[slug]?.status !== 'Printed' && left.length) {
 					partSlug = slug;
@@ -889,8 +901,13 @@ function runOutcome(
 			note: typeof body.note === 'string' ? body.note.slice(0, 2000) : ''
 		};
 		const targets = runTargets(view, input);
+		// The run's planned time: the live job's, else (a whole-plate print on a named workspace printer)
+		// that printer's own figure for the plate, so pace compares like with like.
 		const plannedSeconds =
-			targets.map((s) => view.state[s]?.runEstSeconds).find((v): v is number => !!v) ?? null;
+			targets.map((s) => view.state[s]?.runEstSeconds).find((v): v is number => !!v) ??
+			(plateNumber !== null && !partSlug && !comps
+				? figureSecondsFor(view, plateNumber, input.printer)
+				: null);
 		const live = livePrintingSlugs(tx, buildId);
 		const insert = (r: PrintRunInput, estSeconds: number | null): string => {
 			assertRunRoom(tx, buildId);
@@ -1405,6 +1422,9 @@ export function moveBuild(db: Db, buildId: string, userId: string, body: unknown
 		if (access.kind !== 'draft')
 			assertUnder(tx, 'buildsPerWorkspace', () => countBuilds(tx, targetId), { userId });
 		tx.update(builds).set({ organizationId: targetId }).where(eq(builds.id, buildId)).run();
+		// Planned printers (and per-printer figures) point at the old workspace's printers.
+		tx.delete(buildPlatePlans).where(eq(buildPlatePlans.buildId, buildId)).run();
+		tx.delete(buildPlatePrinterFigures).where(eq(buildPlatePrinterFigures.buildId, buildId)).run();
 		// Saved parts belong to a workspace: a piece's link to one does not follow the build.
 		tx.update(buildCustomPieces)
 			.set({ libraryId: null })
@@ -1598,6 +1618,48 @@ export function setPrinter(db: Db, buildId: string, userId: string, body: unknow
 	});
 }
 
+/**
+ * `PUT /plan/assign`: plan some plates for a workspace printer (`printerId: null` clears). A label only;
+ * nothing is sent to a printer. Drafts are refused by `draftAllows` (the kind is not a draft kind).
+ */
+export function assignPlanned(db: Db, buildId: string, userId: string, body: unknown): void {
+	mutateBuild(db, buildId, userId, (tx, view, now) => {
+		const done = assignPlan(tx, view, userId, now, body);
+		if (!done) return { kind: 'plan.assign', skip: true };
+		return { kind: 'plan.assign', payload: { ...done } };
+	});
+}
+
+/**
+ * `POST /plan/apply`: accept the planner's proposal in one write, one activity row (`plan.apply`).
+ * Pinned plates are left alone. Drafts are refused by `draftAllows` (the kind is not a draft kind).
+ */
+export function applyPlanned(db: Db, buildId: string, userId: string, body: unknown): void {
+	mutateBuild(db, buildId, userId, (tx, view, now) => {
+		const done = applyPlan(tx, view, userId, now, body);
+		if (!done) return { kind: 'plan.apply', skip: true };
+		return { kind: 'plan.apply', payload: { ...done } };
+	});
+}
+
+/**
+ * `PUT /plates/[number]/printer-time`: a typed time and/or grams of one plate on one workspace printer
+ * (`seconds: null` clears it). Never replaces plates, so allowed while printing; drafts are refused.
+ */
+export function setPlanTime(
+	db: Db,
+	buildId: string,
+	userId: string,
+	plateNumber: number,
+	body: unknown
+): void {
+	mutateBuild(db, buildId, userId, (tx, view, now) => {
+		const done = setPlateTime(tx, view, now, plateNumber, body);
+		if (!done) return { kind: 'plan.time', skip: true };
+		return { kind: 'plan.time', payload: { ...done } };
+	});
+}
+
 // ---- Milestone 7: printer jobs and Spoolman (appended)
 
 /**
@@ -1757,6 +1819,44 @@ export function removeSpoolAdd(
 		return {
 			kind: 'filament.stock.remove',
 			payload: { role, addId, kg: gone.kg, at: gone.at }
+		};
+	});
+}
+
+/**
+ * "Not on hand" for a colour slot: `{ notOnHand: boolean, backOn?: 'YYYY-MM-DD' | null }`. The planner skips
+ * prints that need the colour until `backOn` (or, with no date, until it is switched back). The date is the
+ * maker's local calendar day, which the server cannot know, so one that is earlier than today anywhere on
+ * Earth (more than a day behind UTC) is cleared; a date is only kept while the colour is marked. Switching
+ * back on clears the date. Editors and owners; not for a Studio draft (a draft has no stock; see DRAFT_KINDS).
+ */
+export function setFilamentOnHand(
+	db: Db,
+	buildId: string,
+	userId: string,
+	role: string,
+	body: unknown
+): void {
+	if (!isObj(body) || typeof body.notOnHand !== 'boolean') bad('notOnHand must be true or false');
+	let backOn: string | null = null;
+	if (body.backOn !== undefined && body.backOn !== null) {
+		if (!validDate(body.backOn)) bad('backOn must be a date like 2026-12-12');
+		backOn = body.backOn;
+	}
+	const notOnHand = body.notOnHand;
+	mutateBuild(db, buildId, userId, (tx, view, now) => {
+		const f = view.filaments.find((x) => x.key === role);
+		if (!f) throw new ApiError(404, 'Unknown filament');
+		// Earlier than today everywhere (UTC-12 .. UTC+14): the day before UTC's today is still "today" somewhere.
+		const earliest = dateIn(now.getTime() - 86400_000, 'UTC');
+		const date = notOnHand && backOn && backOn >= earliest ? backOn : null;
+		tx.update(buildFilaments)
+			.set({ notOnHand, backOn: date })
+			.where(and(eq(buildFilaments.buildId, buildId), eq(buildFilaments.roleKey, role)))
+			.run();
+		return {
+			kind: 'filament.on-hand',
+			payload: { role, notOnHand, ...(date ? { backOn: date } : {}) }
 		};
 	});
 }

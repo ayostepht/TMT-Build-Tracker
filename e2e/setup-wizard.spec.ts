@@ -334,3 +334,30 @@ test('double-tapping Continue advances exactly one step', async ({ page }) => {
 	await expect(heading(page, 'Options')).toBeVisible();
 	expect(saves).toBe(1);
 });
+
+test('the wizard header fits on phones: Skip setup is whole and nothing scrolls sideways', async ({
+	page
+}) => {
+	await signUp(page, 'Wendy Narrow', uniqueEmail('wizfit'));
+	await startBuild(page, 'Hospital-Memorial-Pediatric-Rehabilitation-Chair-Number-Seven');
+	await page.waitForLoadState('networkidle');
+	for (const w of [390, 360]) {
+		await page.setViewportSize({ width: w, height: 800 });
+		await page.waitForTimeout(100);
+		const skip = page.getByTestId('skip-setup');
+		await expect(skip).toBeVisible();
+		const box = (await skip.boundingBox())!;
+		expect(box.x, `skip left edge at ${w}`).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width, `skip right edge at ${w}`).toBeLessThanOrEqual(w);
+		expect(
+			await skip.evaluate((e) => e.scrollWidth <= e.clientWidth),
+			`skip text whole at ${w}`
+		).toBe(true);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+			),
+			`sideways scroll at ${w}`
+		).toBeLessThanOrEqual(0);
+	}
+});

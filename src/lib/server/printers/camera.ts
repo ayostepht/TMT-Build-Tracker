@@ -10,6 +10,7 @@ import type { CameraSource } from './camera-source';
 import { boundaryOf, cleanJpeg, MAX_FRAME_BYTES, MjpegParser } from './mjpeg';
 import { guardedFetch, isRedirect, OutboundError, REDIRECT_MESSAGE } from './outbound';
 import { backoff, maskSecrets } from './types';
+import { onShutdown } from '../shutdown';
 
 export interface Frame {
 	data: Buffer;
@@ -295,8 +296,12 @@ export class CameraSession {
 		};
 	}
 
-	/** Resolve with a frame no older than `maxAgeMs`, waiting up to `waitMs` for one. */
-	frame(maxAgeMs: number, waitMs: number): Promise<Frame> {
+	/**
+	 * Resolve with a frame no older than `maxAgeMs`, waiting up to `waitMs` for one. An aborted
+	 * `signal` ends the wait early and rejects with the signal's reason.
+	 */
+	frame(maxAgeMs: number, waitMs: number, signal?: AbortSignal): Promise<Frame> {
+		if (signal?.aborted) return Promise.reject(signal.reason);
 		const fresh = this.latest && Date.now() - this.latest.at <= maxAgeMs ? this.latest : null;
 		if (fresh) return Promise.resolve(fresh);
 		if (this.status === 'error')
@@ -306,7 +311,9 @@ export class CameraSession {
 				clearTimeout(t);
 				this.frameCbs.delete(onFrame);
 				this.stateCbs.delete(onState);
+				signal?.removeEventListener('abort', onAbort);
 			};
+			const onAbort = () => (fin(), reject(signal!.reason));
 			const onFrame = (f: Frame) => (fin(), resolve(f));
 			const onState = () => {
 				if (this.status === 'error' || this.status === 'idle') {
@@ -317,6 +324,7 @@ export class CameraSession {
 			const t = setTimeout(() => (fin(), reject(new CameraError('Camera timed out'))), waitMs);
 			this.frameCbs.add(onFrame);
 			this.stateCbs.add(onState);
+			signal?.addEventListener('abort', onAbort, { once: true });
 		});
 	}
 
@@ -642,15 +650,19 @@ const OUT_BOUNDARY = 'tmtframe';
  * A `multipart/x-mixed-replace` response for one browser. Slow readers skip frames (latest wins);
  * the stream ends when the browser leaves or the camera fails, which closes the viewer's hold.
  */
-export function streamResponse(session: CameraSession, signal: AbortSignal): Response {
+export function streamResponse(session: CameraSession, requestSignal: AbortSignal): Response {
 	const enc = new TextEncoder();
 	let pending: Frame | null = null;
 	let wake: (() => void) | null = null;
 	let ended = false;
 	let stop: () => void = () => {};
+	// Listeners on the request signal and on shutdown, both removed when the stream ends (the
+	// shutdown signal lives for the whole process: nothing may accumulate on it).
+	let unlisten: () => void = () => {};
 	const end = (ctl?: ReadableStreamDefaultController<Uint8Array>) => {
 		if (ended) return;
 		ended = true;
+		unlisten();
 		stop();
 		wake?.();
 		try {
@@ -672,8 +684,17 @@ export function streamResponse(session: CameraSession, signal: AbortSignal): Res
 						if (session.status === 'error' || session.status === 'idle') end(ctl);
 					}
 				);
-				signal.addEventListener('abort', () => end(ctl), { once: true });
-				if (signal.aborted) end(ctl);
+				// Also ends on server shutdown, so `docker stop` is not held up by an open stream.
+				const onAbort = () => end(ctl);
+				requestSignal.addEventListener('abort', onAbort, { once: true });
+				const offShutdown = onShutdown(onAbort); // runs now if shutdown already began
+				unlisten = () => {
+					requestSignal.removeEventListener('abort', onAbort);
+					offShutdown();
+				};
+				if (ended)
+					unlisten(); // shutdown ran synchronously above, before `unlisten` was set
+				else if (requestSignal.aborted) end(ctl);
 			},
 			async pull(ctl) {
 				while (!pending && !ended) await new Promise<void>((r) => (wake = r));

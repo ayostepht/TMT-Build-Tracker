@@ -181,6 +181,9 @@ export async function arrangeForCentauri(page: Page) {
 	await page.getByTestId('printer-model').selectOption({ label: 'Centauri Carbon' });
 	await page.getByTestId('printer-mm').selectOption({ index: 1 });
 	await page.getByTestId('arrange-bed').click();
+	// The button reads "Re-arrange plates" only once the arranged layout is stored: `layout-name` is
+	// already visible for the previous (kit profile) layout, so it can't tell the two apart.
+	await expect(page.getByTestId('arrange-bed')).toHaveText(/Re-arrange plates/);
 }
 
 /** In the setup wizard: press Continue until `step` is showing (steps 2 to 5). */
@@ -191,4 +194,22 @@ export async function toSetupStep(page: Page, step: number) {
 		await expect(page).toHaveURL(new RegExp(`step=${n + 1}`));
 	}
 	await settled(page);
+}
+
+/** Plan view: open the Plan settings dialog on a tab (hours, printers, builds, filament, notplanned, how). */
+export async function openPlanSettings(
+	page: Page,
+	tab: 'hours' | 'printers' | 'builds' | 'filament' | 'notplanned' | 'how' = 'hours'
+) {
+	const dlg = page.getByTestId('plan-settings');
+	if (!(await dlg.isVisible())) await page.getByTestId('plan-settings-open').click();
+	await expect(dlg).toBeVisible();
+	await page.getByTestId(`ps-tab-${tab}`).click();
+	return dlg;
+}
+
+/** Close the Plan settings dialog with its Done button. */
+export async function closePlanSettings(page: Page) {
+	await page.getByTestId('plan-settings-done').click();
+	await expect(page.getByTestId('plan-settings')).toBeHidden();
 }

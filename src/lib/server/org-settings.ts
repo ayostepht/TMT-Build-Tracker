@@ -1,6 +1,16 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Db } from './db';
 import { keptByPrinterName } from '#lib/domain/spoolman.ts';
+import {
+	MAX_OVERRIDES,
+	overrideCutoff,
+	validateSchedule,
+	validateOverrideWindows,
+	validDate,
+	validZone,
+	type OverrideWindow,
+	type PrinterSchedule
+} from '#lib/domain/schedule-windows.ts';
 import { organizationSettings, printers } from './db/schema';
 
 export interface OrgSettings {
@@ -103,7 +113,24 @@ export function getDeductions(db: Db, orgId: string): Record<string, DeductionEn
 	return out;
 }
 
+/**
+ * Run `fn` in one write transaction (BEGIN IMMEDIATE: the write lock is taken first, so a read inside
+ * it cannot be overtaken by another writer). Inside an open transaction it nests as a savepoint.
+ */
+function inTx<T>(db: Db, fn: (tx: Db) => T): T {
+	return db.transaction((t) => fn(t as unknown as Db), { behavior: 'immediate' });
+}
+
+/** Read the settings row, let `mutate` change it, write it back: all in one transaction. */
 function upsert(
+	db: Db,
+	orgId: string,
+	mutate: (cur: Record<string, unknown>) => Partial<typeof organizationSettings.$inferInsert>
+) {
+	inTx(db, (tx) => upsertIn(tx, orgId, mutate));
+}
+
+function upsertIn(
 	db: Db,
 	orgId: string,
 	mutate: (cur: Record<string, unknown>) => Partial<typeof organizationSettings.$inferInsert>
@@ -167,6 +194,10 @@ export function getKeptByPrinterName(
 }
 
 export function setOrgSettings(db: Db, orgId: string, patch: Partial<OrgSettings>): void {
+	inTx(db, (tx) => setOrgSettingsIn(tx, orgId, patch));
+}
+
+function setOrgSettingsIn(db: Db, orgId: string, patch: Partial<OrgSettings>): void {
 	// First Spoolman address with no choice made yet: the workspace starts as "this app keeps it up
 	// to date" (auto-deduct on).
 	const cur = db
@@ -246,5 +277,211 @@ export function setExpected(
 		else delete all[printerId];
 		settings.expected = all;
 		return {};
+	});
+}
+
+/**
+ * Print planner, Phase 3a: each printer's "when can someone be here?" schedule, stored in the settings
+ * json as `planner.printers[printerId]`. Entries that no longer validate, or whose printer is not a
+ * current printer of the workspace, are ignored on read.
+ */
+type PlannerSettings = { printers?: Record<string, unknown>; buildOrder?: unknown };
+
+export function getPrinterSchedules(db: Db, orgId: string): Record<string, PrinterSchedule> {
+	const r = db
+		.select({ s: organizationSettings.settings })
+		.from(organizationSettings)
+		.where(eq(organizationSettings.organizationId, orgId))
+		.get();
+	const raw = ((r?.s ?? {}) as { planner?: PlannerSettings }).planner?.printers;
+	const out: Record<string, PrinterSchedule> = {};
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+	const entries = Object.entries(raw);
+	if (!entries.length) return out;
+	// Only printers that are still this workspace's: a deleted printer's entry is ignored (and a
+	// printer id of another workspace never shows up here).
+	const live = new Set(
+		db
+			.select({ id: printers.id })
+			.from(printers)
+			.where(eq(printers.organizationId, orgId))
+			.all()
+			.map((p) => p.id)
+	);
+	for (const [id, v] of entries) {
+		if (!live.has(id)) continue;
+		const c = validateSchedule(v);
+		if (c.ok) out[id] = c.schedule;
+	}
+	return out;
+}
+
+/**
+ * Set (a validated schedule) or clear (null) one printer's schedule. The caller checks the printer
+ * belongs to the workspace and validates; clearing never needs the printer (that is how a deleted
+ * printer's entry is pruned).
+ */
+export function setPrinterSchedule(
+	db: Db,
+	orgId: string,
+	printerId: string,
+	schedule: PrinterSchedule | null
+): void {
+	upsert(db, orgId, (settings) => {
+		const planner = { ...((settings.planner as PlannerSettings | undefined) ?? {}) };
+		const all = { ...(planner.printers ?? {}) };
+		if (schedule) all[printerId] = schedule;
+		else delete all[printerId];
+		planner.printers = all;
+		settings.planner = planner;
+		return {};
+	});
+}
+
+export type SaveScheduleResult =
+	{ ok: true; schedule: PrinterSchedule | null } | { ok: false; notFound: true };
+
+/**
+ * Save (a validated schedule) or clear (null) one printer's schedule in ONE settings write. With
+ * `keepOverrides` the saved date overrides replace `schedule.overrides` (the weekly-windows sheet sends
+ * none; the caller leaves the flag off when the request names `overrides`, `[]` clearing them). A set
+ * checks inside the transaction that the printer still exists in the workspace (`notFound` otherwise);
+ * a clear never needs it. Returns what was stored.
+ */
+export function savePrinterSchedule(
+	db: Db,
+	orgId: string,
+	printerId: string,
+	schedule: PrinterSchedule | null,
+	opts: { keepOverrides?: boolean } = {}
+): SaveScheduleResult {
+	return inTx(db, (tx): SaveScheduleResult => {
+		let next = schedule;
+		if (next) {
+			if (!printerInOrg(tx, orgId, printerId)) return { ok: false, notFound: true };
+			if (opts.keepOverrides) {
+				const kept = getPrinterSchedules(tx, orgId)[printerId]?.overrides;
+				if (kept?.length) next = { ...next, overrides: kept };
+			}
+		}
+		setPrinterSchedule(tx, orgId, printerId, next);
+		return { ok: true, schedule: next };
+	});
+}
+
+function printerInOrg(db: Db, orgId: string, printerId: string): boolean {
+	return !!db
+		.select({ id: printers.id })
+		.from(printers)
+		.where(and(eq(printers.id, printerId), eq(printers.organizationId, orgId)))
+		.get();
+}
+
+export type OverrideResult =
+	{ ok: true; schedule: PrinterSchedule | null; changed: boolean } | { ok: false; error: string };
+
+/**
+ * Set (`windows` = a list; [] = away all day) or remove (`windows` = null) the override for one calendar
+ * date on one printer's schedule, without touching the rest. The caller checks the printer belongs to the
+ * workspace. A printer with no schedule gets one (no weekly windows, so always attended except on override
+ * dates) from `opts.tz`; without `opts.tz` that is an error for a set and a no-op for a remove.
+ * A date more than OVERRIDE_KEEP_DAYS in the past is refused (writes would prune it anyway).
+ */
+export function setScheduleOverride(
+	db: Db,
+	orgId: string,
+	printerId: string,
+	date: unknown,
+	windows: unknown,
+	opts: { tz?: unknown; now?: number } = {}
+): OverrideResult {
+	return inTx(db, (tx) => setScheduleOverrideIn(tx, orgId, printerId, date, windows, opts));
+}
+
+function setScheduleOverrideIn(
+	db: Db,
+	orgId: string,
+	printerId: string,
+	date: unknown,
+	windows: unknown,
+	opts: { tz?: unknown; now?: number }
+): OverrideResult {
+	const now = opts.now ?? Date.now();
+	if (!validDate(date)) return { ok: false, error: 'date must be YYYY-MM-DD.' };
+	let wins: OverrideWindow[] | null = null;
+	if (windows !== null) {
+		const w = validateOverrideWindows(windows);
+		if (!w.ok) return { ok: false, error: w.error };
+		wins = w.windows;
+	}
+	if (wins !== null && !printerInOrg(db, orgId, printerId))
+		return { ok: false, error: 'Printer not found.' };
+	const cur = getPrinterSchedules(db, orgId)[printerId] ?? null;
+	if (!cur && wins === null) return { ok: true, schedule: null, changed: false };
+	let tz: string;
+	if (cur) tz = cur.tz;
+	else if (validZone(opts.tz)) tz = opts.tz;
+	else return { ok: false, error: 'This printer has no schedule yet: send its time zone (tz).' };
+	if (wins && date < overrideCutoff(tz, now))
+		return { ok: false, error: 'That date is too far in the past.' };
+	const others = (cur?.overrides ?? []).filter((o) => o.date !== date);
+	if (wins && others.length + 1 > MAX_OVERRIDES)
+		return { ok: false, error: `At most ${MAX_OVERRIDES} date overrides.` };
+	const next = validateSchedule(
+		{
+			...(cur ?? { tz, windows: [] }),
+			overrides: wins ? [...others, { date, windows: wins }] : others
+		},
+		now
+	);
+	if (!next.ok) return { ok: false, error: next.error };
+	const same = JSON.stringify(cur) === JSON.stringify(next.schedule);
+	if (!same) setPrinterSchedule(db, orgId, printerId, next.schedule);
+	return { ok: true, schedule: next.schedule, changed: !same };
+}
+
+/** Most build ids the saved plan order keeps. */
+export const MAX_BUILD_ORDER = 200;
+
+/**
+ * Print planner, one shared plan per workspace: the builds' priority order, first = gets the printers
+ * first, stored as `planner.buildOrder` (build ids). Builds not listed follow in the default order.
+ */
+export function getPlannerBuildOrder(db: Db, orgId: string): string[] {
+	const r = db
+		.select({ s: organizationSettings.settings })
+		.from(organizationSettings)
+		.where(eq(organizationSettings.organizationId, orgId))
+		.get();
+	const raw = ((r?.s ?? {}) as { planner?: PlannerSettings }).planner?.buildOrder;
+	return Array.isArray(raw)
+		? [...new Set(raw.filter((x): x is string => typeof x === 'string'))].slice(0, MAX_BUILD_ORDER)
+		: [];
+}
+
+/** Replace the saved build order (the caller validates the ids); keeps `planner.printers`. */
+export function setPlannerBuildOrder(db: Db, orgId: string, ids: string[]): void {
+	upsert(db, orgId, (settings) => {
+		const planner = { ...((settings.planner as PlannerSettings | undefined) ?? {}) };
+		planner.buildOrder = [...new Set(ids)].slice(0, MAX_BUILD_ORDER);
+		settings.planner = planner;
+		return {};
+	});
+}
+
+/**
+ * Save a new build order, computed from the saved one inside the same transaction (so a concurrent
+ * save is merged, not overwritten). `compute` gets the saved ids and may read the workspace's builds;
+ * its result is de-duplicated and capped. Returns what was stored.
+ */
+export function updatePlannerBuildOrder(
+	db: Db,
+	orgId: string,
+	compute: (saved: string[]) => string[]
+): string[] {
+	return inTx(db, (tx) => {
+		const order = [...new Set(compute(getPlannerBuildOrder(tx, orgId)))].slice(0, MAX_BUILD_ORDER);
+		setPlannerBuildOrder(tx, orgId, order);
+		return order;
 	});
 }

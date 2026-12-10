@@ -98,6 +98,8 @@ How it works: stock firmware only writes camera pictures while a client keeps as
 
 If you set a camera address of your own, or the printer's firmware publishes a webcam through Moonraker (for example community firmware with a real stream), that camera is used instead and no wake call is sent.
 
+**paxx12 community firmware:** the camera is served under `/webcam/` and found automatically, so leave **Camera address** empty. If no picture shows, type `http://<U1 address>/webcam/stream.mjpg?fps=15` (or `http://<U1 address>/webcam/snapshot.jpg` for still pictures); the form offers both with a **Use this** button when the model is a Snapmaker U1 on Klipper. The address must be the printer's own.
+
 The progress percentage is worked out by the app from the slicer's time estimate and can differ by a few points from the printer's own screen, which stock firmware does not let the app read. If the tile says "Camera unavailable", please tell us in the issue tracker.
 
 **What you don't get:** an OctoEverywhere link, so a hosted site cannot connect a stock U1 (or show its camera): OctoEverywhere needs a program installed on the printer, which a stock U1 does not have. You can still add it there as **Not connected**.

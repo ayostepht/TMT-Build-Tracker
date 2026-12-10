@@ -13,6 +13,9 @@ import {
 	moonrakerProfile
 } from '#lib/printers/moonraker-profile.ts';
 import { catalogPrinter } from '#lib/printers/catalog.ts';
+import { plannerDefaults } from '#lib/printers/planner-defaults.ts';
+import type { PrinterSchedule } from '#lib/domain/schedule-windows.ts';
+import { getPrinterSchedules } from '../org-settings';
 import { cleanHost } from '#lib/printers/address.ts';
 import { cameraSupported, checkCameraUrl } from '#lib/printers/camera-url.ts';
 import {
@@ -48,7 +51,11 @@ const bad = (m: string): never => {
 const publicKeys = (kind: PrinterKind) =>
 	PRINTER_KIND_INFO[kind].secrets.filter((s) => !s.secret).map((s) => s.key);
 
-export function toPublic(r: Row, editor = false): PrinterPublic {
+export function toPublic(
+	r: Row,
+	editor = false,
+	schedule: PrinterSchedule | null = null
+): PrinterPublic {
 	const kind = r.kind as PrinterKind;
 	const secrets = decryptSecrets(r.secretEnc);
 	const pub = publicKeys(kind);
@@ -72,8 +79,15 @@ export function toPublic(r: Row, editor = false): PrinterPublic {
 		connection,
 		// Manual printers are never dialled; a link printer is allowed on the hosted site; anything
 		// else is judged by its address (and is refused outright on the hosted site).
-		blocked: connection === 'lan' ? hostBlockReason(r.host) : null
+		blocked: connection === 'lan' ? hostBlockReason(r.host) : null,
+		planner: { schedule, defaults: plannerDefaults(r.catalogId) }
 	};
+}
+
+/** A workspace's printers as the browser sees them, with their planner schedules. */
+export function listPublic(db: Db, orgId: string, editor: boolean): PrinterPublic[] {
+	const schedules = getPrinterSchedules(db, orgId);
+	return listPrinters(db, orgId).map((p) => toPublic(p, editor, schedules[p.id] ?? null));
 }
 
 export function toConfig(r: Row): PrinterConfig {

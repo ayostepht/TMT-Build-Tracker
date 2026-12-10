@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { MAX_PIECES, tickLoggedPieces } from '#lib/domain/actions.ts';
 import { copiesTotal } from '#lib/domain/copies-total.ts';
 import { readLegacyRuns, readLegacyState } from '#lib/domain/plate-pieces.ts';
-import { joinLogTicks, splitLogTicks } from '#lib/domain/log-ticks.ts';
+import { capLogTicks, joinLogTicks, splitLogTicks } from '#lib/domain/log-ticks.ts';
 import { filterSteps } from '#lib/domain/assembly.ts';
 import { CUSTOM_SECTION, isCustomSource } from '#lib/domain/custom.ts';
 import { linkedRunGrams } from '#lib/domain/accounting.ts';
@@ -33,6 +33,8 @@ import type {
 import { materialFamily } from '#lib/filament-catalog.ts';
 import type { PlateTimeEstimate } from '#lib/domain/time-estimate.ts';
 import { buildAccess } from '../access';
+import { attachPlan, workspacePrinters } from './plan';
+import { attachFigures } from './plan-figures';
 import { hardwareModelUrl } from '../models/hardware';
 import type { Db } from '../db';
 import { estimateArrangedPlates, loadTimeModel } from './time-model';
@@ -370,6 +372,8 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 				})),
 				recommendedSpools: t?.recommendedSpools ?? 1,
 				spoolmanSpoolId: f.spoolmanSpoolId,
+				notOnHand: f.notOnHand,
+				backOn: f.backOn,
 				kit: !!t
 			};
 		});
@@ -508,7 +512,11 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 	for (const s of partRows) {
 		if (inactive.has(s.partSlug)) continue;
 		// The record of ticks a whole-plate log set rides in the stored ticks (`log-ticks.ts`).
-		const { comps, logTicks } = splitLogTicks(s.comps);
+		const split = splitLogTicks(s.comps);
+		const comps = split.comps;
+		// A record index past the part's pieces (corrupt or crafted row) is dropped, never a phantom tick.
+		const pieceCount = parts.find((p) => p.slug === s.partSlug)?.components.length ?? 0;
+		const logTicks = capLogTicks(split.logTicks, pieceCount);
 		state[s.partSlug] = {
 			slug: s.partSlug,
 			status: s.status as PartStatus,
@@ -808,6 +816,10 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		.filter((p) => skippedSlugs.has(p.slug))
 		.map((p) => {
 			const pl = plateOf(p.slug);
+			const on = rawPlates
+				.filter((x) => x.parts.includes(p.slug))
+				.map((x) => ({ number: x.number, name: x.name ?? null }))
+				.sort((a, b) => a.number - b.number);
 			return {
 				slug: p.slug,
 				name: p.name,
@@ -815,6 +827,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 				status: (stateOf(p.slug)?.status ?? 'To print') as PartStatus,
 				plateNumber: pl?.number ?? null,
 				plateName: pl?.name ?? null,
+				plates: on,
 				custom: customSlugs.has(p.slug)
 			};
 		});
@@ -880,7 +893,7 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		canEdit: access.canEdit,
 		filaments,
 		parts,
-		state: readLegacyState({ plates, runs }, tickLoggedPieces({ runs, parts }, state)),
+		state: readLegacyState({ plates, runs }, tickLoggedPieces({ runs, parts, plates }, state)),
 		variantGroups,
 		variantChoices,
 		allParts,
@@ -919,8 +932,11 @@ export function loadBuildView(db: Db, buildId: string, userId: string): BuildVie
 		started: undefined as never,
 		liveJobPlates: liveJobs?.jobs,
 		skipped,
-		customPieces
+		customPieces,
+		planPrinters: workspacePrinters(db, b.organizationId)
 	};
+	attachPlan(db, buildId, b.organizationId, plates);
+	attachFigures(db, buildId, b.organizationId, plates);
 	attachSpoolman(db, result, b.organizationId);
 	result.started = buildStarted(result, liveJobs);
 	return result;
