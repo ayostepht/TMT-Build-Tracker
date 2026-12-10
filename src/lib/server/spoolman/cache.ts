@@ -6,6 +6,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db';
 import { spoolmanCache } from '../db/schema';
+import { noteWorkspaceChange } from '../events';
 import {
 	fromCacheData,
 	SpoolmanError,
@@ -23,6 +24,8 @@ export function writeCache(db: Db, org: string, f: FilamentWithSpools, now = new
 			set: row
 		})
 		.run();
+	// Build views read this row (stock line, Spare) but no build event follows: drop workspace Stats.
+	noteWorkspaceChange();
 }
 
 /** Remember that the last fetch failed; the row's data stays. No row yet: nothing to mark. */
@@ -33,6 +36,7 @@ export function markCacheError(db: Db, org: string, filamentId: number, message:
 			and(eq(spoolmanCache.organizationId, org), eq(spoolmanCache.spoolmanFilamentId, filamentId))
 		)
 		.run();
+	noteWorkspaceChange();
 }
 
 export function readCached(db: Db, org: string, filamentId: number): FilamentWithSpools | null {

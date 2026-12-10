@@ -7,6 +7,7 @@ import { createAuth, type Auth } from './auth';
 import { ApiError } from './access';
 import { decideNewUser } from './auth-policy';
 import { deleteAccount, exportAccountData, planAccountDeletion } from './account';
+import { buildEventGeneration } from './events';
 import { createBuild } from './builds/create';
 import { openDb, runMigrations, type Db } from './db';
 import {
@@ -649,5 +650,24 @@ describe('last site admin', () => {
 		await expect(deleteAccount(db, 'real')).rejects.toMatchObject({ code: 'last_admin' });
 		// boss is listed but unverified: not an admin, deletable
 		await expect(deleteAccount(db, 'boss')).resolves.toBeTruthy();
+	});
+});
+
+describe('workspace Stats cache invalidation', () => {
+	it('a user rename moves the build event generation', async () => {
+		const u = await signUp('Pat', 'pat@example.test');
+		const before = buildEventGeneration();
+		const res = await post('/update-user', u.cookie, { name: 'Patricia' });
+		expect(res.status).toBe(200);
+		expect(db.select().from(user).where(eq(user.id, u.id)).get()?.name).toBe('Patricia');
+		expect(buildEventGeneration()).toBeGreaterThan(before);
+	});
+
+	it('deleting an account moves the build event generation', async () => {
+		await signUp('Admin', 'admin@example.test');
+		const pat = await signUp('Pat', 'pat@example.test');
+		const before = buildEventGeneration();
+		await deleteAccount(db, pat.id);
+		expect(buildEventGeneration()).toBeGreaterThan(before);
 	});
 });
