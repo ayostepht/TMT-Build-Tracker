@@ -18,7 +18,7 @@
 	} from './plan-timeline.ts';
 
 	/**
-	 * The Plan view's main element: when each printer prints what. A Gantt chart from 1024 px (one row per
+	 * The Plan view's main element: when each printer prints what. A Gantt chart on a desktop or laptop window (one row per
 	 * printer, Day | Week | Whole build, scrolling sideways) and a day-by-day agenda on a phone. It draws the
 	 * whole shared plan (other builds' prints in grey), and a block opens its details with the card actions.
 	 * Editors can move this build's plates: drag a block to another printer or place on the Gantt, or open it
@@ -52,10 +52,11 @@
 	/** The viewer may move this build's plates (the server checks too). */
 	const canMove = $derived(canAct && ctx.view.build.kind === 'build');
 
-	// Gantt from 1024 px, agenda below it.
+	// Gantt on a laptop or desktop window (a mouse from 720 px, anything from 1024 px); the day-by-day cards on
+	// a phone and a narrow touch window. Both layouts drag.
 	let wide = $state(false);
 	$effect(() => {
-		const mq = window.matchMedia('(min-width: 1024px)');
+		const mq = window.matchMedia('(min-width: 1024px), (min-width: 720px) and (pointer: fine)');
 		wide = mq.matches;
 		const on = () => (wide = mq.matches);
 		mq.addEventListener('change', on);
@@ -181,6 +182,10 @@
 				sel = b;
 			}}
 			{onlist}
+			canDrag={canMove}
+			checkDrop={(b, printerId) => live.checkMove({ plate: b.plate ?? 0 }, printerId)}
+			ondrop={(b, printerId, position, check) =>
+				void flow.move(b.plate ?? 0, printerId, position, check)}
 		/>
 	{/if}
 
@@ -189,8 +194,7 @@
 		<span><i class="ptl-k ptl-k-idle"></i>printer free, waiting for you</span>
 		<span><i class="ptl-k ptl-k-out"></i>day out</span>
 		<span>Colour is the plate's main filament</span>
-		{#if wide && canMove}<span>Drag one of this build's blocks to move it, or open it for more</span
-			>{/if}
+		{#if canMove}<span>Drag one of this build's blocks to move it, or open it for more</span>{/if}
 		{#if multi}<span><i class="ptl-k ptl-k-other"></i>another build</span>{/if}
 	</p>
 

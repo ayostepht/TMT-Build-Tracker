@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlanLane, PlanRow } from '../domain/planner.ts';
 import type { PrinterSchedule } from '../domain/schedule-windows.ts';
 import {
+	MIN_BLOCK_PX,
 	dayRows,
 	laneTags,
 	axisTicks,
@@ -67,7 +68,7 @@ describe('scale and layout', () => {
 	it('maps time to pixels and keeps a minimum width', () => {
 		expect(xOf(NOW + 2 * H, NOW, 10)).toBe(20);
 		expect(place(NOW, NOW + 3 * H, NOW, 10)).toEqual({ left: 0, width: 30 });
-		expect(place(NOW, NOW + 60_000, NOW, 10).width).toBe(4);
+		expect(place(NOW, NOW + 60_000, NOW, 10).width).toBe(MIN_BLOCK_PX);
 	});
 	it('fits the whole build to the width, and uses fixed scales otherwise', () => {
 		expect(pxPerHour('day', NOW, NOW + 100 * H, 1000)).toBe(44);

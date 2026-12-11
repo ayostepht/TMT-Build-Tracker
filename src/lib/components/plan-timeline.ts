@@ -19,8 +19,8 @@ export const ZOOMS: { id: Zoom; label: string }[] = [
 ];
 /** Pixels per hour at the fixed zooms ("Whole build" fits the width instead). */
 export const PPH: Record<'day' | 'week', number> = { day: 44, week: 7 };
-/** Narrowest block drawn, so a short print stays clickable. */
-export const MIN_BLOCK_PX = 4;
+/** Narrowest block drawn, so a short print stays clickable and can be grabbed. */
+export const MIN_BLOCK_PX = 12;
 /** Idle gaps shorter than this are not shaded. */
 export const IDLE_MIN_MS = 15 * 60_000;
 
@@ -341,6 +341,8 @@ export interface DayLane {
 }
 export interface DayRow {
 	date: number;
+	/** The next day's start: the row's track runs from `date` to `end`. */
+	end: number;
 	label: string;
 	today: boolean;
 	/** Where "now" falls on this row (percent), only on today's row. */
@@ -399,6 +401,7 @@ export function dayRows(
 				.filter((x) => x.w > 0);
 		rows.push({
 			date: d,
+			end: e,
 			label: agendaLabel(d, now, tz),
 			today: d === today,
 			nowAt: d === today ? pct(now) : null,

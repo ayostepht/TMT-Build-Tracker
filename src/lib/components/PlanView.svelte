@@ -49,6 +49,8 @@
 
 	// ---- expand ("Show full plan"), per printer
 	let full = $state<Record<string, boolean>>({});
+	// "i" next to a row: why the planner put it there
+	let why = $state<Record<string, boolean>>({});
 
 	// ---- actions
 	let busy = $state(false);
@@ -175,37 +177,43 @@
 						{#if rows.length}
 							<ol class="plv-rows">
 								{#each rows as r, i (r.unitKey)}
+									{@const wk = `${c.lane.printerId}|${r.unitKey}`}
 									<li class="plv-row" data-testid="plan-row" data-plate={r.plate}>
-										<div class="plv-r1">
-											<strong>{r.label}</strong>
-											<span class="plv-dur"
-												>{durLabel(r.end - r.start)}{r.approx ? ' (about)' : ''}</span
+										<div class="plv-line">
+											<strong class="plv-name">{r.label}</strong>
+											<button
+												type="button"
+												class="plv-i"
+												aria-label="Why here: {r.label}"
+												aria-expanded={!!why[wk]}
+												data-testid="plan-why"
+												onclick={() => (why[wk] = !why[wk])}>i</button
 											>
-										</div>
-										<div class="plv-r2">
-											Starts {r.start <= tick + 60_000 ? 'now' : whenLabel(r.start, tick, tz)} · done
-											{whenLabel(r.end, tick, tz)}
-										</div>
-										<p class="plv-why">
-											{r.reason}
+
+											<span class="plv-when"
+												>{durLabel(r.end - r.start)}{r.approx ? ' (about)' : ''} · {r.start <=
+												tick + 60_000
+													? 'now'
+													: whenLabel(r.start, tick, tz)} to {whenLabel(r.end, tick, tz)}</span
+											>
 											{#if r.manual}<span class="plv-hand" data-testid="plan-hand"
 													>Moved by hand</span
 												>{/if}
-										</p>
+										</div>
+										{#if why[wk]}<p class="plv-why">{r.reason}</p>{/if}
 										{#if ctx.canEdit && ctx.view.build.kind === 'build'}
 											<div class="plv-acts">
 												{#if i === 0 && c.canStart}
 													<button
-														class="btn go"
+														class="plv-act plv-go"
 														type="button"
 														data-testid="plan-start"
-														onclick={() => start(r, c.lane.printerId)}
-														>Start… <span class="btn-arrow" aria-hidden="true">→</span></button
+														onclick={() => start(r, c.lane.printerId)}>Start…</button
 													>
 												{/if}
 												{#if pinnedHere(r, c.lane.printerId)}
 													<button
-														class="btn sm ghost"
+														class="plv-act"
 														type="button"
 														data-testid="plan-unpin"
 														disabled={busy}
@@ -213,19 +221,18 @@
 													>
 												{:else}
 													<button
-														class="btn sm ghost"
+														class="plv-act"
 														type="button"
 														data-testid="plan-pin"
 														disabled={busy}
-														onclick={() => pin(r, c.lane.printerId, true)}
-														>Pin to this printer</button
+														onclick={() => pin(r, c.lane.printerId, true)}>Pin here</button
 													>
 												{/if}
 												<button
-													class="btn sm ghost"
+													class="plv-act"
 													type="button"
 													data-testid="plan-move"
-													onclick={() => move(r)}>Move to…</button
+													onclick={() => move(r)}>Move…</button
 												>
 											</div>
 										{/if}
@@ -234,7 +241,7 @@
 							</ol>
 							{#if c.lane.rows.length > 3}
 								<button
-									class="btn sm ghost plv-full"
+									class="plv-act plv-full"
 									type="button"
 									data-testid="plan-full"
 									aria-expanded={!!full[c.lane.printerId]}
@@ -305,29 +312,26 @@
 	}
 	.plv-cards {
 		display: grid;
-		gap: var(--sp-8);
+		gap: var(--sp-6) var(--sp-10);
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.plv-card {
-		border: 1px solid var(--line);
-		border-radius: var(--r-xl);
-		background: var(--card);
-		padding: var(--sp-8);
 		display: grid;
-		gap: var(--sp-6);
 		align-content: start;
 		min-width: 0;
+		border-top: 2px solid var(--line);
+		padding-top: var(--sp-3);
 	}
 	.plv-card-head {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: var(--sp-2) var(--sp-6);
+		gap: var(--sp-1) var(--sp-5);
 	}
 	.plv-card-head h3 {
 		margin: 0;
 		font-family: var(--f-display);
-		font-size: var(--fs-lg);
+		font-size: var(--fs-md);
 	}
 	.plv-state {
 		font-size: var(--fs-sm);
@@ -342,34 +346,42 @@
 	}
 	.plv-rows {
 		list-style: none;
-		margin: 0;
+		margin: var(--sp-2) 0 0;
 		padding: 0;
-		display: grid;
-		gap: var(--sp-6);
 	}
 	.plv-row {
-		display: grid;
-		gap: var(--sp-2);
-		padding-top: var(--sp-6);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0 var(--sp-4);
+		padding: var(--sp-1) 0;
 		border-top: 1px solid var(--line);
 	}
-	.plv-r1 {
+	.plv-line {
 		display: flex;
-		justify-content: space-between;
-		gap: var(--sp-6);
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 var(--sp-4);
+		min-width: 0;
+		flex: 1 1 16rem;
 	}
-	.plv-dur,
-	.plv-r2 {
+	.plv-name {
+		font-size: var(--fs-sm);
+	}
+	.plv-when {
 		font-size: var(--fs-sm);
 		color: var(--muted);
 	}
 	.plv-why {
-		margin: 0;
+		flex: 1 1 100%;
+		order: 3;
+		margin: 0 0 var(--sp-2);
 		font-size: var(--fs-sm);
+		color: var(--muted);
 	}
 	.plv-hand {
 		display: inline-block;
-		margin-left: var(--sp-3);
 		padding: 0 var(--sp-4);
 		border: 1px solid var(--plan-bar-edge);
 		border-radius: var(--r-pill);
@@ -378,17 +390,64 @@
 		font-weight: 600;
 		white-space: nowrap;
 	}
+	.plv-i {
+		width: 22px;
+		height: 22px;
+		padding: 0;
+		border: 1px solid var(--line);
+		border-radius: 50%;
+		background: transparent;
+		color: var(--muted);
+		font: italic 700 var(--fs-xs) / 1 var(--f-body, inherit);
+		cursor: pointer;
+	}
+	.plv-i[aria-expanded='true'] {
+		background: var(--accent-soft);
+		color: var(--ink);
+	}
 	.plv-acts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--sp-4);
-		margin-top: var(--sp-2);
+		gap: var(--sp-1);
+		margin-left: auto;
+	}
+	.plv-act {
+		min-height: 30px;
+		padding: 0 var(--sp-4);
+		border: 0;
+		border-radius: var(--r-md);
+		background: transparent;
+		color: var(--accent);
+		font: inherit;
+		font-size: var(--fs-sm);
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.plv-act:hover:not(:disabled) {
+		background: var(--accent-soft);
+	}
+	.plv-act:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+	.plv-go {
+		background: var(--accent);
+		color: var(--paper);
+	}
+	.plv-go:hover:not(:disabled) {
+		background: var(--accent);
+		filter: brightness(1.08);
+	}
+	.plv-act:focus-visible,
+	.plv-i:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
 	}
 	.plv-full {
 		justify-self: start;
 	}
 	.plv-none {
-		margin: 0;
+		margin: var(--sp-2) 0 0;
 		color: var(--muted);
 		font-size: var(--fs-sm);
 	}
@@ -397,9 +456,26 @@
 		color: var(--muted);
 		font-size: var(--fs-sm);
 	}
+	@media (pointer: coarse) {
+		.plv-act,
+		.plv-i {
+			min-height: 44px;
+			min-width: 44px;
+		}
+		.plv-i {
+			width: 44px;
+			margin-block: -11px;
+			border: 0;
+			background: transparent;
+		}
+		.plv-acts {
+			flex: 1 1 100%;
+			justify-content: flex-end;
+		}
+	}
 	@media (min-width: 761px) {
 		.plv-cards {
-			grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+			grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
 		}
 	}
 	.plv-list > summary {

@@ -21,6 +21,8 @@
 		msAt,
 		queueBlocks
 	} from './plan-move-ui.ts';
+	import PlanDragGhost from './PlanDragGhost.svelte';
+	import { createBlockDrag, type DropTarget, type Held } from './plan-drag.svelte.ts';
 
 	/**
 	 * The desktop timeline: one row per printer, time along the x axis from now to the projected finish, in
@@ -97,7 +99,6 @@
 	const nowX = $derived(xOf(now, from, pph));
 
 	// ---- drag and drop
-	const DRAG_PX = 6;
 	let scrollEl = $state<HTMLElement>();
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- DOM nodes by id, read only inside event handlers
 	const tracks = new Map<string, HTMLElement>();
@@ -105,21 +106,13 @@
 		tracks.set(id, node);
 		return { destroy: () => tracks.delete(id) };
 	};
-	interface Over {
-		printerId: string;
-		position: number;
-		check: MoveCheck;
+	interface Over extends DropTarget {
 		x: number;
 		start: number;
-		noop: boolean;
-		text: string;
 	}
-	let press: { b: TlBlock; id: number; x: number; y: number } | null = null;
-	let drag = $state<{ b: TlBlock; x: number; y: number; over: Over | null } | null>(null);
-	/** A click that ends a drag must not open the popover. */
-	let swallowClick = false;
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- per-drag memo, never rendered
 	const cache = new Map<string, MoveCheck>();
+	let cacheHeld: Held | null = null;
 
 	function laneAt(y: number): TlLane | null {
 		let best: { l: TlLane; d: number } | null = null;
@@ -129,23 +122,27 @@
 			const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
 			if (!best || d < best.d) best = { l, d };
 		}
-		// Lanes are 64 px tall and touch; a pointer well outside all of them is "no target".
+		// Lanes touch; a pointer well outside all of them is "no target".
 		return best && best.d < 24 ? best.l : null;
 	}
-	function overAt(b: TlBlock, cx: number, cy: number): Over | null {
+	function overAt(h: Held, cx: number, cy: number): Over | null {
 		const l = laneAt(cy);
 		const el = l && tracks.get(l.printerId);
-		if (!l || !el || b.plate == null) return null;
+		if (!l || !el) return null;
 		const r = el.getBoundingClientRect();
 		const at = msAt(from, cx - r.left, pph);
-		const queue = queueBlocks(l, b.plate);
+		const queue = queueBlocks(l, h.plate);
 		const position = dropPosition(queue, at);
-		const key = `${b.id}>${l.printerId}`;
+		if (cacheHeld !== h) {
+			cache.clear();
+			cacheHeld = h;
+		}
+		const key = `${h.plate}>${l.printerId}`;
 		let check = cache.get(key);
 		if (!check)
-			cache.set(key, (check = checkDrop?.(b, l.printerId) ?? { ok: true, hard: [], soft: [] }));
+			cache.set(key, (check = checkDrop?.(h.b, l.printerId) ?? { ok: true, hard: [], soft: [] }));
 		const start = dropEstimate(l, queue, position, now);
-		const cur = currentPosition(l, b.plate);
+		const cur = currentPosition(l, h.plate);
 		return {
 			printerId: l.printerId,
 			position,
@@ -170,74 +167,20 @@
 		if (cx > r.right - 48) scrollEl.scrollLeft += 14;
 		else if (cx < r.left + LABEL + 48) scrollEl.scrollLeft -= 14;
 	}
-	function down(e: PointerEvent, b: TlBlock) {
-		if (!canDrag || b.kind !== 'plan' || e.button !== 0 || !e.isPrimary) return;
-		press = { b, id: e.pointerId, x: e.clientX, y: e.clientY };
-		window.addEventListener('pointermove', move);
-		window.addEventListener('pointerup', up);
-		window.addEventListener('pointercancel', cancel);
-		window.addEventListener('keydown', key, true);
-	}
-	function move(e: PointerEvent) {
-		if (!press || e.pointerId !== press.id) return;
-		if (!drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_PX) return;
-		if (!drag) {
-			cache.clear();
-			// No text selection and a grabbing cursor for the whole page while a block is held (WebKit starts a selection otherwise).
-			prevSelect = document.documentElement.style.userSelect;
-			document.documentElement.style.userSelect = 'none';
-			document.documentElement.style.setProperty('-webkit-user-select', 'none');
-			document.documentElement.style.cursor = 'grabbing';
-			window.getSelection()?.removeAllRanges();
-		}
-		autoScroll(e.clientX);
-		drag = { b: press.b, x: e.clientX, y: e.clientY, over: overAt(press.b, e.clientX, e.clientY) };
-	}
-	let prevSelect = '';
-	function end() {
-		if (drag) {
-			document.documentElement.style.userSelect = prevSelect;
-			document.documentElement.style.removeProperty('-webkit-user-select');
-			document.documentElement.style.cursor = '';
-		}
-		window.removeEventListener('pointermove', move);
-		window.removeEventListener('pointerup', up);
-		window.removeEventListener('pointercancel', cancel);
-		window.removeEventListener('keydown', key, true);
-		press = null;
-		drag = null;
-	}
-	function up(e: PointerEvent) {
-		if (!press || e.pointerId !== press.id) return;
-		const d = drag;
-		if (d) {
-			swallowClick = true;
-			setTimeout(() => (swallowClick = false), 0);
-			const o = overAt(d.b, e.clientX, e.clientY);
-			end();
-			if (o && !o.noop) ondrop?.(d.b, o.printerId, o.position, o.check);
-			return;
-		}
-		end();
-	}
-	function cancel() {
-		if (drag) {
-			swallowClick = true;
-			setTimeout(() => (swallowClick = false), 0);
-		}
-		end();
-	}
-	function key(e: KeyboardEvent) {
-		if (e.key !== 'Escape' || !drag) return;
-		e.preventDefault();
-		e.stopPropagation();
-		cancel();
-	}
+	const dnd = createBlockDrag<Over>({
+		canDrag: () => canDrag,
+		resolve: overAt,
+		onmove: (cx) => {
+			autoScroll(cx);
+		},
+		ondrop: (h, o) => ondrop?.(h.b, o.printerId, o.position, o.check)
+	});
+	const drag = $derived(dnd.drag);
 	function click(b: TlBlock) {
-		if (swallowClick) return;
+		if (dnd.wasDrag) return;
 		onselect(b);
 	}
-	$effect(() => end);
+	$effect(() => dnd.destroy);
 </script>
 
 <div class="ptl-scroll" bind:clientWidth={vw} bind:this={scrollEl} data-testid="plan-tl-gantt">
@@ -335,7 +278,7 @@
 								data-manual={b.manual || undefined}
 								draggable="false"
 								ondragstart={(e) => e.preventDefault()}
-								onpointerdown={(e) => down(e, b)}
+								onpointerdown={(e) => dnd.down(e, b)}
 								onclick={() => click(b)}
 							>
 								{#if b.pinned}<svg
@@ -376,29 +319,7 @@
 </div>
 
 {#if drag}
-	<div
-		class="ptl-ghost"
-		class:ptl-ghost-bad={drag.over && !drag.over.check.ok}
-		style="left:{Math.min(
-			drag.x + 14,
-			(typeof window === 'undefined' ? 9999 : window.innerWidth) - 270
-		)}px;top:{drag.y + 16}px"
-		data-testid="plan-tl-ghost"
-	>
-		<b
-			>Plate {drag.b.plate}{drag.b.name && drag.b.name !== `Plate ${drag.b.plate}`
-				? ` · ${drag.b.name}`
-				: ''}</b
-		>
-		<span data-testid="plan-tl-drop-label"
-			>{drag.over
-				? drag.over.noop
-					? 'Where it is now: no change'
-					: drag.over.text
-				: 'Drop on a printer to move it. Escape cancels.'}</span
-		>
-	</div>
-	<p class="ptl-sr-only" role="status">{drag.over?.text ?? ''}</p>
+	<PlanDragGhost {drag} />
 {/if}
 
 <style>
@@ -612,36 +533,6 @@
 	}
 	.ptl-drop-bad {
 		background: var(--bad);
-	}
-	.ptl-ghost {
-		position: fixed;
-		z-index: 1000;
-		display: grid;
-		gap: 2px;
-		max-width: 256px;
-		padding: var(--sp-4) var(--sp-5);
-		border: 1px solid var(--accent);
-		border-radius: var(--r-md);
-		background: var(--card);
-		color: var(--ink);
-		box-shadow: var(--shadow-3);
-		font-size: var(--fs-sm);
-		pointer-events: none;
-	}
-	.ptl-ghost-bad {
-		border-color: var(--bad);
-	}
-	.ptl-ghost-bad span {
-		color: var(--bad);
-	}
-	.ptl-sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		margin: -1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 	.ptl-now {
 		position: absolute;
