@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { moveBuild } from '#lib/client/api.ts';
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
+	import InfoTip from '#lib/components/ui/InfoTip.svelte';
 
 	type Workspace = { id: string; name: string; slug: string; role: string; personal: boolean };
 
@@ -27,24 +28,28 @@
 </script>
 
 {#if current?.personal && ctx.view.role === 'owner'}
-	<section class="card">
-		<h2>Move to chapter</h2>
+	<section class="mv ds-rule">
+		<div class="mv-h">
+			<h2>Move to chapter</h2>
+			{#if targets.length}<InfoTip
+					label="About moving to a chapter"
+					text="Share this build with a chapter you own or edit. Its members will see it and can work on it."
+				/>{/if}
+		</div>
 		{#if targets.length}
-			<p class="muted">
-				Share this build with a chapter you own or edit. Its members will see it and can work on it.
-			</p>
 			{#if !confirming}
-				<div class="form-grid">
+				<div class="mv-row">
 					<label class="field"
 						>Chapter
 						<select bind:value={choice}>
 							{#each targets as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
 						</select>
 					</label>
-				</div>
-				<div>
-					<button class="btn" type="button" bind:this={trigger} onclick={() => (confirming = true)}
-						>Move to chapter…</button
+					<button
+						class="btn sm"
+						type="button"
+						bind:this={trigger}
+						onclick={() => (confirming = true)}>Move to chapter…</button
 					>
 				</div>
 			{:else}
@@ -75,3 +80,36 @@
 		{/if}
 	</section>
 {/if}
+
+<style>
+	.mv {
+		display: grid;
+		gap: var(--sp-4);
+		padding-top: var(--sp-6);
+	}
+	.mv-h {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.mv-h h2 {
+		font-size: var(--fs-lg);
+	}
+	.mv-row {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-6);
+		flex-wrap: wrap;
+	}
+	.mv-row :global(label.field) {
+		grid-template-columns: 160px minmax(0, 360px);
+		align-items: center;
+		column-gap: var(--sp-6);
+	}
+	@media (max-width: 760px) {
+		.mv-row :global(label.field) {
+			grid-template-columns: 1fr;
+			width: 100%;
+		}
+	}
+</style>

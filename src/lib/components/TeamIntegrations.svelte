@@ -13,6 +13,7 @@
 	import { hasConnectedPrinter, hostedLabel } from '#lib/printers/integrations-view.ts';
 	import { HOSTED_NOTE, SPOOLMAN_TEXT, guideUrl } from '#lib/printers/setup-steps.ts';
 	import IntegrationPrinters from './IntegrationPrinters.svelte';
+	import InfoTip from './ui/InfoTip.svelte';
 
 	/**
 	 * Workspace Integrations: Printers (add, edit, remove), automatic print logging, Spoolman.
@@ -116,8 +117,11 @@
 		<h2 id="ti-autolog-h">Automatic print logging</h2>
 		{#if store.loaded && !hasConnectedPrinter(store.printers)}
 			<p class="muted" data-testid="autolog-hint">
-				This appears once a printer is connected: a printer that is not connected cannot tell the
-				app when a print finishes.
+				Appears once a printer is connected.
+				<InfoTip
+					label="Why this is hidden"
+					text="A printer that is not connected cannot tell the app when a print finishes."
+				/>
 			</p>
 		{:else if s}
 			<label class="ti-chk">
@@ -129,12 +133,11 @@
 					onchange={(e) => save({ autoLogPrints: e.currentTarget.checked })}
 				/>
 				Log finished prints automatically
+				<InfoTip
+					label="About automatic logging"
+					text="When a connected printer finishes a print that is linked to a plate, log it with the plate's slicer grams and the printer's print time. Off: you get a &quot;Confirm print log&quot; prompt instead."
+				/>
 			</label>
-			<p class="muted">
-				When a connected printer finishes a print that is linked to a plate, log it with the plate's
-				slicer grams and the printer's print time. Off: you get a "Confirm print log" prompt
-				instead.
-			</p>
 			{#if !canEdit}<p class="muted">Only chapter owners and editors can change this.</p>{/if}
 		{/if}
 	</section>
@@ -146,25 +149,29 @@
 		aria-labelledby="ti-spool-h"
 	>
 		<div class="ti-head">
-			<h2 id="ti-spool-h">Spoolman</h2>
+			<h2 id="ti-spool-h">
+				Spoolman
+				<InfoTip label="About Spoolman" text={SPOOLMAN_TEXT.description} />
+			</h2>
 			<span class="ig-tag" data-testid="spoolman-hosted-label">{hostedLabel(false)}</span>
 		</div>
-		<p class="muted">{SPOOLMAN_TEXT.description}</p>
 		{#if hosted}
 			<p data-testid="integrations-unavailable">{SPOOLMAN_TEXT.hostedReason}</p>
 		{:else}
-			<div class="ti-steps" data-testid="spoolman-steps">
-				<h4>How to set it up</h4>
-				<ol>
-					{#each SPOOLMAN_TEXT.steps as st (st)}<li>{st}</li>{/each}
-				</ol>
-				<a
-					href={guideUrl(SPOOLMAN_TEXT.anchor)}
-					target="_blank"
-					rel="noreferrer noopener"
-					data-testid="spoolman-guide">Full guide</a
-				>
-			</div>
+			<details class="ti-steps">
+				<summary>How to set it up</summary>
+				<div data-testid="spoolman-steps">
+					<ol>
+						{#each SPOOLMAN_TEXT.steps as st (st)}<li>{st}</li>{/each}
+					</ol>
+					<a
+						href={guideUrl(SPOOLMAN_TEXT.anchor)}
+						target="_blank"
+						rel="noreferrer noopener"
+						data-testid="spoolman-guide">Full guide</a
+					>
+				</div>
+			</details>
 			{#if s}
 				<label class="field"
 					>Spoolman address
@@ -218,17 +225,23 @@
 					</label>
 				</fieldset>
 				<p class="muted" data-testid="spoolman-per-printer-note">
-					Each printer can override this below, for example when your slicer already updates
-					Spoolman for one printer.
+					Each printer can override this below.
+					<InfoTip
+						label="About per-printer overrides"
+						text="For example when your slicer already updates Spoolman for one printer."
+					/>
 				</p>
 				{#if s.spoolmanUrl && store.printers.length}
 					<fieldset class="ti-kept" data-testid="spoolman-printers" disabled={!canEdit || busy}>
-						<legend>Spoolman weights for prints on this printer</legend>
-						<p class="muted" data-testid="spoolman-printers-help">
-							This app: logged grams are taken off the linked spool. Something else: your slicer or
-							printer updates Spoolman, and the app never changes a weight for prints on that
-							printer.
-						</p>
+						<legend
+							>Spoolman weights for prints on this printer
+							<span data-testid="spoolman-printers-help"
+								><InfoTip
+									label="About these choices"
+									text="This app: logged grams are taken off the linked spool. Something else: your slicer or printer updates Spoolman, and the app never changes a weight for prints on that printer."
+								/></span
+							></legend
+						>
 						{#each store.printers as p (p.id)}
 							<label class="ti-printer">
 								<span class="ti-pname">{p.name}</span>
@@ -253,10 +266,11 @@
 				{/if}
 				{#if s.spoolmanUrl}
 					<p class="muted" data-testid="spoolman-where">
-						Link a filament to its Spoolman filament on the build's Overview (filaments), in the
-						setup wizard's Spoolman step, or on a colour slot in the Design tab. Stock then comes
-						from Spoolman, and with “This app” each logged print moves on to the next spool when one
-						runs out.
+						Link filaments to Spoolman where you pick them.
+						<InfoTip
+							label="Where to link filaments"
+							text="Link a filament to its Spoolman filament on the build's Overview (filaments), in the setup wizard's Spoolman step, or on a colour slot in the Design tab. Stock then comes from Spoolman, and with “This app” each logged print moves on to the next spool when one runs out."
+						/>
 					</p>
 				{/if}
 				{#if canEdit}
@@ -321,13 +335,16 @@
 		color: var(--muted);
 	}
 	.ti-steps {
-		border: 1px solid var(--line);
-		border-radius: var(--r-lg);
-		padding: var(--sp-5) var(--sp-6);
+		border-top: 1px solid var(--line);
+		padding-top: var(--sp-5);
 	}
-	.ti-steps h4 {
-		margin: 0 0 var(--sp-3);
-		font-size: var(--fs-md);
+	.ti-steps summary {
+		cursor: pointer;
+		font-size: var(--fs-sm);
+		font-weight: 600;
+		min-height: 32px;
+		display: flex;
+		align-items: center;
 	}
 	.ti-steps ol {
 		margin: 0 0 var(--sp-4);
@@ -343,9 +360,10 @@
 		font-size: var(--fs-md);
 	}
 	.ti-kept {
-		border: 1px solid var(--line);
-		border-radius: var(--r-lg);
-		padding: var(--sp-4) var(--sp-6) var(--sp-5);
+		border: 0;
+		border-top: 1px solid var(--line);
+		border-radius: 0;
+		padding: var(--sp-5) 0 0;
 		margin: 0;
 		display: grid;
 		gap: var(--sp-4);

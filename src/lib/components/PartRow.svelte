@@ -21,6 +21,9 @@
 	import StatusBadge from './StatusBadge.svelte';
 	import PlatePiecesSheet from './PlatePiecesSheet.svelte';
 	import StartOnPrinter from './StartOnPrinter.svelte';
+	import PartGuideSheet from './PartGuideSheet.svelte';
+	import Icon from './ui/Icon.svelte';
+	import InfoTip from './ui/InfoTip.svelte';
 	import { focusIn } from '#lib/client/focus.ts';
 	import { printerStoreFor } from '#lib/client/printer-store.svelte.ts';
 
@@ -46,7 +49,7 @@
 	const ctx = getBuildCtx();
 	const uid = $props.id();
 	let open = $state(false);
-	let copied = $state('Copy');
+	let guideOpen = $state(false);
 	// Set by the Print tab when a #part-slug link points here: expand the detail and flash the row.
 	$effect(() => {
 		if (focus) open = true;
@@ -197,23 +200,6 @@
 		deleteFirst = false;
 		editOpen = true;
 	}
-	const pages = $derived(
-		part.guideRefs.map((g) => ({
-			...g,
-			title: ctx.view.guidePages.find((p) => p.page === g.page)?.title ?? ''
-		}))
-	);
-
-	async function copy() {
-		try {
-			await navigator.clipboard.writeText(part.sourceFile);
-			copied = 'Copied';
-		} catch {
-			copied = 'Select and copy';
-		}
-		setTimeout(() => (copied = 'Copy'), 1500);
-	}
-
 	let logOpen = $state(false);
 	let editing = $state<PrintRun | null>(null);
 	let editOpen = $state(false);
@@ -229,7 +215,7 @@
 	data-id={part.slug}
 >
 	<div class="row-main">
-		<div>
+		<div class="row-id">
 			<div class="pname">
 				<button
 					class="pbtn"
@@ -283,7 +269,9 @@
 		</div>
 		<div class="settings">
 			{#if part.custom}<span class="pset hot" data-testid="part-custom">Custom</span>{/if}
-			{#if plate}<span class="pset plate" title="Plate in the print profile"
+			{#if plate && !(plateHeader && allPlates.length < 2)}<span
+					class="pset plate"
+					title="Plate in the print profile"
 					>{plateNumber != null || allPlates.length < 2
 						? `Plate ${plate.number}`
 						: `Plates ${allPlates.map((p) => p.number).join(' + ')}`}</span
@@ -297,14 +285,14 @@
 			{#if part.brim}<span class="pset hot">{part.brim} brim</span>{/if}
 			{#if part.components.length}
 				{#if prog}
-					<span class="pset" class:hot={prog.done < prog.of} data-testid="part-pieces"
+					<span class="pset pset-state" class:hot={prog.done < prog.of} data-testid="part-pieces"
 						>{prog.done} of {prog.of} pieces{rowStatus === 'Printing' && onPrinter
 							? ` · ${onPrinter.length} printing`
 							: ''}</span
 					>
 				{:else}
 					<span
-						class="pset"
+						class="pset pset-state"
 						class:hot={doneComps < part.components.length}
 						data-testid="part-pieces"
 						>{doneComps}/{part.components.length} pieces{onPrinter
@@ -313,6 +301,13 @@
 					>
 				{/if}
 			{/if}
+			<button
+				class="pr-guide"
+				type="button"
+				data-testid="part-guide"
+				aria-label="Guide for {part.name}"
+				onclick={() => (guideOpen = true)}><Icon name="book" size={16} />Guide</button
+			>
 		</div>
 		<div class="pr-actions">
 			{#if part.components.length}
@@ -459,137 +454,171 @@
 	{/if}
 	{#if open}
 		<div class="detail">
-			<div>
-				<h3>File</h3>
-				<div class="file">
-					<code>{part.sourceFile}</code>
-					{#if part.sourceFile.includes('.')}
-						<button class="btn sm" type="button" onclick={copy}>{copied}</button>
-					{/if}
-				</div>
-				{#if part.notes.length}
-					<h3 style="margin-top:var(--sp-6)">Notes</h3>
-					<ul class="notes">
-						{#each part.notes as n (n)}<li>{n}</li>{/each}
-					</ul>
-				{/if}
-				{#if part.components.length}
-					<h3 style="margin-top:var(--sp-6)">Pieces</h3>
-					<div class="comps">
-						{#each part.components as c, i (i)}
-							<label>
-								<input
-									type="checkbox"
-									checked={!!st?.comps[i] || locked.has(i)}
-									disabled={!ctx.canEdit || locked.has(i)}
-									title={locked.has(i) ? 'Logged in the print log' : undefined}
-									aria-describedby={locked.has(i) ? `${uid}-lock-${i}` : undefined}
-									onchange={(e) => {
-										const on = e.currentTarget.checked;
-										// Only this piece goes to the server (it merges into the current ticks), so a
-										// quick second tick never overwrites the first. The count updates at once.
-										ctx.act(() => updatePart(ctx.id, part.slug, { comp: { index: i, on } }), {
-											patches: [{ slug: part.slug, comps: { ...st?.comps, [i]: on } }]
-										});
-									}}
-								/>
-								<span
-									>{c.name}
-									<small
-										>{c.settings}{c.file ? ` · ${c.file}` : ''}{onPrinter?.includes(i)
-											? ' · on the printer'
-											: ''}</small
-									>{#if locked.has(i)}<span
-											class="pr-logged"
-											id="{uid}-lock-{i}"
-											data-testid="piece-logged">logged</span
-										>{/if}</span
-								>
-							</label>
-						{/each}
-					</div>
-				{/if}
-				{#if pages.length}
-					<h3 style="margin-top:var(--sp-6)">Guide</h3>
-					<div class="chips">
-						{#each pages as g (g.page)}
-							<button
-								class="ds-badge"
-								type="button"
-								title={g.text}
-								onclick={() => ctx.openGuide(part.slug)}
-								>p{g.page}{g.title ? ` · ${g.title.replace(/:.*/, '')}` : ''}</button
+			{#if part.components.length}
+				<div class="comps" role="group" aria-label="Pieces of {part.name}">
+					{#each part.components as c, i (i)}
+						<label>
+							<input
+								type="checkbox"
+								checked={!!st?.comps[i] || locked.has(i)}
+								disabled={!ctx.canEdit || locked.has(i)}
+								title={locked.has(i) ? 'Logged in the print log' : undefined}
+								aria-describedby={locked.has(i) ? `${uid}-lock-${i}` : undefined}
+								onchange={(e) => {
+									const on = e.currentTarget.checked;
+									// Only this piece goes to the server (it merges into the current ticks), so a
+									// quick second tick never overwrites the first. The count updates at once.
+									ctx.act(() => updatePart(ctx.id, part.slug, { comp: { index: i, on } }), {
+										patches: [{ slug: part.slug, comps: { ...st?.comps, [i]: on } }]
+									});
+								}}
+							/>
+							<span
+								>{c.name}{#if onPrinter?.includes(i)}<small>
+										· on the printer</small
+									>{/if}{#if locked.has(i)}<span
+										class="pr-logged"
+										id="{uid}-lock-{i}"
+										data-testid="piece-logged">logged</span
+									>{/if}</span
 							>
-						{/each}
-					</div>
-				{/if}
-				{#if plate && ctx.canEdit}
-					<h3 style="margin-top:var(--sp-6)">Plate {plate.number}</h3>
-					<div class="meta" style="margin-bottom:var(--sp-3)">
-						{plate.parts.map((s) => ctx.view.parts.find((x) => x.slug === s)?.name ?? s).join(', ')}
-					</div>
-					<PlateControl {plate} only={plate.perPartRuns ? part.slug : null} pieces={false} />
+						</label>
+					{/each}
+				</div>
+			{/if}
+			<div class="pd-line">
+				{#if ctx.canEdit}
+					<button class="btn sm" type="button" onclick={() => (logOpen = true)}>Log a print…</button
+					>
 				{/if}
 				{#if ctx.canEdit && !weightOpen && gi.source !== 'none'}
-					<h3 style="margin-top:var(--sp-6)">Weight</h3>
-					<div class="meta" style="margin-bottom:var(--sp-3)">
-						{gi.source === 'user'
+					<button class="btn sm" type="button" onclick={openWeight}
+						>{typedG ? 'Change weight' : 'Enter weight'}</button
+					><InfoTip
+						label="About the weight"
+						text={gi.source === 'user'
 							? 'Your entry, all copies.'
 							: gi.source === 'slice'
 								? 'From your slice.'
 								: 'Estimate from the MakeGood kit.'}
-					</div>
-					<button class="btn sm" type="button" onclick={openWeight}
-						>{typedG ? 'Change weight' : 'Enter weight'}</button
+					/>
+				{/if}
+				<label class="pd-assign"
+					>Assigned to
+					<select
+						disabled={!ctx.canEdit}
+						value={st?.assigneeUserId ?? ''}
+						onchange={(e) => {
+							const v = e.currentTarget.value || null;
+							ctx.act(() => updatePart(ctx.id, part.slug, { assigneeUserId: v }));
+						}}
+					>
+						<option value="">Nobody</option>
+						{#each ctx.view.members as m (m.userId)}<option value={m.userId}>{m.name}</option
+							>{/each}
+					</select>
+				</label>
+				{#if !log.length}
+					<span class="pd-none" data-testid="no-prints-logged"
+						>No prints logged<InfoTip
+							label="About the print log"
+							text="Logging a success marks the part printed; a failure flags it for reprint."
+						/></span
 					>
 				{/if}
-				<h3 style="margin-top:var(--sp-6)">Assigned to</h3>
-				<select
-					aria-label="Assigned to"
-					disabled={!ctx.canEdit}
-					value={st?.assigneeUserId ?? ''}
-					onchange={(e) => {
-						const v = e.currentTarget.value || null;
-						ctx.act(() => updatePart(ctx.id, part.slug, { assigneeUserId: v }));
-					}}
-				>
-					<option value="">Nobody</option>
-					{#each ctx.view.members as m (m.userId)}<option value={m.userId}>{m.name}</option>{/each}
-				</select>
 			</div>
-			<div>
-				<h3>Print log</h3>
-				{#if log.length}
-					<RunTable
-						runs={log}
-						canEdit={ctx.canEdit}
-						{scopeOf}
-						ondelete={removeRun}
-						onedit={editRun}
-					/>
-				{:else}
-					<div class="empty">
-						No prints logged yet. Logging a success marks the part printed; a failure flags it for
-						reprint.
-					</div>
-				{/if}
-				{#if ctx.canEdit}
-					<button class="btn sm" type="button" onclick={() => (logOpen = true)}>Log a print…</button
+			{#if log.length}
+				<RunTable
+					runs={log}
+					canEdit={ctx.canEdit}
+					{scopeOf}
+					ondelete={removeRun}
+					onedit={editRun}
+				/>
+			{/if}
+			{#if plate && ctx.canEdit && !plateHeader}
+				<div class="pd-plate">
+					<span class="meta"
+						>Plate {plate.number} · {plate.parts
+							.map((s) => ctx.view.parts.find((x) => x.slug === s)?.name ?? s)
+							.join(', ')}</span
 					>
-					<LogRunSheet
-						bind:open={logOpen}
-						slugs={[part.slug]}
-						startedAt={st?.status === 'Printing' ? st.startedAt : null}
-						title="Log print: {part.name}"
-					/>
-					<LogRunSheet bind:open={editOpen} editRun={editing} {deleteFirst} />
-				{/if}
-			</div>
+					<PlateControl {plate} only={plate.perPartRuns ? part.slug : null} pieces={false} />
+				</div>
+			{/if}
+			{#if ctx.canEdit}
+				<LogRunSheet
+					bind:open={logOpen}
+					slugs={[part.slug]}
+					startedAt={st?.status === 'Printing' ? st.startedAt : null}
+					title="Log print: {part.name}"
+				/>
+				<LogRunSheet bind:open={editOpen} editRun={editing} {deleteFirst} />
+			{/if}
 		</div>
 	{/if}
+	<PartGuideSheet {part} bind:open={guideOpen} />
 </div>
 
 <style>
+	.pr-guide {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--sp-2);
+		margin-inline-start: var(--sp-4);
+		padding: 0 var(--sp-2);
+		min-height: 28px;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		font: 600 var(--fs-xs) / 1 var(--f-body, inherit);
+		cursor: pointer;
+	}
+	.pr-guide:hover {
+		color: var(--accent);
+	}
+	@media (pointer: coarse) {
+		.pr-guide {
+			min-height: 44px;
+			padding-inline: var(--sp-4);
+			font-size: var(--fs-sm);
+		}
+	}
+	/* The expanded row is the printing itself: pieces to tick, then one line of controls. */
+	.pd-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--sp-3) var(--sp-6);
+		font-size: var(--fs-sm);
+	}
+	.pd-assign {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--sp-3);
+		color: var(--muted);
+	}
+	.pd-none {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--sp-2);
+		color: var(--muted);
+	}
+	.pd-plate {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--sp-3) var(--sp-5);
+	}
+	@media (pointer: coarse) {
+		.pd-line :global(.btn),
+		.pd-assign select {
+			min-height: 44px;
+		}
+		.pd-assign select {
+			font-size: 16px;
+		}
+	}
 	.pr-logged {
 		display: inline-block;
 		margin-inline-start: var(--sp-3);
@@ -651,24 +680,45 @@
 		justify-self: end;
 	}
 
-	/* Part settings tags (was the global .set). */
+	/* Slicer settings read as one mono log line ("×2 · 2 walls · 15% · supports"), not chips. The
+	   pieces count is state, so it stays a toned badge. */
 	.pset {
-		font: 500 var(--fs-xs) / 1 var(--f-mono);
-		background: var(--paper);
-		border: 1px solid var(--line);
-		border-radius: var(--r-sm);
-		padding: var(--sp-2) var(--sp-3);
+		font: 400 var(--fs-xs) / 1.4 var(--f-mono);
+		font-variant-numeric: tabular-nums;
+		color: var(--muted);
+	}
+	.pset:not(.pset-state):not(:first-child)::before {
+		content: '·';
+		margin-inline: var(--sp-3);
 	}
 	.pset.plate {
-		background: var(--accent-soft);
 		color: var(--accent);
-		border-color: transparent;
 		font-weight: 600;
 	}
 	.pset.hot {
-		background: var(--warn-soft);
 		color: var(--warn);
-		border-color: transparent;
+	}
+	.pset-state {
+		margin-inline-start: var(--sp-4);
+		padding: 0 var(--sp-3);
+		border-radius: var(--r-sm);
+		background: var(--paper);
+	}
+	.pset-state.hot {
+		background: var(--warn-soft);
+	}
+	.pset-state:first-child {
+		margin-inline-start: 0;
+	}
+	/* "Add weight" is a warn-coloured text action. */
+	.wt-add {
+		border: 0;
+		background: none;
+		padding: 0;
+		color: var(--warn);
+		font: inherit;
+		text-decoration: underline;
+		text-underline-offset: 2px;
 	}
 	.just-now {
 		font-weight: 600;

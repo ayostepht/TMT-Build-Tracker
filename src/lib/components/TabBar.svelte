@@ -151,7 +151,7 @@
 			font: 600 var(--fs-xs)/1.1 var(--f-display);
 			letter-spacing: 0.01em;
 			border-bottom: 0;
-			border-top: 3px solid transparent;
+			border-top: 2px solid transparent;
 			-webkit-tap-highlight-color: transparent;
 		}
 		.tb-in a[aria-current='page'] {

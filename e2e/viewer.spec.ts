@@ -31,7 +31,7 @@ test('a viewer sees the build read-only and the API refuses their writes', async
 	await expect(first.getByTestId('status-menu')).toHaveCount(0);
 
 	await first.getByRole('button', { name: `Details for ${name}` }).click();
-	await expect(first.getByText('Print log')).toBeVisible();
+	await expect(first.locator('.detail')).toBeVisible();
 	await expect(vp.getByRole('button', { name: 'Log print' })).toHaveCount(0);
 
 	const res = await vp.evaluate(

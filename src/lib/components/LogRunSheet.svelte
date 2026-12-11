@@ -920,12 +920,6 @@
 		gap: var(--sp-4);
 		align-items: center;
 	}
-	/* The chosen result is not shown by colour alone: the raised option also gets an underline. */
-	.lrs-seg button[aria-pressed='true'] {
-		box-shadow:
-			var(--shadow-1),
-			inset 0 -3px 0 currentColor;
-	}
 	small {
 		color: var(--muted);
 	}

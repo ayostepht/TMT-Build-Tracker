@@ -68,9 +68,13 @@ test('A plate run shows in the Print log of a part on that plate, tagged with th
 	await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('dialog')).toBeHidden();
 
+	// Rows no longer repeat the plate chip under a plate heading: scope to that plate's group.
 	const part = page
+		.locator('section.group')
+		.filter({
+			has: page.locator('.group-head h2', { hasText: new RegExp(`^Plate ${plate}(?!\\d)`) })
+		})
 		.locator('.row[data-s="Printed"]')
-		.filter({ hasText: `Plate ${plate}` })
 		.first();
 	await part.getByRole('button', { name: /^Details for / }).click();
 	const log = part.locator('.detail table.log');
@@ -81,9 +85,14 @@ test('A plate run shows in the Print log of a part on that plate, tagged with th
 test('A part detail offers Log plate printed and logs the run', async ({ page }) => {
 	await ownerWithBuild(page);
 	await openPrint(page);
+	await page.getByLabel('Group by').selectOption('plate');
 	const todo = page.locator('.row[data-s="To print"]').first();
 	await todo.getByRole('button', { name: /^Details for/ }).click();
-	const log = todo.getByRole('button', { name: /^Log a print on plate \d+$/ });
+	// The plate's "Log a print on plate N" button is on its group heading, above the row.
+	const log = page
+		.locator('section.group')
+		.first()
+		.getByRole('button', { name: /^Log a print on plate \d+$/ });
 	await expect(log).toBeVisible();
 	await log.click();
 	await expect(page.getByRole('dialog').getByRole('button', { name: 'Success' })).toHaveAttribute(

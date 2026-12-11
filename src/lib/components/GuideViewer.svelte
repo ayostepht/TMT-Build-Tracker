@@ -263,11 +263,6 @@
 		font-size: var(--fs-sm);
 		white-space: nowrap;
 	}
-	/* Non-colour cue for the open page, besides the raised option. */
-	.gv-seg > [aria-selected='true'] {
-		text-decoration: underline;
-		text-underline-offset: 4px;
-	}
 	.gv-img {
 		overflow: auto;
 		min-height: 160px;

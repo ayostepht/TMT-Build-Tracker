@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InfoTip from './ui/InfoTip.svelte';
 	import { removePrinter, updatePrinter } from '#lib/client/api.ts';
 	import { createAsk } from '#lib/client/ask.svelte.ts';
 	import type { PrinterStore } from '#lib/client/printer-store.svelte.ts';
@@ -101,7 +102,13 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <section class="ig-sec" data-testid="integrations-printers" aria-labelledby="ig-printers-h">
 	<div class="ig-head">
-		<h2 id="ig-printers-h">Printers</h2>
+		<h2 id="ig-printers-h">
+			Printers
+			<InfoTip
+				label="About printers"
+				text="Connect a printer to see its live progress next to your builds, or add one that is not connected to note which printer a print used. Status is read-only: this app never starts, stops or moves a printer."
+			/>
+		</h2>
 		{#if canEdit && mode.m === 'list'}
 			<button
 				class="btn primary"
@@ -111,11 +118,6 @@
 			>
 		{/if}
 	</div>
-	<p class="muted ig-lead">
-		Connect a printer to see its live progress next to your builds, or add one that is not connected
-		to note which printer a print used. Status is read-only: this app never starts, stops or moves a
-		printer.
-	</p>
 	{#if error}<div class="error ig-err" role="alert">{error}</div>{/if}
 	{#if store.error}<div class="error ig-err" role="alert">{store.error}</div>{/if}
 
@@ -265,9 +267,6 @@
 	.ig-head h3 {
 		margin: 0;
 	}
-	.ig-lead {
-		margin: 0;
-	}
 	.ig-err {
 		white-space: normal;
 	}
@@ -379,7 +378,13 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: var(--sp-3);
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: var(--r-md);
+		overflow: hidden;
+	}
+	.ig-rows > li + li {
+		border-top: 1px solid var(--line);
 	}
 	.ig-row {
 		display: flex;
@@ -387,9 +392,6 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--sp-4);
-		border: 1px solid var(--line);
-		border-radius: var(--r-lg);
-		background: var(--card);
 		padding: var(--sp-4) var(--sp-6);
 	}
 	.ig-who {
@@ -406,7 +408,7 @@
 		gap: var(--sp-3);
 	}
 	.ig-none {
-		padding: var(--sp-4) 0;
+		padding: var(--sp-4) var(--sp-6);
 	}
 	@media (pointer: coarse) {
 		.ig-acts .btn {

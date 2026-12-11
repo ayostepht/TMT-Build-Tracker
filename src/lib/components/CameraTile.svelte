@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { printerCameraInfo } from '#lib/client/api.ts';
+	import InfoTip from './ui/InfoTip.svelte';
 
 	/**
 	 * The printer's camera on the Now printing card: a snapshot every 5 s (every second for a Snapmaker U1), or the MJPEG stream
@@ -158,33 +159,48 @@
 
 {#if available}
 	<div class="cam" data-testid="camera-tile">
-		<button
-			class="camhead"
-			type="button"
-			aria-expanded={!collapsed}
-			aria-controls={bodyId}
-			onclick={toggle}
-			data-testid="camera-toggle"
-		>
-			<svg
-				class="chev"
-				class:open={!collapsed}
-				viewBox="0 0 16 16"
-				width="14"
-				height="14"
-				aria-hidden="true"
+		<div class="camrow">
+			<button
+				class="camhead"
+				type="button"
+				aria-expanded={!collapsed}
+				aria-controls={bodyId}
+				onclick={toggle}
+				data-testid="camera-toggle"
 			>
-				<path
-					d="M5 3l5 5-5 5"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
+				<svg
+					class="chev"
+					class:open={!collapsed}
+					viewBox="0 0 16 16"
+					width="14"
+					height="14"
+					aria-hidden="true"
+				>
+					<path
+						d="M5 3l5 5-5 5"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
+				<span>Camera</span>
+			</button>
+			{#if !collapsed}
+				<button
+					class="btn sm camlive"
+					type="button"
+					aria-pressed={live}
+					onclick={() => setLive(!live)}
+					data-testid="camera-live">{live ? 'Live: on' : 'Live'}</button
+				>
+				<InfoTip
+					label="About the camera view"
+					text={live ? 'Streaming.' : `Updates every ${refreshMs / 1000} s.`}
 				/>
-			</svg>
-			<span>Camera</span>
-		</button>
+			{/if}
+		</div>
 		<div id={bodyId} class="cambody" hidden={collapsed}>
 			{#if !collapsed}
 				<div class="viewport">
@@ -213,16 +229,6 @@
 					{/if}
 					{#if !failed && !loaded}<span class="wait">Connecting…</span>{/if}
 				</div>
-				<div class="cambar">
-					<button
-						class="btn sm"
-						type="button"
-						aria-pressed={live}
-						onclick={() => setLive(!live)}
-						data-testid="camera-live">{live ? 'Live: on' : 'Live'}</button
-					>
-					<span class="muted">{live ? 'Streaming' : `Updates every ${refreshMs / 1000} s`}</span>
-				</div>
 			{/if}
 		</div>
 	</div>
@@ -249,15 +255,23 @@
 <style>
 	.cam {
 		display: grid;
-		gap: var(--sp-3);
-		max-width: 640px;
+		gap: var(--sp-2);
+		max-width: 100%;
+	}
+	.camrow {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-4);
+		min-width: 0;
+	}
+	.camlive {
+		margin-left: auto;
 	}
 	.camhead {
 		display: flex;
 		align-items: center;
 		gap: var(--sp-3);
 		min-height: 40px;
-		width: 100%;
 		padding: 0 2px;
 		border: 0;
 		background: none;
@@ -320,15 +334,6 @@
 	.unavail {
 		pointer-events: auto;
 	}
-	.cambar {
-		display: flex;
-		align-items: center;
-		gap: var(--sp-5);
-		font-size: var(--fs-xs);
-	}
-	.muted {
-		color: var(--muted);
-	}
 	.camdlg {
 		width: min(960px, calc(100vw - 32px));
 	}
@@ -355,6 +360,9 @@
 		border-radius: var(--r-md);
 	}
 	@media (pointer: coarse) {
+		.camhead {
+			min-height: 44px;
+		}
 		.camdlg-close {
 			min-height: 44px;
 			min-width: 44px;

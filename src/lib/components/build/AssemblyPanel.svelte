@@ -13,6 +13,8 @@
 	import { ago, getBuildCtx } from '#lib/components/build-context.svelte.ts';
 	import PhotoGallery from '#lib/components/PhotoGallery.svelte';
 	import { MAKEGOOD_GUIDE_URL } from '#lib/makegood.ts';
+	import InfoTip from '#lib/components/ui/InfoTip.svelte';
+	import Icon from '#lib/components/ui/Icon.svelte';
 
 	const ctx = getBuildCtx();
 	const view = $derived(ctx.view);
@@ -54,6 +56,14 @@
 	const isShown = (st: AssemblyStep) =>
 		showDone || !foldedAtOpen.has(st.key) || !stepProgress(view, st).done;
 
+	// Only the next open step shows its body; any row can be opened or closed by hand.
+	const nextKey = $derived(view.assembly.steps.find((st) => !stepProgress(view, st).done)?.key);
+	let openOverride = $state<Record<string, boolean>>({});
+	const isOpen = (key: string) => openOverride[key] ?? key === nextKey;
+	const toggleOpen = (key: string) => (openOverride[key] = !isOpen(key));
+	// A note box shows when the step has a note or the Note toggle was pressed.
+	let noteOpen = $state<Record<string, boolean>>({});
+
 	const set = (key: string, patch: { done?: boolean; note?: string }) =>
 		ctx.act(() => setAssemblyItem(ctx.id, key, patch));
 	const item = (key: string) => view.assembly.items[key];
@@ -63,48 +73,48 @@
 	<div class="card sum" aria-labelledby="readyTitle">
 		<div class="sum-top">
 			<h2 id="readyTitle">Ready to assemble</h2>
-			<span class="ds-badge" class:ds-badge--ok={ready.ready} class:ds-badge--warn={!ready.ready}>
+			{#if !view.guidePages.some((g) => g.hasImage)}
+				<InfoTip label="About guide page numbers" testid="guide-note">
+					Guide pages are MakeGood maker guide page numbers.
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+					<a href={MAKEGOOD_GUIDE_URL} target="_blank" rel="noopener noreferrer"
+						>Open MakeGood's guide</a
+					>
+				</InfoTip>
+			{/if}
+			<span
+				class="ds-badge ds-badge--sm"
+				class:ds-badge--ok={ready.ready}
+				class:ds-badge--warn={!ready.ready}
+			>
 				{ready.ready ? 'All parts printed' : `${ready.printed} of ${ready.total} parts printed`}
 			</span>
+			<b class="num prog-n" data-testid="asm-progress">{prog.done} of {prog.total} steps done</b>
+		</div>
+		<div
+			class="bar"
+			role="progressbar"
+			aria-label="Assembly steps done"
+			aria-valuemin="0"
+			aria-valuemax="100"
+			aria-valuenow={prog.percent}
+		>
+			<span style="width:{prog.percent}%;background:var(--ok)"></span>
 		</div>
 		{#if !ready.ready}
-			<p class="muted">You can start with the steps whose parts are done. Still to print:</p>
-			<ul class="missing">
-				{#each ready.missing.slice(0, 8) as p (p.slug)}
-					<li>{p.name} isn't printed yet <span class="muted">({statusOf(p.slug)})</span></li>
-				{/each}
-				{#if ready.missing.length > 8}<li class="muted">
-						and {ready.missing.length - 8} more
-					</li>{/if}
-			</ul>
-			<div class="step-next">
-				<a class="btn sm go" href={resolve('/(app)/builds/[id]/print', { id: ctx.id })}
-					>Open the Print tab <span class="btn-arrow" aria-hidden="true">→</span></a
-				>
-			</div>
-		{/if}
-		{#if !view.guidePages.some((g) => g.hasImage)}
-			<p class="muted" data-testid="guide-note">
-				Guide pages below are MakeGood maker guide page numbers.
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href={MAKEGOOD_GUIDE_URL} target="_blank" rel="noopener noreferrer"
-					>Open MakeGood's guide</a
+			<p class="missing ds-mono">
+				<span class="ds-label">Still to print</span>
+				{#each ready.missing.slice(0, 8) as p, i (p.slug)}<span
+						>{i ? ' · ' : ' '}{p.name} isn't printed yet
+						<span class="muted">({statusOf(p.slug)})</span></span
+					>{/each}{#if ready.missing.length > 8}<span class="muted">
+						· and {ready.missing.length - 8} more</span
+					>{/if}
+				<a class="pill-link" href={resolve('/(app)/builds/[id]/print', { id: ctx.id })}
+					>Print tab <span class="btn-arrow" aria-hidden="true">→</span></a
 				>
 			</p>
 		{/if}
-		<div class="prog">
-			<div
-				class="bar"
-				role="progressbar"
-				aria-label="Assembly steps done"
-				aria-valuemin="0"
-				aria-valuemax="100"
-				aria-valuenow={prog.percent}
-			>
-				<span style="width:{prog.percent}%;background:var(--ok)"></span>
-			</div>
-			<b class="num" data-testid="asm-progress">{prog.done} of {prog.total} steps done</b>
-		</div>
 	</div>
 
 	{#if foldedCount > 0}
@@ -123,134 +133,159 @@
 	{#each sections as sec (sec.name)}
 		{#if sec.steps.some((x) => isShown(x.step))}
 			<div class="sec">
-				<h2 class="sect-h">{sec.name}</h2>
-				{#each sec.steps.filter((x) => isShown(x.step)) as { step, n } (step.key)}
-					{@const sp = stepProgress(view, step)}
-					{@const si = item(step.key)}
-					{@const img = guideImage(step.guidePage)}
-					<article class="astep" class:done={sp.done} data-step={step.key} data-done={sp.done}>
-						<header>
-							<span class="no" aria-hidden="true">{sp.done ? '✓' : n}</span>
-							<h3>{step.title}</h3>
-							{#if step.guidePage !== null}
+				<h2 class="sect-h ds-label">{sec.name}</h2>
+				<div class="ds-list steps">
+					{#each sec.steps.filter((x) => isShown(x.step)) as { step, n } (step.key)}
+						{@const sp = stepProgress(view, step)}
+						{@const si = item(step.key)}
+						{@const img = guideImage(step.guidePage)}
+						{@const open = isOpen(step.key)}
+						<article class="astep" class:done={sp.done} data-step={step.key} data-done={sp.done}>
+							<header>
 								<button
 									type="button"
-									class="pill-link guide"
-									class:withimg={!!img}
-									aria-label="Open guide page {step.guidePage}"
-									onclick={() => ctx.openGuidePage(step.guidePage!)}
+									class="tog"
+									aria-expanded={open}
+									aria-controls="body-{step.key}"
+									onclick={() => toggleOpen(step.key)}
 								>
-									{#if img}<img src={img} alt="" loading="lazy" />{/if}
-									<span>Guide p. {step.guidePage}</span>
+									<span class="no" aria-hidden="true">{sp.done ? '✓' : n}</span>
+									<h3>{step.title}</h3>
+									<span class="chev" class:up={open}><Icon name="chevron-down" size={16} /></span>
 								</button>
-							{/if}
-						</header>
-						<p class="desc">{step.description}</p>
-
-						{#if step.parts.length}
-							<div class="blk">
-								<div class="lab">Parts</div>
-								<ul class="parts">
-									{#each step.parts as slug (slug)}
-										{@const st = statusOf(slug)}
-										<li class:warn={st !== 'Printed'}>
-											<span>{partName(slug)}</span>
-											{#if st === 'Printed'}
-												<span class="pst ok">Printed</span>
-											{:else}
-												<span class="pst warnchip">{st}</span>
-												<span class="warntext">{partName(slug)} isn't printed yet</span>
-											{/if}
-										</li>
-									{/each}
-								</ul>
-							</div>
-						{/if}
-
-						{#if step.hardware.length}
-							<div class="blk">
-								<div class="lab">Hardware</div>
-								<ul class="ticks">
-									{#each step.hardware as h (h.name)}
-										<li>
-											<label>
-												<input
-													type="checkbox"
-													checked={item(hwItemKey(step.key, h.name))?.done ?? false}
-													disabled={!ctx.canEdit}
-													onchange={(e) =>
-														set(hwItemKey(step.key, h.name), { done: e.currentTarget.checked })}
-												/>
-												<span>{h.name}{h.qty ? ` × ${h.qty}` : ''}</span>
-											</label>
-										</li>
-									{/each}
-								</ul>
-							</div>
-						{/if}
-
-						{#if step.checks.length}
-							<div class="blk">
-								<div class="lab">Checks</div>
-								<ul class="ticks">
-									{#each step.checks as c (c.key)}
-										{@const ci = item(checkItemKey(step.key, c.key))}
-										<li>
-											<label>
-												<input
-													type="checkbox"
-													checked={ci?.done ?? false}
-													disabled={!ctx.canEdit}
-													onchange={(e) =>
-														set(checkItemKey(step.key, c.key), { done: e.currentTarget.checked })}
-												/>
-												<span>{c.text}</span>
-											</label>
-											{#if ci?.done && ci.doneByName}
-												<span class="who">{ci.doneByName}</span>
-											{/if}
-										</li>
-									{/each}
-								</ul>
-							</div>
-						{/if}
-
-						<label class="note">
-							<span class="lab">Notes</span>
-							<textarea
-								rows="2"
-								placeholder={ctx.canEdit ? 'Anything to remember about this step' : ''}
-								value={si?.note ?? ''}
-								readonly={!ctx.canEdit}
-								onchange={(e) => set(step.key, { note: e.currentTarget.value })}></textarea>
-						</label>
-
-						<footer>
-							{#if sp.done}
-								<span class="doneby"
-									>Done{si?.doneByName ? ` by ${si.doneByName}` : ''}{si?.doneAt
-										? ` · ${ago(si.doneAt, ctx.now)}`
-										: ''}</span
-								>
-							{/if}
-							{#if ctx.canEdit}
-								{#if sp.done}
+								{#if !open}
+									<InfoTip label="About {step.title}" text={step.description} />
+								{/if}
+								{#if step.guidePage !== null}
 									<button
 										type="button"
-										class="btn sm"
-										onclick={() => set(step.key, { done: false })}>Reopen step</button
+										class="pill-link guide"
+										class:withimg={!!img}
+										aria-label="Open guide page {step.guidePage}"
+										onclick={() => ctx.openGuidePage(step.guidePage!)}
 									>
-								{:else}
-									<button
-										type="button"
-										class="btn primary"
-										onclick={() => set(step.key, { done: true })}>Mark step done</button
+										{#if img}<img src={img} alt="" loading="lazy" />{/if}
+										<span>Guide p. {step.guidePage}</span>
+									</button>
+								{/if}
+								{#if sp.done}
+									<span class="doneby ds-mono ds-mono--xs"
+										>Done{si?.doneByName ? ` by ${si.doneByName}` : ''}{si?.doneAt
+											? ` · ${ago(si.doneAt, ctx.now)}`
+											: ''}</span
 									>
 								{/if}
-							{/if}
-						</footer>
-					</article>
-				{/each}
+								{#if ctx.canEdit}
+									{#if sp.done}
+										<button
+											type="button"
+											class="btn sm"
+											onclick={() => set(step.key, { done: false })}>Reopen step</button
+										>
+									{:else}
+										<button
+											type="button"
+											class="btn sm primary"
+											onclick={() => set(step.key, { done: true })}>Mark step done</button
+										>
+									{/if}
+								{/if}
+							</header>
+
+							<div class="abody" id="body-{step.key}" hidden={!open}>
+								{#if step.description}
+									<p class="adesc">{step.description}</p>
+								{/if}
+								{#if step.parts.length}
+									<div class="blk">
+										<span class="ds-label">Parts</span>
+										<ul class="parts">
+											{#each step.parts as slug (slug)}
+												{@const st = statusOf(slug)}
+												<li>
+													{#if st === 'Printed'}
+														<span>{partName(slug)}</span> <span class="pst ok">Printed</span>
+													{:else}
+														<span class="warntext">{partName(slug)} isn't printed yet</span>
+														<span class="muted">({st})</span>
+													{/if}
+												</li>
+											{/each}
+										</ul>
+									</div>
+								{/if}
+
+								{#if step.hardware.length}
+									<div class="blk">
+										<span class="ds-label">Hardware</span>
+										<ul class="ticks">
+											{#each step.hardware as h (h.name)}
+												<li>
+													<label>
+														<input
+															type="checkbox"
+															checked={item(hwItemKey(step.key, h.name))?.done ?? false}
+															disabled={!ctx.canEdit}
+															onchange={(e) =>
+																set(hwItemKey(step.key, h.name), { done: e.currentTarget.checked })}
+														/>
+														<span>{h.name}{h.qty ? ` × ${h.qty}` : ''}</span>
+													</label>
+												</li>
+											{/each}
+										</ul>
+									</div>
+								{/if}
+
+								{#if step.checks.length}
+									<div class="blk">
+										<span class="ds-label">Checks</span>
+										<ul class="ticks">
+											{#each step.checks as c (c.key)}
+												{@const ci = item(checkItemKey(step.key, c.key))}
+												<li>
+													<label>
+														<input
+															type="checkbox"
+															checked={ci?.done ?? false}
+															disabled={!ctx.canEdit}
+															onchange={(e) =>
+																set(checkItemKey(step.key, c.key), {
+																	done: e.currentTarget.checked
+																})}
+														/>
+														<span>{c.text}</span>
+													</label>
+													{#if ci?.done && ci.doneByName}
+														<span class="who">{ci.doneByName}</span>
+													{/if}
+												</li>
+											{/each}
+										</ul>
+									</div>
+								{/if}
+
+								{#if si?.note || noteOpen[step.key]}
+									<textarea
+										class="note"
+										rows="2"
+										aria-label="Notes"
+										placeholder={ctx.canEdit ? 'Anything to remember about this step' : ''}
+										value={si?.note ?? ''}
+										readonly={!ctx.canEdit}
+										onchange={(e) => set(step.key, { note: e.currentTarget.value })}></textarea>
+								{:else if ctx.canEdit}
+									<button
+										type="button"
+										class="tbtn"
+										aria-expanded="false"
+										onclick={() => (noteOpen[step.key] = true)}>+ Note</button
+									>
+								{/if}
+							</div>
+						</article>
+					{/each}
+				</div>
 			</div>
 		{/if}
 	{:else}
@@ -271,136 +306,170 @@
 <style>
 	.asm {
 		display: grid;
-		gap: 14px;
+		gap: var(--sp-6);
+	}
+	.sum {
+		gap: var(--sp-4);
 	}
 	.sum-top {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
+		gap: 8px 10px;
 		flex-wrap: wrap;
 	}
-	.missing {
-		margin: 6px 0 10px;
-		padding-left: 18px;
-		color: var(--warn);
-		font-size: var(--fs-md);
+	.sum-top h2 {
+		margin-right: 2px;
 	}
-	.prog {
-		display: grid;
-		gap: 6px;
-		margin-top: 8px;
+	.prog-n {
+		margin-left: auto;
+		font-size: var(--fs-sm);
+	}
+	.missing {
+		margin: 0;
+		color: var(--warn);
+		overflow-wrap: anywhere;
+	}
+	.missing .ds-label {
+		color: var(--muted);
+	}
+	.missing .pill-link {
+		margin-left: 6px;
+		font-family: var(--f-body);
 	}
 	.done-toggle {
 		justify-self: start;
 	}
 	.sec {
 		display: grid;
-		gap: 10px;
+		gap: var(--sp-3);
+	}
+	.sect-h {
+		margin: 0;
+	}
+	/* The list is one box; its rows keep a visible info tip bubble, so no clipping here. */
+	.steps {
+		overflow: visible;
+	}
+	.steps > :first-child {
+		border-top-left-radius: var(--r-md);
+		border-top-right-radius: var(--r-md);
+	}
+	.steps > :last-child {
+		border-bottom-left-radius: var(--r-md);
+		border-bottom-right-radius: var(--r-md);
 	}
 	.astep {
-		background: var(--card);
-		border: 1px solid var(--line);
-		border-radius: var(--r-lg);
-		padding: 12px 14px;
+		padding: var(--sp-4) var(--sp-5);
+		box-shadow: inset 3px 0 0 var(--line);
 		display: grid;
-		gap: 10px;
+		gap: var(--sp-4);
 	}
 	.astep.done {
-		border-color: var(--ok);
-		background: color-mix(in srgb, var(--ok-soft) 45%, var(--card));
+		box-shadow: inset 3px 0 0 var(--ok);
 	}
 	.astep header {
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
+		gap: 6px 10px;
+	}
+	.tog {
+		flex: 1 1 200px;
+		min-width: 0;
+		display: flex;
+		align-items: center;
 		gap: 10px;
+		padding: 2px 0;
+		min-height: 32px;
+		border: 0;
+		background: none;
+		text-align: left;
 	}
 	.astep h3 {
-		flex: 1;
 		min-width: 0;
 		margin: 0;
+		font-size: var(--fs-lg, 18px);
 	}
 	.no {
 		flex: none;
-		width: 28px;
-		height: 28px;
-		border-radius: 50%;
-		display: grid;
-		place-items: center;
-		background: var(--accent-soft);
-		color: var(--accent);
-		font: 600 var(--fs-md) var(--f-mono);
+		min-width: 22px;
+		color: var(--muted);
+		font: 500 var(--fs-sm) var(--f-mono);
+		font-variant-numeric: tabular-nums;
 	}
 	.done .no {
-		background: var(--ok);
-		color: var(--on-fill);
+		color: var(--ok);
 	}
-	.desc {
-		margin: 0;
-		color: var(--ink);
+	.chev {
+		display: inline-flex;
+		color: var(--muted);
+		transition: transform 0.15s;
+	}
+	.chev.up {
+		transform: rotate(180deg);
 	}
 	.guide {
 		flex: none;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 36px;
+		min-height: 28px;
 	}
 	.guide.withimg img {
-		width: 44px;
-		height: 56px;
+		width: 28px;
+		height: 36px;
 		object-fit: cover;
 		object-position: top;
 		border: 1px solid var(--line);
 		border-radius: var(--r-sm);
 		background: #fff;
 	}
-	.lab {
-		font: 600 var(--fs-xs) var(--f-body);
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
+	.doneby {
+		color: var(--ok);
+	}
+	.abody {
+		display: grid;
+		gap: var(--sp-4);
+		padding-left: 32px;
+	}
+	.adesc {
+		margin: 0;
+		font-size: var(--fs-sm);
 		color: var(--muted);
-		margin-bottom: 4px;
+	}
+	.abody[hidden] {
+		display: none;
+	}
+	.blk {
+		display: grid;
+		gap: 2px;
 	}
 	.parts,
 	.ticks {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: 6px;
-	}
-	.parts li {
 		display: flex;
-		align-items: center;
-		gap: 8px;
 		flex-wrap: wrap;
+		gap: 2px 16px;
+		font-size: var(--fs-md);
+	}
+	.ticks {
+		display: grid;
+		gap: 2px;
 	}
 	.warntext {
 		color: var(--warn);
-		font-size: var(--fs-sm);
-	}
-	.pst {
-		font: 600 var(--fs-xs) var(--f-body);
-		padding: 2px 8px;
-		border-radius: var(--r-pill);
-		line-height: 1.5;
 	}
 	.pst.ok {
-		background: var(--ok-soft);
 		color: var(--ok);
-		border-color: transparent;
-	}
-	.pst.warnchip {
-		background: var(--warn-soft);
-		color: var(--warn);
-		border-color: transparent;
+		font-size: var(--fs-xs);
 	}
 	.ticks label {
 		display: flex;
 		align-items: flex-start;
 		gap: 10px;
-		min-height: 32px;
+		min-height: 28px;
 		cursor: pointer;
 	}
 	.ticks input {
@@ -420,11 +489,16 @@
 		color: var(--muted);
 		white-space: nowrap;
 	}
-	.note {
-		display: grid;
-		gap: 2px;
+	.tbtn {
+		justify-self: start;
+		border: 0;
+		background: none;
+		padding: 4px 0;
+		color: var(--accent);
+		font-size: var(--fs-sm);
+		font-weight: 600;
 	}
-	.note textarea {
+	.note {
 		width: 100%;
 		box-sizing: border-box;
 		padding: 8px 10px;
@@ -435,22 +509,19 @@
 		font: inherit;
 		resize: vertical;
 	}
-	footer {
-		display: flex;
-		align-items: center;
-		justify-content: flex-end;
-		gap: 10px;
-		flex-wrap: wrap;
-	}
-	.doneby {
-		margin-right: auto;
-		color: var(--ok);
-		font-size: var(--fs-sm);
+	@media (pointer: coarse) {
+		.tog,
+		.tbtn {
+			min-height: 44px;
+		}
+		.ticks label {
+			min-height: 44px;
+			align-items: center;
+		}
 	}
 	@media (max-width: 760px) {
-		footer .btn.primary {
-			flex: 1;
-			padding: 12px 14px;
+		.abody {
+			padding-left: 0;
 		}
 	}
 </style>

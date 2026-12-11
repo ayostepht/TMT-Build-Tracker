@@ -70,9 +70,9 @@
 <style>
 	.jobbox {
 		border: 1px solid var(--line);
-		border-left: 4px solid var(--accent);
+		border-left: 3px solid var(--run);
 		background: var(--card);
-		border-radius: var(--r-lg);
+		border-radius: var(--r-md);
 		padding: var(--sp-6) var(--sp-7);
 		display: grid;
 		gap: var(--sp-5);
