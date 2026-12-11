@@ -258,7 +258,13 @@ count, {userId})` in the same synchronous transaction as its insert; a refusal i
   `acquireUploadSlot`. Constants in both modes: 2000 runs per build (`assertRunRoom`,
   `assertRunTotal`), activity pruned to the newest 5000 per build (`pruneActivity`).
 - **Live streams** (`server/live-stream.ts`): shared SSE response; re-checks access on every
-  event and, with session validity, on each 25 s heartbeat; releases its slot once.
+  event and, with session validity, on each 25 s heartbeat; releases its slot, its event
+  subscription and its shutdown listener exactly once, whatever order close and shutdown come
+  in (#250). The workspace Stats memo (`stats/workspace.ts`, 5 s, 100 entries) is dropped by
+  `buildEventGeneration()` in `events.ts`; writers that change Stats without a build event
+  (build create, Spoolman cache writes and back-fill, user rename via a Better Auth
+  `user.update.after` hook, account deletion) call `noteWorkspaceChange()`, which bumps that
+  generation without emitting (#248). A new such writer must call it too.
 - **Kit copies and builds**: `createBuild` refuses a copy owned by another workspace;
   `moveBuild` and deletions call `builds/repoint.ts` `repointBuildsOffTemplates` (other
   workspaces' builds go back to the copy's base kit).
@@ -358,8 +364,8 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   inputs from `domain/plan-input.ts`, printer hours from `domain/schedule-windows.ts`
   (`settings.planner.printers[id]` in the org settings, with date overrides;
   `PUT /api/printers/[id]/schedule` and `.../schedule/override`, `applyToAll`). One plan per
-  workspace across builds: `GET /api/workspaces/[id]/plan-units` (5 s cache,
-  `server/builds/plan-units.ts`) and `PUT .../plan-order`; builds go in priority order and a
+  workspace across builds: `GET /api/workspaces/[id]/plan-units` (5 s cache, at most 200
+  entries and 30 per workspace, `server/builds/plan-units.ts`) and `PUT .../plan-order`; builds go in priority order and a
   later build fills gaps of 60 min or more (`GAP_FILL_MS`). The client re-plans live
   (`components/plan-live.svelte.ts`), so the plan follows prints done early or late; a changed
   plan shows a "plan has changed" note. Filament: migration `0009_filament_on_hand`
@@ -1041,7 +1047,9 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
 - Startup: migrate → seed reconcile (`seed/run.ts`, upserts template data, never touches
   builds) → `backfillBuildParts` → `repairTwinPlates`.
 - 3D model: STEP zip → `src/lib/server/models/` (forked worker bundled by
-  `vite.worker.config.ts`, ~80 s / ~620 MB peak) → GLB with one node per slug in each
+  `vite.worker.config.ts`, ~80 s / ~620 MB peak; `findBuiltWorker` in `models/convert.ts`
+  looks next to the running server's build first, then `<cwd>/build/worker`, then the
+  source `worker.ts` in dev and tests) → GLB with one node per slug in each
   STEP's own frame; placements (`template_part_placements`, column-major 4x4 + instances)
   applied at runtime. Hardware GLB built offline (`scripts/step-to-glb.mjs`).
 - Kit admin (`/admin/templates/[id]`, site admins: first user or `ADMIN_EMAILS`): model

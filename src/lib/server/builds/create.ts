@@ -8,6 +8,7 @@ import { arrangeForPrinter } from './plates';
 import { loadBuildView } from './view';
 import { applyLibraryPieceTx, defaultLibraryRows } from '../custom-library';
 import type { Db } from '../db';
+import { noteWorkspaceChange } from '../events';
 import { assertUnder, countBuilds, countDrafts } from '../quota';
 import {
 	activity,
@@ -262,6 +263,8 @@ export function createBuild(db: Db, input: CreateBuildInput, userId: string): st
 			.run();
 		return id;
 	});
+	// No build event is emitted for a new build: drop the workspace Stats cache.
+	noteWorkspaceChange();
 	// A printer without an explicit layout: plan the plates for it right away.
 	if (input.printer && !input.plateLayout) arrangeForPrinter(db, newId, userId);
 	return newId;

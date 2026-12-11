@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-08 (0.10.1 is the published release: tag `v0.10.1` on `main` ee0087b; item 0 below describes it, 0.10.0 and the release routine; `edge` is the default branch; the test copy is on r86 = `edge` 2698929)._
+_Last updated: 2026-12-10 (0.11.0 waits for the maintainer: release pull request #252 into `main`, then tag `v0.11.0`; 0.10.1 is the published release until then; `edge` is the default branch; the test copy is on r92 = `edge` ea5926c)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -9,7 +9,12 @@ done. Keep it under ~150 lines.
 
 ## Pick up here
 
-0. **0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
+0. **0.11.0 prepared (2026-12-10).** Release commit #247 (version, root CHANGELOG section,
+   frozen fixture `fixtures/v0.11.0/`, journal 10: migrations 0008 and 0009, both additive)
+   plus #249; promote branch `promote/5a2516b`, release pull request #252 into `main` (all
+   checks green). Left: the maintainer merges #252 with a merge commit and tags `v0.11.0` on
+   `main` from the release form. Contents since 0.10.1: the print planner (#232 with #222,
+   #228, #231; #244 hardening; #249 partly printed plates), #234, #235, #238 to #242. 0. **0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
    0dba506; release pull request #218); tag `v0.10.1`, created by the maintainer from the
    release form. `latest`, `0.10.1` and `0.10` share digest `sha256:6a65e6d1f793…` (amd64 and
    arm64). No migration (journal still 0000–0007); frozen fixture `fixtures/v0.10.1/` (a copy
