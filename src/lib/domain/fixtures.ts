@@ -84,6 +84,8 @@ export function makeView(
 			spoolAdds: [],
 			recommendedSpools: r.recommendedSpools,
 			spoolmanSpoolId: null,
+			notOnHand: false,
+			backOn: null,
 			kit: true
 		})),
 		parts,

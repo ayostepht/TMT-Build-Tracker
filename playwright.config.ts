@@ -2,6 +2,13 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = Number(process.env.E2E_PORT ?? 4173);
 const DB_DIR = 'data/e2e';
+// The server runs from a private copy of the build, not from `build/`. Any other `npm run build`
+// in the same checkout during a run (a verifier, a preview, another agent) replaces the hashed
+// client chunks under a running server; the entry chunk 404s, pages never hydrate, sign-up
+// submits natively and every test that signs up fails on `/signup?` for the rest of the run.
+// Same idea as `npm run preview:demo`. The copy sits under DB_DIR, so package resolution still
+// walks up to the repo's node_modules, and cwd stays the repo root (migrations load from ./drizzle).
+const APP_DIR = `${DB_DIR}/app`;
 // E2E_BASE_URL points the suite at an already running instance (for example the Docker image).
 const EXTERNAL = process.env.E2E_BASE_URL;
 
@@ -24,7 +31,7 @@ export default defineConfig({
 	webServer: EXTERNAL
 		? undefined
 		: {
-				command: `rm -rf ${DB_DIR} && mkdir -p ${DB_DIR} && npm run build && npm start`,
+				command: `rm -rf ${DB_DIR} && mkdir -p ${DB_DIR} && npm run build && cp -R build ${APP_DIR} && node --import ./scripts/proxy-origin.mjs ${APP_DIR}`,
 				url: `http://127.0.0.1:${PORT}/api/health`,
 				timeout: 240_000,
 				reuseExistingServer: false,

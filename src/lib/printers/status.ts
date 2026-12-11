@@ -1,5 +1,7 @@
 /** Printer integration types shared by server and browser. No Node imports. */
 import { PROFILE_LABEL } from './moonraker-profile.ts';
+import type { PrinterSchedule } from '#lib/domain/schedule-windows.ts';
+import type { PrinterPlannerDefaults } from './planner-defaults.ts';
 
 export const PRINTER_KINDS = [
 	'elegoo-sdcp',
@@ -174,6 +176,8 @@ export interface PrinterPublic {
 	connection: 'lan' | 'link' | 'manual';
 	/** Why this printer can never be reached (hosted site, or a non-local address); null when it can. */
 	blocked: string | null;
+	/** Print planner inputs: the saved schedule (null = none set) and what the catalog model implies. */
+	planner: { schedule: PrinterSchedule | null; defaults: PrinterPlannerDefaults };
 }
 
 export interface PrinterJobView {

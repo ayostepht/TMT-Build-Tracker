@@ -1,6 +1,6 @@
 import { requireUserId, respond } from '#lib/server/api.ts';
 import { getDb } from '#lib/server/db/index.ts';
-import { listPrinters, toPublic } from '#lib/server/printers/store.ts';
+import { listPublic } from '#lib/server/printers/store.ts';
 import { listTeams } from '#lib/server/teams.ts';
 import type { RequestHandler } from './$types';
 
@@ -24,7 +24,7 @@ export const GET: RequestHandler = (event) =>
 				name: t.personal ? 'My builds' : t.name,
 				personal: t.personal,
 				canEdit: t.role !== 'viewer',
-				printers: listPrinters(db, t.id).map((p) => toPublic(p, t.role !== 'viewer'))
+				printers: listPublic(db, t.id, t.role !== 'viewer')
 			}))
 		};
 	});

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { ApiError } from '../access';
 import { openDb, runMigrations, type Db } from '../db';
@@ -16,7 +16,14 @@ import { loadBuildView } from '../builds/view';
 import { createBuild } from '../builds/create';
 import { templateSeeds } from '../seed';
 import { seedTemplates } from '../seed/run';
-import { loadWorkspaceStats } from './workspace';
+import { addRun, setPartStatus } from '../builds/actions';
+import { emitBuildEvent } from '../events';
+import {
+	clearWorkspaceStatsCache,
+	loadWorkspaceStats,
+	STATS_CACHE_MAX,
+	STATS_TTL_MS
+} from './workspace';
 
 let db: Db;
 let templateId: string;
@@ -68,6 +75,7 @@ function addRuns(buildId: string, n: number, over: Partial<typeof printRuns.$inf
 }
 
 beforeEach(() => {
+	clearWorkspaceStatsCache();
 	db = openDb(':memory:');
 	runMigrations(db);
 	seedTemplates(db, templateSeeds);
@@ -168,18 +176,123 @@ describe('loadWorkspaceStats', () => {
 		const reduceMs = performance.now() - t0;
 
 		// The whole call, including loadBuildView for every build (about 4 ms each before any runs).
+		clearWorkspaceStatsCache();
 		const t1 = performance.now();
 		const full = loadWorkspaceStats(db, 'org1', 'viewer', { now: NOW });
 		const fullMs = performance.now() - t1;
+		const t2 = performance.now();
+		loadWorkspaceStats(db, 'org1', 'viewer', { now: NOW });
+		const warmMs = performance.now() - t2;
 
 		expect(w.builds).toHaveLength(50);
 		expect(full.kpis.hours.total).toBe(50 * 500 * 4);
 		console.log(
-			`workspace stats, 50 builds x 500 runs: reduce ${Math.round(reduceMs)} ms, full ${Math.round(fullMs)} ms`
+			`workspace stats, 50 builds x 500 runs: reduce ${Math.round(reduceMs)} ms, full ${Math.round(fullMs)} ms, repeated ${warmMs.toFixed(1)} ms`
 		);
 		expect(reduceMs).toBeLessThan(300);
 		// Measured about 550 ms on the dev machine, nearly all of it loadBuildView: the 300 ms target
 		// holds for the reduction only. This budget catches a regression, not the target.
 		expect(fullMs).toBeLessThan(2000);
+	});
+});
+
+describe('workspace stats cache', () => {
+	afterEach(() => vi.useRealTimers());
+	const hours = (u = 'owner') => loadWorkspaceStats(db, 'org1', u, { now: NOW }).kpis.hours.total;
+
+	it('a repeated load reuses the summaries; a direct write with no event shows after the TTL', () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 10, 15, 12));
+		const a = mk('org1', 'Build A');
+		addRuns(a, 1);
+		expect(hours()).toBe(4);
+		addRuns(a, 1); // a writer that emits nothing
+		expect(hours()).toBe(4); // served from the cache
+		vi.setSystemTime(Date.now() + STATS_TTL_MS + 1);
+		expect(hours()).toBe(8);
+	});
+
+	it('a change through addRun / setPartStatus shows on the next load', () => {
+		const a = mk('org1', 'Build A');
+		expect(hours()).toBe(0);
+		const view = loadBuildView(db, a, 'owner')!;
+		const plate = view.plates[0];
+		addRun(db, a, 'owner', {
+			plateNumber: plate.number,
+			date: '2026-11-10',
+			result: 'Success',
+			hours: 3,
+			grams: 10
+		});
+		expect(hours()).toBe(3);
+		const printed = () =>
+			loadWorkspaceStats(db, 'org1', 'owner', { now: NOW }).builds[0].partsPrinted;
+		const before = printed();
+		setPartStatus(db, a, 'owner', view.parts[0].slug, {
+			status: 'Printed',
+			printedOn: '2026-11-11'
+		});
+		expect(printed()).toBe(before + 1);
+	});
+
+	it('any build event drops the entries', () => {
+		const a = mk('org1', 'Build A');
+		addRuns(a, 1);
+		expect(hours()).toBe(4);
+		addRuns(a, 1);
+		expect(hours()).toBe(4);
+		emitBuildEvent(a, { type: 'changed', kind: 'test', by: null, at: '' });
+		expect(hours()).toBe(8);
+	});
+
+	it('a non-member is refused with a warm cache, and another workspace gets nothing', () => {
+		addRuns(mk('org1', 'Build A'), 2);
+		expect(hours('owner')).toBe(8);
+		expect(hours('viewer')).toBe(8); // warm for owner, own entry for viewer
+		expect(() => hours('outsider')).toThrowError(expect.objectContaining({ status: 404 }));
+		expect(loadWorkspaceStats(db, 'org2', 'outsider', { now: NOW }).builds).toEqual([]);
+		// the owner of org1 is not a member of org2 even though org1 is warm
+		expect(() => loadWorkspaceStats(db, 'org2', 'owner', { now: NOW })).toThrow(ApiError);
+	});
+
+	it('entries are per user and per database', () => {
+		addRuns(mk('org1', 'Build A'), 1);
+		hours('owner');
+		hours('viewer');
+		addRuns(db.select({ id: builds.id }).from(builds).get()!.id, 1);
+		clearWorkspaceStatsCache('org1');
+		expect(hours('viewer')).toBe(8);
+		// a second database with the same ids never sees the first one's entries
+		const other = openDb(':memory:');
+		runMigrations(other);
+		other
+			.insert(organization)
+			.values({ id: 'org1', name: 'X', slug: 'org1', createdAt: new Date() })
+			.run();
+		other.insert(user).values({ id: 'owner', name: 'o', email: 'o2@example.test' }).run();
+		other
+			.insert(member)
+			.values({
+				id: 'm',
+				organizationId: 'org1',
+				userId: 'owner',
+				role: 'owner',
+				createdAt: new Date()
+			})
+			.run();
+		expect(loadWorkspaceStats(other, 'org1', 'owner', { now: NOW }).builds).toEqual([]);
+	});
+
+	it('stays bounded', () => {
+		addRuns(mk('org1', 'Build A'), 1);
+		for (let i = 0; i < STATS_CACHE_MAX + 20; i++) {
+			const id = `u${i}`;
+			db.insert(user)
+				.values({ id, name: id, email: `${id}@example.test` })
+				.run();
+			addMember('org1', id, 'viewer');
+			loadWorkspaceStats(db, 'org1', id, { now: NOW });
+		}
+		expect(hours('owner')).toBe(4);
 	});
 });

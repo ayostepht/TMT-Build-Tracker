@@ -5,6 +5,24 @@
 
 	let { data, children }: LayoutProps = $props();
 
+	// Five tabs need ~390 px; a narrower phone scrolls the bar inside itself, so show a fade at the
+	// edge that still has tabs behind it (same cue as the build's tab bar).
+	let nav: HTMLElement | undefined = $state();
+	let fadeStart = $state(false);
+	let fadeEnd = $state(false);
+	function measure() {
+		if (!nav) return;
+		fadeStart = nav.scrollLeft > 2;
+		fadeEnd = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2;
+	}
+	$effect(() => {
+		if (!nav) return;
+		measure();
+		const ro = new ResizeObserver(measure);
+		ro.observe(nav);
+		return () => ro.disconnect();
+	});
+
 	const slug = $derived(data.team.slug);
 	const tabs = $derived([
 		{ label: 'Builds', href: resolve('/(app)/teams/[slug]', { slug }) },
@@ -22,7 +40,14 @@
 <section class="stack">
 	<div class="kicker">{data.team.personal ? 'Just you' : `Chapter (${data.role})`}</div>
 	<h1>{data.team.name}</h1>
-	<nav class="tabs" aria-label="Chapter sections">
+	<nav
+		class="tabs team-tabs"
+		class:fade-start={fadeStart}
+		class:fade-end={fadeEnd}
+		aria-label="Chapter sections"
+		bind:this={nav}
+		onscroll={measure}
+	>
 		{#each tabs as t (t.href)}
 			<a href={t.href} aria-current={page.url.pathname === t.href ? 'page' : undefined}>{t.label}</a
 			>
@@ -30,3 +55,15 @@
 	</nav>
 	{@render children()}
 </section>
+
+<style>
+	/* 360-400 px phones: tighter tabs so all five fit without scrolling. */
+	@media (max-width: 400px) {
+		.team-tabs {
+			gap: 0;
+		}
+		.team-tabs a {
+			padding-inline: var(--sp-4);
+		}
+	}
+</style>

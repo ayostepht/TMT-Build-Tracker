@@ -105,6 +105,8 @@ export function updateBuildDesign(db: Db, buildId: string, userId: string, body:
 				spools: 0,
 				recommendedSpools: 1,
 				spoolmanSpoolId: null,
+				notOnHand: false,
+				backOn: null,
 				kit: false
 			});
 		};
