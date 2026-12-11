@@ -290,3 +290,59 @@ describe('planner cache is cleared by planner-input saves', () => {
 		expect(planUnitsCacheSize()).toBe(0);
 	});
 });
+
+// "Prints TPU" is three states: true / false / not set (the key is absent; the planner then falls back to
+// the catalog default, and with none it places the plate with a "TPU not confirmed" caveat).
+describe('schedule tpu: yes / no / not set', () => {
+	const stored = () => getPrinterSchedules(getDb(), 'org1')['pt'];
+	beforeAll(() => {
+		getDb()
+			.insert(printers)
+			.values({
+				id: 'pt',
+				organizationId: 'org1',
+				name: 'pt',
+				kind: 'manual',
+				host: 'manual',
+				catalogId: null
+			})
+			.run();
+	});
+	const withPrefer = { ...SCHED, prefer: { materials: ['TPU'] } };
+
+	it('stores true and false, and null or an omitted key sets it back to not set', async () => {
+		await PUT(ev('owner', 'pt', { schedule: null }));
+		expect(await code(PUT(ev('owner', 'pt', { schedule: { ...SCHED, tpu: false } })))).toBe(200);
+		expect(stored()!.tpu).toBe(false);
+		expect(await code(PUT(ev('owner', 'pt', { schedule: { ...SCHED, tpu: true } })))).toBe(200);
+		expect(stored()!.tpu).toBe(true);
+		expect(await code(PUT(ev('owner', 'pt', { schedule: { ...SCHED, tpu: null } })))).toBe(200);
+		expect(stored()).not.toHaveProperty('tpu');
+		expect(stored()).toMatchObject({ slots: 4, changeoverMin: 10 });
+		await PUT(ev('owner', 'pt', { schedule: { ...SCHED, tpu: true } }));
+		const noTpu: Record<string, unknown> = { ...SCHED };
+		delete noTpu.tpu;
+		expect(await code(PUT(ev('owner', 'pt', { schedule: noTpu })))).toBe(200);
+		expect(stored()).not.toHaveProperty('tpu');
+	});
+
+	it('clearing tpu keeps the saved preferences and date overrides', async () => {
+		const day = new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10);
+		await PUT(ev('owner', 'pt', { schedule: null }));
+		await PUT(ev('owner', 'pt', { schedule: { ...withPrefer, tpu: true } }));
+		await OVERRIDE(ev('owner', 'pt', { date: day, windows: [] }));
+		// the Plan settings save sends the whole schedule without `prefer` or `overrides`
+		expect(await code(PUT(ev('owner', 'pt', { schedule: { ...SCHED, tpu: null } })))).toBe(200);
+		expect(stored()).not.toHaveProperty('tpu');
+		expect(stored()!.prefer).toEqual({ materials: ['TPU'] });
+		expect(stored()!.overrides).toEqual([{ date: day, windows: [] }]);
+		await PUT(ev('owner', 'pt', { schedule: null }));
+	});
+
+	it('refuses anything but true, false or null', async () => {
+		await PUT(ev('owner', 'pt', { schedule: { ...SCHED, tpu: true } }));
+		for (const tpu of ['yes', 'true', 1, 0, [], {}])
+			expect(await code(PUT(ev('owner', 'pt', { schedule: { ...SCHED, tpu } })))).toBe(400);
+		expect(stored()!.tpu).toBe(true); // nothing was written
+	});
+});

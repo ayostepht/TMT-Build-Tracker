@@ -10,6 +10,7 @@
 	} from '#lib/domain/schedule-windows.ts';
 	import type { PrinterPlannerDefaults } from '#lib/printers/planner-defaults.ts';
 	import PrinterPrefsEditor from './PrinterPrefsEditor.svelte';
+	import TpuSwitch, { tpuChoiceOf, tpuValueOf, type TpuChoice } from './TpuSwitch.svelte';
 	import { COMMON_MATERIALS, type PrefOptions } from './plan-prefs.ts';
 
 	/**
@@ -51,7 +52,7 @@
 	let windows = $state<ScheduleWindow[]>([]);
 	let tz = $state('');
 	let slots = $state('1');
-	let tpu = $state(false);
+	let tpu = $state<TpuChoice>('unset');
 	let changeover = $state(String(DEFAULT_CHANGEOVER_MIN));
 	let saving = $state(false);
 	let error = $state<string | null>(null);
@@ -68,7 +69,7 @@
 		windows = (schedule?.windows ?? []).map((w) => ({ ...w, days: [...w.days] }));
 		tz = schedule?.tz ?? phoneZone();
 		slots = String(schedule?.slots ?? defaults.slots);
-		tpu = schedule?.tpu ?? defaults.tpuDefault ?? false;
+		tpu = tpuChoiceOf(schedule?.tpu);
 		changeover = String(schedule?.changeoverMin ?? DEFAULT_CHANGEOVER_MIN);
 		error = null;
 	}
@@ -102,7 +103,7 @@
 			tz: tz.trim(),
 			windows,
 			slots: slots.trim() === '' ? undefined : sl,
-			tpu,
+			tpu: tpuValueOf(tpu),
 			changeoverMin: changeover.trim() === '' ? undefined : co
 		});
 	});
@@ -249,10 +250,11 @@
 						/>
 					</label>
 				</div>
-				<label class="psh-check">
-					<input type="checkbox" data-testid="schedule-tpu" bind:checked={tpu} />
-					<span>Prints TPU{defaults.tpuDefault ? ' (this model usually can)' : ''}</span>
-				</label>
+				<TpuSwitch
+					value={tpu}
+					modelDefaultYes={defaults.tpuDefault === true}
+					onchange={(v) => (tpu = v)}
+				/>
 
 				{#if error}<p class="psh-bad" role="alert" data-testid="schedule-error">{error}</p>{/if}
 
@@ -263,7 +265,7 @@
 					prefer={schedule?.prefer}
 					options={prefOptions}
 					tz={tz.trim() || undefined}
-					{tpu}
+					tpu={tpu === 'no' ? false : tpu === 'yes' ? true : null}
 					canEdit
 					{onsaved}
 				/>
@@ -408,19 +410,6 @@
 		input[type='text'] {
 			font-size: 16px;
 		}
-	}
-	.psh-check {
-		display: flex;
-		align-items: center;
-		gap: var(--sp-4);
-		min-height: 44px;
-		font-weight: 600;
-	}
-	.psh-check input {
-		width: 20px;
-		height: 20px;
-		margin: 0;
-		accent-color: var(--accent);
 	}
 	.psh-bad {
 		margin: 0;

@@ -96,7 +96,7 @@ test('a TPU preference on a printer that does not print TPU warns, and a bad sav
 	await item.getByTestId('prefs-open').click();
 	const editor = item.getByTestId('prefs-editor');
 	await editor.getByTestId('prefs-material-TPU').click();
-	await expect(editor.getByTestId('prefs-tpu-warn')).toContainText(/not set to print TPU/);
+	await expect(editor.getByTestId('prefs-tpu-warn')).toContainText(/set not to print TPU/);
 	await closePlanSettings(page);
 
 	// The API refuses nonsense with a reason (400), and a bad request changes nothing.
@@ -110,4 +110,45 @@ test('a TPU preference on a printer that does not print TPU warns, and a bad sav
 		headers: { origin: originOf(page) }
 	});
 	expect(missing.status()).toBe(400);
+});
+
+test('"Prints TPU" Not set gives no TPU warning, No does, and Not set survives a save and reload', async ({
+	page
+}) => {
+	test.setTimeout(150_000);
+	const { buildId, idB } = await setupMove(page, 'prefsunset');
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await openPlan(page, buildId);
+	await openPlanSettings(page, 'printers');
+	const item = page.locator(`[data-testid="plan-printer-settings"][data-printer="${idB}"]`);
+	const choice = (v: string) => item.getByTestId('plan-tpu').locator(`[data-value="${v}"]`);
+	await item.getByTestId('prefs-open').click();
+	const editor = item.getByTestId('prefs-editor');
+	await editor.getByTestId('prefs-material-TPU').click();
+
+	// The setup saved Yes; switch to Not set and save: no warning, and it is stored as unset.
+	await expect(choice('yes')).toHaveAttribute('aria-pressed', 'true');
+	await choice('unset').click();
+	await expect(choice('unset')).toHaveAttribute('aria-pressed', 'true');
+	await expect(editor.getByTestId('prefs-tpu-warn')).toHaveCount(0);
+	await item.getByTestId('printer-save').click();
+	await expect(item.getByText('Saved.')).toBeVisible();
+	await expect(editor.getByTestId('prefs-tpu-warn')).toHaveCount(0);
+
+	// An explicit No warns.
+	await choice('no').click();
+	await expect(editor.getByTestId('prefs-tpu-warn')).toContainText(/set not to print TPU/);
+	await choice('unset').click();
+	await expect(editor.getByTestId('prefs-tpu-warn')).toHaveCount(0);
+
+	// Reload: Not set is what comes back.
+	await page.reload();
+	await page.waitForLoadState('networkidle');
+	await page.getByTestId('print-view-plan').click();
+	await openPlanSettings(page, 'printers');
+	const again = page.locator(`[data-testid="plan-printer-settings"][data-printer="${idB}"]`);
+	await expect(again.getByTestId('plan-tpu').locator('[data-value="unset"]')).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
 });

@@ -36,7 +36,7 @@
 		options: PrefOptions;
 		/** Time zone for a printer with no schedule yet (the viewer's). */
 		tz?: string;
-		/** Whether the printer is set to print TPU (the schedule's "Prints TPU"); a TPU preference needs it. */
+		/** The schedule's "Prints TPU": true / false, null = Not set. Only an explicit false makes a TPU preference useless. */
 		tpu?: boolean | null;
 		canEdit: boolean;
 		onsaved?: (prefs: PrinterPrefs | null) => void;
@@ -133,10 +133,10 @@
 				{/each}
 			</div>
 		</fieldset>
-		{#if draft.materials.includes('TPU') && tpu !== true}
+		{#if draft.materials.includes('TPU') && tpu === false}
 			<p class="ppe-warn" role="status" data-testid="prefs-tpu-warn">
-				{printerName} is not set to print TPU, so this preference has no effect. Turn on "Prints TPU"
-				first.
+				{printerName} is set not to print TPU, so this preference has no effect. Set "Prints TPU" to Yes
+				or Not set first.
 			</p>
 		{/if}
 		<fieldset class="ppe-set">

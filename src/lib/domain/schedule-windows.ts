@@ -52,7 +52,11 @@ export interface PrinterSchedule {
 	overrides?: ScheduleOverride[];
 	/** Filament slots the printer has (default: the catalog's). */
 	slots?: number;
-	/** The printer may print TPU. */
+	/**
+	 * The printer may print TPU. Three states: `true`, `false`, or absent = "not set" (a `tpu: null` in a save
+	 * removes the key). Not set falls back to the catalog default (`PlanInputPrinter.tpu`); with none either,
+	 * the planner still places TPU plates and adds the caveat "TPU not confirmed". Only `false` refuses them.
+	 */
 	tpu?: boolean;
 	/** Minutes between one print ending and the next starting (default 10). */
 	changeoverMin?: number;
