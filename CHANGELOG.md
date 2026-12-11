@@ -8,7 +8,13 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Added
 
-- The Help page has a "Plan your prints" section (printer hours and days out, the Plan view, Accept plan, pinning a plate, Next up, colors that are not on hand, and why a plate can't be planned) and a short "Pieces per plate" section on "Keep my plates" and parts on several plates.
+- **Move plates on the plan by hand, and set printer preferences.** Drag a block on the Plan timeline to another printer or place in its queue (desktop), or tap a plate for "Print this next", "Move to…" and "Swap with…" (phone, and from the keyboard). A moved plate stays at that printer and place, marked "Moved by hand", and everything else re-plans around it; "Unpin" hands it back to the planner. "Swap with…" suggests plates of the same main filament colour and a similar print time, closest first, so you can print something else tonight without changing filament. A move a printer cannot take (no TPU, too big for the bed) is refused with the reason; a softer one (filament not on hand, outside the printer's preferences) asks first. In Plan settings → Printers each printer can prefer materials (for example TPU), colours, colour slots or parts: the plan favours it but still uses another printer when that finishes much sooner, and says why on the plate. Editors and owners can move plates; members who can only view cannot. Includes a database migration that adds two columns for the place of a moved plate.
+- The Help page has a "Plan your prints" section (printer hours and days out, the Plan view, moving, swapping and pinning a plate, printer preferences, Next up, colors that are not on hand, and why a plate can't be planned) and a short "Pieces per plate" section on "Keep my plates" and parts on several plates.
+
+### Changed
+
+- **The plan no longer needs accepting.** A plate's planned printer now follows the live plan: the "→ printer" chip, the Print tab's Printer filter, "Next up" and "Next on" show what the plan currently picks, and the "Accept plan" button is gone. Only plates you pin or move by hand keep a saved printer; printers saved earlier with "Accept plan" are no longer used (pinned plates stay pinned). "Plan for printer…" in a plate's status menu now pins the plate to that printer. When you add printer times from a file sliced for another printer, the printer the file was sliced for is offered first.
+- "Prints TPU" on a printer (Plan settings → Printers and "When can someone be here?") now has three choices: Not set, Yes and No. Not set keeps the plan's "TPU not confirmed" behaviour (the printer can still get TPU plates); only No keeps TPU plates off it. Saving the usual hours no longer turns a printer that was never set into Yes or No.
 
 ### Fixed
 

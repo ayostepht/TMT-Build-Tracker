@@ -1,6 +1,7 @@
 import { ApiError, requireEditor, requireMember } from '#lib/server/access.ts';
 import { readJson, requireUserId, respond } from '#lib/server/api.ts';
 import { getDb } from '#lib/server/db/index.ts';
+import { clearPlanUnitsCache } from '#lib/server/builds/plan-units.ts';
 import { pendingExpected, teamJobs } from '#lib/server/printers/jobs.ts';
 import { createPrinter, listPublic, toPublic } from '#lib/server/printers/store.ts';
 import { getSupervisor } from '#lib/server/printers/supervisor.ts';
@@ -47,5 +48,6 @@ export const POST: RequestHandler = (event) =>
 		requireEditor(db, org, userId);
 		const row = createPrinter(db, org, userId, body);
 		getSupervisor()?.refresh(row.id);
+		clearPlanUnitsCache(org);
 		return { printer: toPublic(row, true) };
 	});

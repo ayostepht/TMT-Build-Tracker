@@ -66,7 +66,8 @@ import { parsePrinter } from '#lib/printers/printer.ts';
 import { isPersonalOrg } from '../teams';
 import { autoRearrangeBuild, REARRANGE_KINDS } from './arrange-plan';
 import { applyPatches, loadBuildView } from './view';
-import { applyPlan, assignPlan } from './plan';
+import { assignPlan } from './plan';
+import { clearPlanUnitsCache } from './plan-units';
 import { figureSecondsFor, setPlateTime } from './plan-figures';
 import { REOPEN_PHASE, shouldReopen } from '#lib/domain/finished.ts';
 import { mergePieceTick } from '#lib/domain/piece-ticks.ts';
@@ -216,6 +217,7 @@ export function mutateBuild(
 		return o;
 	});
 	if (out.skip) return;
+	clearPlanUnitsCache(access.organizationId); // plates, runs, times and phases feed the plan
 	publish(db, buildId, userId, out.kind, now);
 }
 
@@ -1631,18 +1633,6 @@ export function assignPlanned(db: Db, buildId: string, userId: string, body: unk
 }
 
 /**
- * `POST /plan/apply`: accept the planner's proposal in one write, one activity row (`plan.apply`).
- * Pinned plates are left alone. Drafts are refused by `draftAllows` (the kind is not a draft kind).
- */
-export function applyPlanned(db: Db, buildId: string, userId: string, body: unknown): void {
-	mutateBuild(db, buildId, userId, (tx, view, now) => {
-		const done = applyPlan(tx, view, userId, now, body);
-		if (!done) return { kind: 'plan.apply', skip: true };
-		return { kind: 'plan.apply', payload: { ...done } };
-	});
-}
-
-/**
  * `PUT /plates/[number]/printer-time`: a typed time and/or grams of one plate on one workspace printer
  * (`seconds: null` clears it). Never replaces plates, so allowed while printing; drafts are refused.
  */
@@ -1675,10 +1665,12 @@ export function mutateBuildSystem(
 	fn: (tx: Db, view: BuildView, now: Date) => Outcome
 ): Outcome {
 	const now = new Date();
+	let org = '';
 	const out = db.transaction((txRaw) => {
 		const tx = txRaw as unknown as Db;
 		const view = loadBuildView(tx, buildId, viewAs);
 		if (!view) throw new ApiError(404, 'Not found');
+		org = view.build.organizationId;
 		const o = fn(tx, view, now);
 		if (o.skip) return o;
 		if (view.build.kind === 'draft' && !draftAllows(o.kind))
@@ -1698,8 +1690,10 @@ export function mutateBuildSystem(
 		pruneActivity(tx, buildId);
 		return o;
 	});
-	if (!out.skip)
+	if (!out.skip) {
+		clearPlanUnitsCache(org);
 		emitBuildEvent(buildId, { type: 'changed', kind: out.kind, by, at: now.toISOString() });
+	}
 	return out;
 }
 

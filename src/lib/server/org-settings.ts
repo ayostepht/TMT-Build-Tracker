@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db } from './db';
 import { keptByPrinterName } from '#lib/domain/spoolman.ts';
+import type { PrinterPrefs } from '#lib/domain/printer-prefs.ts';
 import {
 	MAX_OVERRIDES,
 	overrideCutoff,
@@ -353,19 +354,68 @@ export function savePrinterSchedule(
 	orgId: string,
 	printerId: string,
 	schedule: PrinterSchedule | null,
-	opts: { keepOverrides?: boolean } = {}
+	opts: { keepOverrides?: boolean; keepPrefer?: boolean } = {}
 ): SaveScheduleResult {
 	return inTx(db, (tx): SaveScheduleResult => {
 		let next = schedule;
+		const saved =
+			opts.keepOverrides || opts.keepPrefer ? getPrinterSchedules(tx, orgId)[printerId] : undefined;
 		if (next) {
 			if (!printerInOrg(tx, orgId, printerId)) return { ok: false, notFound: true };
-			if (opts.keepOverrides) {
-				const kept = getPrinterSchedules(tx, orgId)[printerId]?.overrides;
-				if (kept?.length) next = { ...next, overrides: kept };
-			}
+			if (opts.keepOverrides && saved?.overrides?.length)
+				next = { ...next, overrides: saved.overrides };
 		}
+		// Printer preferences belong to the printer, not to its hours: a save that does not name them keeps
+		// them, even when it clears the schedule (the entry then holds only the preferences).
+		if (opts.keepPrefer && saved?.prefer)
+			next = next
+				? { ...next, prefer: saved.prefer }
+				: { tz: saved.tz, windows: [], prefer: saved.prefer };
 		setPrinterSchedule(tx, orgId, printerId, next);
 		return { ok: true, schedule: next };
+	});
+}
+
+export type SavePrefsResult =
+	| { ok: true; schedule: PrinterSchedule | null; prefer: PrinterPrefs | null }
+	| { ok: false; notFound?: true; error: string };
+
+/**
+ * Set (validated preferences) or clear (null) one printer's soft preferences, inside one settings write, without
+ * touching its windows, overrides, slots, TPU or changeover. A printer with no schedule gets an entry with no
+ * windows (always attended) in `opts.tz` (a valid IANA zone, needed only then); an entry left with nothing in
+ * it after a clear is removed. The printer must belong to the workspace.
+ */
+export function savePrinterPrefs(
+	db: Db,
+	orgId: string,
+	printerId: string,
+	prefs: PrinterPrefs | null,
+	opts: { tz?: unknown; now?: number } = {}
+): SavePrefsResult {
+	return inTx(db, (tx): SavePrefsResult => {
+		if (!printerInOrg(tx, orgId, printerId))
+			return { ok: false, notFound: true, error: 'Not found' };
+		const cur = getPrinterSchedules(tx, orgId)[printerId] ?? null;
+		if (!cur && !prefs) return { ok: true, schedule: null, prefer: null };
+		let tz: string;
+		if (cur) tz = cur.tz;
+		else if (validZone(opts.tz)) tz = opts.tz;
+		else return { ok: false, error: 'This printer has no schedule yet: send its time zone (tz).' };
+		const { prefer: _old, ...rest } = cur ?? { tz, windows: [] };
+		void _old;
+		const c = validateSchedule(prefs ? { ...rest, prefer: prefs } : rest, opts.now);
+		if (!c.ok) return { ok: false, error: c.error };
+		const s = c.schedule;
+		const empty =
+			!s.windows.length &&
+			!s.overrides?.length &&
+			s.slots == null &&
+			s.tpu == null &&
+			s.changeoverMin == null &&
+			!s.prefer;
+		setPrinterSchedule(tx, orgId, printerId, empty ? null : s);
+		return { ok: true, schedule: empty ? null : s, prefer: s.prefer ?? null };
 	});
 }
 
