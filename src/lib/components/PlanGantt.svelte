@@ -86,6 +86,13 @@
 		const a = place(Math.max(s, from), Math.min(e, to), from, pph);
 		return `left:${a.left}px;width:${Math.max(0, a.width)}px`;
 	};
+	/** What a hover says about moving it: only this build's blocks drag. */
+	const blockTitle = (b: TlBlock, text: string) =>
+		b.kind === 'other'
+			? `${text}. Open that build to move it.`
+			: canDrag
+				? `${text}. Drag to move it, or click for more.`
+				: text;
 	const widthOf = (b: TlBlock) => place(b.start, b.end, from, pph).width;
 	const nowX = $derived(xOf(now, from, pph));
 
@@ -174,11 +181,25 @@
 	function move(e: PointerEvent) {
 		if (!press || e.pointerId !== press.id) return;
 		if (!drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_PX) return;
-		if (!drag) cache.clear();
+		if (!drag) {
+			cache.clear();
+			// No text selection and a grabbing cursor for the whole page while a block is held (WebKit starts a selection otherwise).
+			prevSelect = document.documentElement.style.userSelect;
+			document.documentElement.style.userSelect = 'none';
+			document.documentElement.style.setProperty('-webkit-user-select', 'none');
+			document.documentElement.style.cursor = 'grabbing';
+			window.getSelection()?.removeAllRanges();
+		}
 		autoScroll(e.clientX);
 		drag = { b: press.b, x: e.clientX, y: e.clientY, over: overAt(press.b, e.clientX, e.clientY) };
 	}
+	let prevSelect = '';
 	function end() {
+		if (drag) {
+			document.documentElement.style.userSelect = prevSelect;
+			document.documentElement.style.removeProperty('-webkit-user-select');
+			document.documentElement.style.cursor = '';
+		}
 		window.removeEventListener('pointermove', move);
 		window.removeEventListener('pointerup', up);
 		window.removeEventListener('pointercancel', cancel);
@@ -285,7 +306,7 @@
 								style="{px(b.start, b.end)}; --hex:{b.hex ?? 'var(--plan-bar)'}"
 								role="img"
 								aria-label={blockAria(b, l.name, now, tz)}
-								title={blockAria(b, l.name, now, tz)}
+								title="{blockAria(b, l.name, now, tz)}. Printing now: it cannot be moved."
 								data-testid="plan-tl-run"
 							>
 								{#if b.progress != null}<i
@@ -305,13 +326,15 @@
 								class:ptl-dragging={drag?.b.id === b.id}
 								style="{px(b.start, b.end)}; --hex:{b.hex ?? 'var(--plan-bar)'}"
 								aria-label={blockAria(b, l.name, now, tz)}
-								title={blockAria(b, l.name, now, tz)}
+								title={blockTitle(b, blockAria(b, l.name, now, tz))}
 								data-testid="plan-tl-block"
 								data-plate={b.plate}
 								data-printer={l.printerId}
 								data-kind={b.kind}
 								data-pinned={b.pinned || undefined}
 								data-manual={b.manual || undefined}
+								draggable="false"
+								ondragstart={(e) => e.preventDefault()}
 								onpointerdown={(e) => down(e, b)}
 								onclick={() => click(b)}
 							>
@@ -527,6 +550,7 @@
 			0 0 0 2px var(--accent);
 	}
 	.ptl-other {
+		cursor: default;
 		background: var(--ptl-other);
 		color: var(--muted);
 		box-shadow: inset 0 0 0 1px var(--ptl-other-edge);

@@ -187,7 +187,7 @@
 				open={partsOpen ?? draft.parts.length > 0}
 				ontoggle={(e) => (partsOpen = e.currentTarget.open)}
 			>
-				<summary
+				<summary aria-expanded={partsOpen ?? draft.parts.length > 0}
 					>Parts (optional){draft.parts.length ? `: ${draft.parts.length} picked` : ''}</summary
 				>
 				<div class="ppe-chips">
@@ -262,12 +262,24 @@
 		font-weight: 600;
 	}
 	.ppe-parts > summary::before {
-		content: '\25B8';
-		display: inline-block;
-		width: 1.2em;
+		content: '';
+		flex: none;
+		width: 7px;
+		height: 7px;
+		margin: 0 var(--sp-5) 2px var(--sp-2);
+		border-right: 2px solid currentColor;
+		border-bottom: 2px solid currentColor;
+		transform: rotate(-45deg);
+		transition: transform 0.15s;
 	}
 	.ppe-parts[open] > summary::before {
-		content: '\25BE';
+		transform: rotate(45deg);
+		margin-bottom: 4px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.ppe-parts > summary::before {
+			transition: none;
+		}
 	}
 	.ppe-warn {
 		margin: 0;

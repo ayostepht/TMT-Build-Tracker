@@ -145,7 +145,9 @@
 						open={prefsOpen[p.id] ?? !!p.planner.schedule?.prefer}
 						ontoggle={(e) => (prefsOpen[p.id] = e.currentTarget.open)}
 					>
-						<summary data-testid="prefs-open"
+						<summary
+							data-testid="prefs-open"
+							aria-expanded={prefsOpen[p.id] ?? !!p.planner.schedule?.prefer}
 							>Preferences{#if p.planner.schedule?.prefer}
 								<span class="ppr-sum">
 									· {describePrefs(p.planner.schedule.prefer)}</span
@@ -242,7 +244,28 @@
 		box-sizing: border-box;
 		max-width: 100%;
 	}
+	.ppr-prefs > summary::before {
+		content: '';
+		flex: none;
+		width: 7px;
+		height: 7px;
+		margin: 0 var(--sp-5) 2px var(--sp-2);
+		border-right: 2px solid currentColor;
+		border-bottom: 2px solid currentColor;
+		transform: rotate(-45deg);
+		transition: transform 0.15s;
+	}
+	.ppr-prefs[open] > summary::before {
+		transform: rotate(45deg);
+		margin-bottom: 4px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.ppr-prefs > summary::before {
+			transition: none;
+		}
+	}
 	.ppr-prefs > summary {
+		list-style: none;
 		cursor: pointer;
 		min-height: 32px;
 		display: flex;
