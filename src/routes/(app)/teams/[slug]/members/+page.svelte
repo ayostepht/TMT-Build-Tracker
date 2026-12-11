@@ -35,14 +35,17 @@
 {#if form?.error}<div class="error" role="alert">{form.error}</div>{/if}
 
 <h2>Members</h2>
-<ul class="tpl-list">
+<ul class="ds-list mem-list">
 	{#each data.members as m (m.id)}
-		<li class="ds-card ds-card--compact" data-testid="member-row">
-			<b>{m.name}</b> <span class="muted">{m.email}</span>
+		<li class="mem-row" data-testid="member-row">
+			<span class="mem-who"
+				><b>{m.name}</b> <span class="ds-mono ds-mono--xs muted mem-mail">{m.email}</span></span
+			>
 			{#if isOwner}
 				<form method="post" action="?/setRole" use:enhance>
 					<input type="hidden" name="memberId" value={m.id} />
 					<select
+						class="mem-field"
 						name="role"
 						value={m.role}
 						aria-label="Role of {m.name}"
@@ -54,13 +57,13 @@
 					</select>
 				</form>
 				<button
-					class="btn"
+					class="tbtn"
 					type="button"
 					data-testid="remove-member"
 					onclick={() => (removing = { id: m.id, name: m.name })}>Remove</button
 				>
 			{:else}
-				<span class="ds-badge ds-badge--sm">{m.role}</span>
+				<span class="ds-mono ds-mono--xs muted">{m.role}</span>
 			{/if}
 		</li>
 	{/each}
@@ -69,10 +72,11 @@
 {#if isOwner}
 	<h2>Invite</h2>
 	{#if form?.invited}
-		<div class="card stack" data-testid="invite-created">
-			<span>Invitation for {form.invited.email}. Share this link:</span>
+		<div class="mem-new" data-testid="invite-created">
+			<span class="muted">Invitation for {form.invited.email}. Share this link:</span>
 			<div class="mem-link">
 				<input
+					class="mem-field"
 					bind:this={newLink}
 					readonly
 					aria-label="Invite link"
@@ -80,7 +84,7 @@
 					onfocus={(e) => e.currentTarget.select()}
 				/>
 				<button
-					class="btn"
+					class="btn sm"
 					type="button"
 					data-testid="copy-invite"
 					onclick={() => copyLink(form.invited!.id, newLink)}
@@ -89,11 +93,13 @@
 			</div>
 		</div>
 	{/if}
-	<form class="card stack" method="post" action="?/invite" use:enhance>
-		<label class="field">Email<input type="email" name="email" required /></label>
+	<form class="mem-invite" method="post" action="?/invite" use:enhance>
+		<label class="field mem-email"
+			>Email<input class="mem-field" type="email" name="email" required /></label
+		>
 		<label class="field"
 			>Role
-			<select name="role">
+			<select class="mem-field" name="role">
 				<option value="editor" selected>editor</option>
 				<option value="viewer">viewer</option>
 			</select>
@@ -102,12 +108,15 @@
 	</form>
 	{#if data.invites.length}
 		<h3>Pending invitations</h3>
-		<ul class="tpl-list">
+		<ul class="ds-list mem-list">
 			{#each data.invites as i (i.id)}
-				<li class="ds-card ds-card--compact">
-					{i.email} ({i.role})
+				<li class="mem-pend">
+					<span class="mem-who"
+						>{i.email} <span class="ds-mono ds-mono--xs muted">{i.role}</span></span
+					>
 					<div class="mem-link">
 						<input
+							class="mem-field"
 							bind:this={pendingLinks[i.id]}
 							readonly
 							aria-label="Invite link for {i.email}"
@@ -115,7 +124,7 @@
 							onfocus={(e) => e.currentTarget.select()}
 						/>
 						<button
-							class="btn"
+							class="btn sm"
 							type="button"
 							data-testid="copy-pending-invite"
 							onclick={() => copyLink(i.id, pendingLinks[i.id] ?? null)}
@@ -124,7 +133,7 @@
 					</div>
 					<form method="post" action="?/revoke" use:enhance>
 						<input type="hidden" name="id" value={i.id} />
-						<button class="btn">Revoke</button>
+						<button class="tbtn">Revoke</button>
 					</form>
 				</li>
 			{/each}
@@ -163,14 +172,82 @@
 {/if}
 
 <style>
+	.mem-row,
+	.mem-pend {
+		display: flex;
+		align-items: center;
+		gap: 4px 12px;
+		flex-wrap: wrap;
+		padding: var(--sp-3) var(--sp-5);
+	}
+	.mem-who {
+		flex: 1 1 200px;
+		min-width: 0;
+		display: flex;
+		align-items: baseline;
+		gap: 4px 10px;
+		flex-wrap: wrap;
+	}
+	.mem-mail {
+		overflow-wrap: anywhere;
+	}
+	/* Fields styled like the app's own inputs (the native select was ~22px tall). */
+	.mem-field {
+		padding: var(--sp-3) var(--sp-5);
+		min-height: 36px;
+		box-sizing: border-box;
+		border: 1px solid var(--field-line);
+		border-radius: var(--r-md);
+		background: var(--paper);
+		font-size: var(--fs-base);
+		min-width: 0;
+	}
+	.tbtn {
+		border: 0;
+		background: none;
+		padding: 6px 4px;
+		color: var(--bad);
+		font-size: var(--fs-sm);
+		font-weight: 600;
+	}
+	.tbtn:hover {
+		text-decoration: underline;
+	}
+	.mem-pend .tbtn {
+		color: var(--muted);
+	}
+	@media (pointer: coarse) {
+		.mem-field {
+			min-height: 44px;
+		}
+		.tbtn {
+			min-height: 44px;
+			padding-inline: 10px;
+		}
+	}
+	.mem-invite {
+		display: flex;
+		align-items: end;
+		gap: var(--sp-5);
+		flex-wrap: wrap;
+	}
+	.mem-invite .mem-email {
+		flex: 1 1 240px;
+		min-width: 0;
+	}
+	.mem-new {
+		display: grid;
+		gap: var(--sp-3);
+	}
 	.mem-link {
 		display: flex;
 		gap: 8px;
 		align-items: center;
-		flex-wrap: wrap;
+		flex: 1 1 260px;
+		min-width: 0;
 	}
 	.mem-link input {
-		flex: 1 1 220px;
+		flex: 1 1 140px;
 		min-width: 0;
 	}
 	.mem-actions {

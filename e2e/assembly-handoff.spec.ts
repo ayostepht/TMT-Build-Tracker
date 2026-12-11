@@ -168,6 +168,9 @@ test('assembly progress and checks update live for a second user', async ({ page
 	await editor.page.goto(`/builds/${buildId}/finish`);
 	await editor.page.waitForLoadState('networkidle');
 	const step = (p: typeof page) => p.locator('.astep[data-step="frame.handle"]');
+	// Only the next open step is expanded; open this one if it is not.
+	const tog = step(editor.page).locator('.tog[aria-expanded="false"]');
+	if (await tog.count()) await tog.click();
 	await step(editor.page).getByLabel('Handle front sits flat (no warp gap)').check();
 	await step(editor.page).getByRole('button', { name: 'Mark step done' }).click();
 	await expect(step(editor.page)).toHaveAttribute('data-done', 'true');

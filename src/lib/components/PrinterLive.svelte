@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { jobAction } from '#lib/client/api.ts';
 	import type { PrinterStore } from '#lib/client/printer-store.svelte.ts';
-	import { fmtRemaining, type PrinterJobView } from '#lib/printers/status.ts';
+	import type { PrinterJobView } from '#lib/printers/status.ts';
 	import { getBuildCtx } from './build-context.svelte.ts';
 	import CameraTile from './CameraTile.svelte';
+	import PrinterStats from './PrinterStats.svelte';
 	import { runInfo } from '#lib/domain/index.ts';
 	import { partColor, runChoices, runOptionLabel } from './run-label.ts';
 
@@ -64,6 +65,11 @@
 						? 'Printer offline'
 						: 'Printing'}</span
 			>
+			{#if ctx.canEdit}
+				<button class="plain-act" type="button" disabled={busy} onclick={unlink}
+					>Not this plate</button
+				>
+			{/if}
 		</div>
 		<div class="prog">
 			<div
@@ -99,35 +105,7 @@
 				{/if}
 			</div>
 		{/if}
-		<div class="facts">
-			{#if live?.layer !== undefined && live.totalLayers}<span data-testid="live-layer"
-					>Layer {live.layer} / {live.totalLayers}</span
-				>{:else if live?.totalLayers}<span data-testid="live-layer">{live.totalLayers} layers</span
-				>{/if}
-			{#if live?.remainingSec !== undefined}<span data-testid="live-left"
-					>{fmtRemaining(live.remainingSec)} left</span
-				>{/if}
-			{#if live?.nozzles && live.nozzles.length > 1}
-				{#each live.nozzles as n, i (i)}
-					<span
-						class:act={n.active}
-						title={n.active ? 'In use' : undefined}
-						data-testid="live-nozzle">T{i + 1} {n.c == null ? '–' : `${Math.round(n.c)}°`}</span
-					>
-				{/each}
-			{:else if live?.nozzleC !== undefined}<span>nozzle {Math.round(live.nozzleC)}°</span>{/if}
-			{#if live?.bedC !== undefined}<span>bed {Math.round(live.bedC)}°</span>{/if}
-			{#if live?.chamberC !== undefined}<span data-testid="live-chamber"
-					>chamber {Math.round(live.chamberC)}°</span
-				>{/if}
-		</div>
-		{#if ctx.canEdit}
-			<div class="acts">
-				<button class="btn ghost sm" type="button" disabled={busy} onclick={unlink}
-					>Not this plate</button
-				>
-			</div>
-		{/if}
+		{#if live}<PrinterStats s={live} prefix="live" />{/if}
 	</div>
 	<div class="livecam"><CameraTile printerId={job.printerId} name={job.printerName} /></div>
 </div>
@@ -242,27 +220,25 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
-	.facts {
-		display: flex;
-		flex-wrap: wrap;
-		font: 400 var(--fs-sm) / 1.5 var(--f-mono);
-		font-variant-numeric: tabular-nums;
+	.plain-act {
+		margin-left: auto;
+		padding: 0 var(--sp-2);
+		min-height: 28px;
+		border: 0;
+		background: none;
 		color: var(--muted);
+		font: inherit;
+		font-size: var(--fs-xs);
+		text-decoration: underline;
+		cursor: pointer;
 	}
-	.facts > span:not(:last-child)::after {
-		content: '·';
-		margin: 0 var(--sp-4);
-	}
-	.facts .act {
+	.plain-act:hover:not(:disabled) {
 		color: var(--ink);
-		font-weight: 600;
-	}
-	.acts {
-		display: flex;
 	}
 	@media (pointer: coarse) {
-		.acts .btn {
+		.plain-act {
 			min-height: 44px;
+			min-width: 44px;
 		}
 	}
 </style>

@@ -6,6 +6,7 @@
 	import PrinterCard from '#lib/components/PrinterCard.svelte';
 	import PrinterScheduleSheet from '#lib/components/PrinterScheduleSheet.svelte';
 	import UnloggedNotice from '#lib/components/UnloggedNotice.svelte';
+	import InfoTip from '#lib/components/ui/InfoTip.svelte';
 	import PrinterJobLink from '#lib/components/PrinterJobLink.svelte';
 	import { splitTeamJobs, type PrinterJobView } from '#lib/printers/status.ts';
 	import type { PageProps } from './$types';
@@ -32,17 +33,18 @@
 
 <section class="pr-page">
 	<div class="pr-head">
-		<h2>Printers</h2>
+		<h2>
+			Printers
+			<InfoTip
+				label="About this page"
+				text="Live progress of the printers your chapter prints on, and the prints they ran. Status is read-only: this app never starts, stops or moves a printer. Printers are set up on the Integrations page."
+			/>
+		</h2>
 		{#if data.canEdit && store.printers.length}
 			<a class="btn" href={integrationsHref} data-testid="printers-manage">Add or manage printers</a
 			>
 		{/if}
 	</div>
-	<p class="muted pr-intro">
-		Live progress of the printers your chapter prints on, and the prints they ran. Status is
-		read-only: this app never starts, stops or moves a printer. Printers are set up on the
-		Integrations page.
-	</p>
 	{#if store.error}<div class="error" role="alert">{store.error}</div>{/if}
 
 	{#if store.loaded && !store.printers.length}
@@ -199,10 +201,6 @@
 	}
 	.pr-empty p {
 		margin: 0;
-	}
-	.pr-intro {
-		max-width: 70ch;
-		font-size: var(--fs-sm);
 	}
 	.jobrow {
 		padding: var(--sp-4) var(--sp-7);

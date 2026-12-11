@@ -380,9 +380,6 @@
 	.pst-sub {
 		display: flex;
 		gap: var(--sp-2);
-		padding: var(--sp-2);
-		border-radius: var(--r-md);
-		background: var(--accent-soft);
 	}
 	.pst-sub {
 		width: fit-content;
@@ -396,18 +393,21 @@
 		min-height: 44px;
 		padding: 0 var(--sp-5);
 		border: 0;
-		border-radius: var(--r-md);
+		border-radius: 0;
 		background: transparent;
-		color: var(--ink);
+		color: var(--muted);
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;
 	}
+	.pst-tab:hover,
+	.pst-subtab:hover {
+		color: var(--ink);
+	}
 	.pst-tab[aria-selected='true'],
 	.pst-subtab[aria-pressed='true'] {
-		background: var(--card);
 		color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
+		box-shadow: inset 0 -2px 0 var(--accent);
 	}
 	.pst-tab:focus-visible,
 	.pst-subtab:focus-visible {

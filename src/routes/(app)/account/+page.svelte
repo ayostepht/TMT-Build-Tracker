@@ -5,6 +5,7 @@
 	import { authClient } from '#lib/auth-client.ts';
 	import { clearPrivateCaches } from '#lib/client/pwa.ts';
 	import Dialog from '#lib/components/design/share/Dialog.svelte';
+	import InfoTip from '#lib/components/ui/InfoTip.svelte';
 	import AdminPicker from './AdminPicker.svelte';
 	import type { PageProps } from './$types';
 
@@ -39,32 +40,39 @@
 <section class="stack narrow acct-page">
 	<div class="kicker">Account</div>
 	<h1>{data.name}</h1>
-	<p class="muted">{data.email}</p>
-	<p class="muted"><small>People in a chapter can see each other's name and email.</small></p>
+	<p class="muted acct-mail">
+		<span class="ds-mono">{data.email}</span>
+		<InfoTip
+			label="Who can see my email"
+			text="People in a chapter can see each other's name and email."
+		/>
+	</p>
 
-	<div class="card stack">
-		<h2>Export my data</h2>
-		<p class="muted">
-			One JSON file with your profile, your chapters, your saved designs and the builds in My
-			builds. Photos are listed by file name only.
-		</p>
-		<div>
+	<div class="ds-rule stack">
+		<div class="sec-h">
+			<h2>Export my data</h2>
+			<InfoTip
+				label="What the export holds"
+				text="One JSON file with your profile, your chapters, your saved designs and the builds in My builds. Photos are listed by file name only."
+			/>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-			<a class="btn" href="/api/account/export" download data-testid="export-data"
+			<a class="btn sm" href="/api/account/export" download data-testid="export-data"
 				>Download my data</a
 			>
 		</div>
 	</div>
 
 	{#if data.isAdmin}
-		<div class="card stack" data-testid="site-admins">
-			<h2>Site admins</h2>
-			<p class="muted">
-				Site admins manage the kit and who else is an admin. Admins set by the server configuration
-				cannot be changed here. If ADMIN_EMAILS names someone who has no account yet, the first
-				account stays admin until they sign up. On a self-hosted server, an address in ADMIN_EMAILS
-				becomes an admin as soon as someone registers it, so register it first.
-			</p>
+		<div class="ds-rule stack" data-testid="site-admins">
+			<div class="sec-h">
+				<h2>Site admins</h2>
+				<InfoTip label="About site admins">
+					Site admins manage the kit and who else is an admin. Admins set by the server
+					configuration cannot be changed here. If ADMIN_EMAILS names someone who has no account
+					yet, the first account stays admin until they sign up. On a self-hosted server, an address
+					in ADMIN_EMAILS becomes an admin as soon as someone registers it, so register it first.
+				</InfoTip>
+			</div>
 			<ul class="acct-list admins">
 				{#each data.siteAdmins as a (a.id)}
 					<li class="admin-row">
@@ -91,12 +99,20 @@
 		</div>
 	{/if}
 
-	<div class="card danger-zone stack" data-testid="delete-account-card">
-		<h2>Delete my account</h2>
-		<p class="muted">
-			This removes your sign-in and everything in My builds, including its builds, drafts, photos,
-			saved designs and custom filaments. It cannot be undone.
-		</p>
+	<div class="ds-rule stack acct-danger" data-testid="delete-account-card">
+		<div class="sec-h">
+			<h2>Delete my account</h2>
+			<InfoTip
+				label="What deleting removes"
+				text="This removes your sign-in and everything in My builds, including its builds, drafts, photos, saved designs and custom filaments. It cannot be undone."
+			/>
+			<button
+				class="btn sm danger"
+				type="button"
+				data-testid="delete-account-open"
+				onclick={() => (open = true)}>Delete my account…</button
+			>
+		</div>
 		{#if data.siteBlock}
 			<div class="error" role="alert" data-testid="delete-site-block-card">
 				{data.siteBlockMessage}
@@ -109,14 +125,6 @@
 				{/each}
 			</div>
 		{/if}
-		<div>
-			<button
-				class="btn danger"
-				type="button"
-				data-testid="delete-account-open"
-				onclick={() => (open = true)}>Delete my account…</button
-			>
-		</div>
 	</div>
 </section>
 
@@ -224,7 +232,28 @@
 <style>
 	.acct-page {
 		display: grid;
-		gap: 16px;
+		gap: 12px;
+	}
+	.acct-mail {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin: 0;
+	}
+	.sec-h {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.sec-h h2 {
+		font-size: var(--fs-lg);
+	}
+	.sec-h > :global(.btn) {
+		margin-left: auto;
+	}
+	.acct-danger {
+		border-top-color: var(--bad);
 	}
 	.acct-list {
 		margin: 0;

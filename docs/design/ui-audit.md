@@ -809,6 +809,48 @@ screens) are unchanged. Before and after screenshots share file names under `ui-
 Not in the pilot (P2/P3 above): Finish, Files, Activity, Stats, Studio and Designs, settings
 pages, the wizard, Members, dialogs, the role chip and "parts without weight" chip, and icons.
 
+## Round 2
+
+Feedback on round 1 (reviewed in the live preview): "a small step in the right direction but the
+UI still feels inefficient". Round 2 cuts space, boxes and words harder, with the same fonts and
+colour tokens. Before and after screenshots share file names under `ui-audit/round2/before/` and
+`ui-audit/round2/after/` (390, 1440 and 1920 px, light and dark): `r2-now-card`, `r2-overview`,
+`r2-part-expanded`, `r2-print-seg`, `r2-printers`, `r2-finish`, `r2-settings`, `r2-members`; after
+only: `r2-guide-sheet`, `r2-infotip`, `r2-now-edit`.
+
+- **Helper text behind an "i".** One shared component, `ui/InfoTip.svelte`: a small line "i"
+  button with an accessible label; the text shows on hover and keyboard focus, toggles on tap, and
+  closes on Esc or a tap outside. It stays in the DOM as the button's accessible description, and
+  the button gets a 44 px hit area on touch screens. Used on the Now card, Print rows, filament
+  block, Printers, Integrations, Overview, Finish, Settings and Account. `e2e/infotip.spec.ts`
+  covers mouse, keyboard and touch.
+- **Printer stats with icons.** `ui/Icon.svelte` (original line icons) and `ui/IconStat.svelte`
+  (icon, mono value, label for screen readers). The live line reads `168 / 400 · 58m · 25° · 24° ·
+28°` with layer, time, nozzle, bed and chamber icons, and fits one line at 360 px (294 px used).
+- **"Sent to printer" is one line**: "Started 11:54 AM · ~460 g · 1h 40m · 46m in, done ~1:34 PM",
+  with Edit (editors only) opening the three fields in place. 110 → 41 px at 1440, 165 → 97 px at 390.
+- **Print → Parts row is about printing.** File, notes, per-piece walls, infill and STEP names, and
+  the guide pages moved into a Guide pop-up (`PartGuideSheet`: a bottom sheet on phones, a dialog on
+  desktop), opened from a "Guide" control on each row. Piece tick boxes stay on the row, as name and
+  count in a grid; Log a print, weight and Assigned to share one line. The expanded "Connectors" row
+  went from 893 to 147 px at 1440 and from 1259 to 545 px at 390.
+- **Segmented controls and tabs** (`.ds-seg` and every user of it): plain text labels; the
+  selected one is accent with a 2 px underline. No track, no pill, no shadow; 44 px tap height on
+  touch screens. Build tabs and the phone bar use the same 2 px cue.
+- **Now card**: 466 → 396 px at 1440 and 994 → 737 px at 390, camera included.
+- **Finish**: the checklist is one list of step rows; only the next open step is expanded (its
+  instruction visible), notes open behind "+ Note" (and open on their own when a note exists).
+- **Settings, Members, Account**: flat sections with label-left, control-right rows; the starting
+  spool inputs sit on each filament's row under one column header; Members is one list with styled
+  role selects (44 px and 16 px on touch screens) and text-button Remove.
+- **Specs updated for intended changes**: `now-job-split-plate`, `plate-retry`, `log-plate`,
+  `print-start`, `viewer`, `assembly-handoff` (open the Edit control, the plate heading or a step
+  first; assertions keep their intent).
+
+Left for a later round: the Finish handoff cards (recipient, safety checks, photos), the role chip
+and "parts without weight" pill on the Now card head (they still take two lines on a phone), and a
+Guide control on the plate heading.
+
 ## Decisions for the maintainer
 
 1. **Card radius 9 → 6 px.** One radius for cards, inputs and buttons makes the app read sharper

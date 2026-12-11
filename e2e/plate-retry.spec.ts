@@ -145,6 +145,7 @@ test('Retry after an unlogged cancelled print: logging the old print keeps the p
 		await expect(card).toBeVisible();
 		await expect(card.getByTestId('plate-status')).toHaveAttribute('data-status', 'Printing');
 		// The Started field shows the start to the minute; it is B's, not A's and not "now".
+		await card.getByTestId('now-step-edit').click();
 		await expect(card.getByLabel('Started')).toHaveValue(await localInput(page, jobB.startedAt!));
 		expect(await localInput(page, jobB.startedAt!)).not.toBe(
 			await localInput(page, jobA.startedAt!)
@@ -217,6 +218,7 @@ test('Choosing Printing on a printer that already runs the print keeps the print
 		await page.goto(`/builds/${buildId}`);
 		const card = page.getByTestId('now-card').filter({ hasText: `Plate ${plateNo}` });
 		await expect(card).toBeVisible();
+		await card.getByTestId('now-step-edit').click();
 		await expect(card.getByLabel('Started')).toHaveValue(await localInput(page, job.startedAt!));
 	} finally {
 		mock.set(IDLE);

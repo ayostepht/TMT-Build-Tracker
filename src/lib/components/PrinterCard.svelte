@@ -1,8 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import PrinterStats from './PrinterStats.svelte';
+	import InfoTip from './ui/InfoTip.svelte';
 	import { summarizeSchedule } from '#lib/domain/schedule-summary.ts';
 	import {
-		fmtRemaining,
 		printerTypeLabel,
 		type PrinterPublic,
 		type PrinterStatus
@@ -58,7 +59,6 @@
 		manual: 'Not connected',
 		connecting: 'Connecting…'
 	};
-	const t = (v: number | undefined) => (v === undefined ? null : `${Math.round(v)}°`);
 </script>
 
 <article
@@ -117,35 +117,7 @@
 			{@const showJob = s.state === 'printing' || s.state === 'paused' || s.state === 'done'}
 			{@const showTemps = !compact && s.state !== 'offline'}
 			{#if showJob || showTemps}
-				<div class="log">
-					{#if showJob}
-						{#if s.layer !== undefined && s.totalLayers}<span
-								>Layer {s.layer} / {s.totalLayers}</span
-							>{:else if s.totalLayers}<span data-testid="printer-layers"
-								>{s.totalLayers} layers</span
-							>{/if}
-						{#if s.remainingSec !== undefined && s.state !== 'done'}<span data-testid="printer-left"
-								>{fmtRemaining(s.remainingSec)} left</span
-							>{/if}
-						{#if s.elapsedSec !== undefined}<span>{fmtRemaining(s.elapsedSec)} elapsed</span>{/if}
-					{/if}
-					{#if showTemps}
-						{#if s.nozzles && s.nozzles.length > 1}
-							{#each s.nozzles as n, i (i)}
-								<span
-									class="noz"
-									class:act={n.active}
-									title="Nozzle T{i + 1}{n.active ? ' (in use)' : ''}"
-									data-testid="printer-nozzle"
-									data-active={n.active ? 'true' : 'false'}
-									>T{i + 1} {n.c == null ? '–' : t(n.c)}</span
-								>
-							{/each}
-						{:else if t(s.nozzleC)}<span title="Nozzle">nozzle {t(s.nozzleC)}</span>{/if}
-						{#if t(s.bedC)}<span title="Bed">bed {t(s.bedC)}</span>{/if}
-						{#if t(s.chamberC)}<span title="Chamber">chamber {t(s.chamberC)}</span>{/if}
-					{/if}
-				</div>
+				<PrinterStats {s} prefix="printer" job={showJob} temps={showTemps} />
 			{/if}
 			{#if !compact && s.state !== 'offline' && s.filaments?.length}
 				<div class="slots" aria-label="Filament slots">
@@ -164,9 +136,11 @@
 			</p>{/if}
 		{#if printer.planner}
 			<div class="pc-sched" data-testid="printer-schedule">
-				<span class="msg" data-testid="schedule-summary"
-					>{scheduleText || 'No schedule set: counts as always attended.'}</span
-				>
+				<span class="msg" data-testid="schedule-summary">{scheduleText || 'No schedule set'}</span
+				>{#if !scheduleText}<InfoTip
+						label="About no schedule"
+						text="No schedule set: counts as always attended."
+					/>{/if}
 				{#if onSchedule}<button
 						class="btn ghost sm"
 						type="button"
@@ -287,27 +261,12 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.log,
 	.slots {
 		display: flex;
 		flex-wrap: wrap;
 		color: var(--muted);
-	}
-	.log {
-		font: 400 var(--fs-sm) / 1.5 var(--f-mono);
-		font-variant-numeric: tabular-nums;
-	}
-	.slots {
 		gap: var(--sp-2) var(--sp-7);
 		font-size: var(--fs-sm);
-	}
-	.log > span:not(:last-child)::after {
-		content: '·';
-		margin: 0 var(--sp-4);
-	}
-	.noz.act {
-		color: var(--ink);
-		font-weight: 600;
 	}
 	.slot {
 		display: inline-flex;

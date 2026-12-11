@@ -39,8 +39,10 @@ test('Marking Printing works from the Print tab: plate grouping and part detail'
 	await row(page, slug)
 		.getByRole('button', { name: /^Details for/ })
 		.click();
-	const plateBadge = row(page, slug).getByTestId('plate-status');
-	await expect(plateBadge).toHaveAccessibleName(/^Plate \d+ status: To print\. Change status$/);
-	await chooseStatus(plateBadge, 'Printing');
+	// The expanded row no longer repeats the plate block; a one-part plate has no plate badge on
+	// its heading, so the row's own status control starts the plate.
+	const badge = row(page, slug).getByTestId('part-status');
+	await expect(badge).toHaveAccessibleName(/ status: To print\. Change status$/);
+	await chooseStatus(badge, 'Printing');
 	await expect(row(page, slug)).toHaveAttribute('data-s', 'Printing');
 });

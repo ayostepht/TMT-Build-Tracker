@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InfoTip from './ui/InfoTip.svelte';
 	import {
 		addPrinter,
 		discoverPrinters,
@@ -524,7 +525,13 @@
 
 	{#if !isManual}
 		<fieldset class="cam" data-testid="pf-camera">
-			<legend>Camera</legend>
+			<legend
+				>Camera
+				{#if camSupported && !viaLink}<InfoTip
+						label="About the camera address"
+						text="Leave the camera address empty to use the automatic address. A custom address must be on the same address as the printer (any port)."
+					/>{/if}</legend
+			>
 			{#if camSupported}
 				<label class="chk"
 					><input type="checkbox" bind:checked={f.cameraEnabled} data-testid="pf-camera-on" /> Show the
@@ -545,10 +552,6 @@
 							maxlength="500"
 							data-testid="pf-camera-url"
 						/>
-						<small
-							>Leave empty to use the automatic address. A custom address must be on the same
-							address as the printer (any port).</small
-						>
 					</label>
 					{#if u1Hint}
 						<p class="muted hint u1hint" data-testid="pf-camera-u1-hint">

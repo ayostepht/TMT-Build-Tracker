@@ -3,6 +3,7 @@
 	import { dateIn } from '#lib/domain/schedule-windows.ts';
 	import { getBuildCtx } from './build-context.svelte.ts';
 	import { calendarDayLabel, localZone } from './plan-view.ts';
+	import InfoTip from './ui/InfoTip.svelte';
 
 	/**
 	 * "Not on hand" for one colour of this build: the print planner skips prints that need it until it is
@@ -58,10 +59,13 @@
 						/>
 					</label>
 				{/if}
+				{#if !compact}
+					<InfoTip
+						label="About not on hand"
+						text="The plan skips prints that need it until it's back."
+					/>
+				{/if}
 			</div>
-			{#if !compact}
-				<p class="foh-help">The plan skips prints that need it until it's back.</p>
-			{/if}
 		{:else if off}
 			<p class="foh-help" data-testid="on-hand-state">
 				Not on hand{f.backOn ? `, back ${dayLabel(f.backOn)}` : ''}. The plan skips prints that need

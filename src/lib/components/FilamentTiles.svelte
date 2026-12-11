@@ -23,6 +23,7 @@
 	import SpoolmanSlotLine from './SpoolmanSlotLine.svelte';
 	import FilamentOnHand from './FilamentOnHand.svelte';
 	import { calendarDayLabel } from './plan-view.ts';
+	import InfoTip from './ui/InfoTip.svelte';
 
 	const ctx = getBuildCtx();
 	const stats = $derived(filamentStats(ctx.view));
@@ -190,13 +191,18 @@
 				{/snippet}
 				{#snippet gap()}
 					{#if s.unknownParts.length}
-						<span class="ft-gap" data-testid="unknown-weights">
-							{s.unknownParts.length}
-							{s.unknownParts.length === 1 ? 'part' : 'parts'} without weight, not counted:
+						<span class="ft-gap" data-testid="unknown-weights"
+							><span class="sr-only"
+								>{s.unknownParts.length}
+								{s.unknownParts.length === 1 ? 'part' : 'parts'} without weight, not counted:
+							</span><span aria-hidden="true">Unweighed:</span>
 							{#each s.unknownParts as slug, i (slug)}{i ? ', ' : ' '}<a
 									href="{printUrl}#part-{slug}">{nameOf(slug)}</a
-								>{/each}. Add a weight on the Print tab.
-						</span>
+								>{/each}<InfoTip
+								label="About parts without a weight"
+								text="These parts have no weight yet, so they are not counted in the filament numbers (hence the ≥ and ≤). Add a weight on the Print tab."
+							/></span
+						>
 					{/if}
 				{/snippet}
 				{#snippet bar()}
@@ -513,10 +519,10 @@
 
 		{#if !spoolmanOn && integrationsHref && stats.length}
 			<li class="ft-row ft-sm-off" data-testid="spoolman-line-off">
-				<p class="muted">
-					Track these filaments' grams in Spoolman.
-					<a href={integrationsHref}>Connect Spoolman</a>
-				</p>
+				<a class="pill-link" href={integrationsHref}>Connect Spoolman</a><InfoTip
+					label="About Spoolman"
+					text="Connect Spoolman to track these filaments' grams there."
+				/>
 			</li>
 		{/if}
 
@@ -526,39 +532,35 @@
 					><span class="clock" aria-hidden="true"></span><span class="ft-name">Print time</span
 					></span
 				>
-				<span class="ft-timeleft"
-					><b>{tl.text}</b> left{time.adjustedLeftSec && time.known
-						? ' at your pace'
-						: ''}{tl.kind === 'estimate'
-						? ' (est.)'
-						: time.learned
-							? ' (from your slice)'
+				<span class="ft-timeline ds-mono ds-mono--xs"
+					><span
+						data-testid="time-logged"
+						title="{r1(time.keptHours)} h good, {r1(time.lostHours)} h failed"
+						>{r1(time.loggedHours)} h logged{time.lostHours > 0
+							? ` (${r1(time.lostHours)} failed)`
 							: ''}</span
-				>
-			</div>
-			<div class="ft-l2">
-				<span class="ft-bar" title="Share of estimated print time done">
-					<span class="kept" style="width:{timeDone}%;background:var(--ok)"></span>
-				</span>
-				<span class="ft-mono ds-mono ds-mono--xs"
-					><span data-testid="time-logged"
-						>{r1(time.loggedHours)} h logged ({r1(time.keptHours)} good · {r1(time.lostHours)} failed)</span
 					>
-					· {#if time.known}~{fmtH(time.totalSec)}{time.estimated ? ' (est.)' : ''} total, about {Math.round(
-							time.totalSec / 86400
-						)} days nonstop{:else}— total{/if}</span
+					· {#if time.known}~{fmtH(time.totalSec)}{time.estimated ? ' est' : ''}{:else}— est{/if}
+					· <b>{tl.text}</b> left{time.adjustedLeftSec && time.known ? ' at your pace' : ''}</span
+				><InfoTip label="About the print time estimate"
+					>{time.paceRatio
+						? `Calibrated: ${time.pace?.text ?? ''}`
+						: !time.known
+							? 'No time estimate yet. Upload a sliced file to get one.'
+							: time.estimated
+								? (time.rough ? 'Rough estimate' : 'Estimate') +
+									" from MakeGood's X/P/A plate times. Log hours to calibrate."
+								: 'Estimates from the template profile. Log hours to calibrate.'}{time.known
+						? ` About ${Math.round(time.totalSec / 86400)} days nonstop.`
+						: ''}
+					{r1(time.keptHours)} h good, {r1(time.lostHours)} h failed.{time.learned
+						? ' Left time is from your slice.'
+						: ''}</InfoTip
 				>
 			</div>
-			<div class="ft-note">
-				{time.paceRatio
-					? `Calibrated: ${time.pace?.text ?? ''}`
-					: !time.known
-						? 'No time estimate yet. Upload a sliced file to get one.'
-						: time.estimated
-							? (time.rough ? 'Rough estimate' : 'Estimate') +
-								" from MakeGood's X/P/A plate times. Log hours to calibrate."
-							: 'Estimates from the template profile. Log hours to calibrate.'}
-			</div>
+			<span class="ft-bar" title="Share of estimated print time done">
+				<span class="kept" style="width:{timeDone}%;background:var(--ok)"></span>
+			</span>
 		</li>
 	</ul>
 </section>
@@ -588,7 +590,7 @@
 		gap: 4px;
 		width: 100%;
 		min-height: 48px;
-		padding: var(--sp-4) var(--sp-6);
+		padding: var(--sp-3) var(--sp-6);
 		background: none;
 		border: 0;
 		text-align: left;
@@ -636,9 +638,6 @@
 		display: grid;
 		gap: 4px;
 		min-width: 0;
-	}
-	.ft-time .ft-l2 {
-		padding: 0 var(--sp-6);
 	}
 	.ft-mono {
 		color: var(--muted);
@@ -708,7 +707,7 @@
 	.ft-gap {
 		font-size: var(--fs-xs);
 		line-height: 1.35;
-		color: var(--muted);
+		color: var(--warn);
 	}
 	.ft-gap a {
 		color: var(--ink);
@@ -742,7 +741,8 @@
 		font: inherit;
 		font-size: var(--fs-xs);
 		color: var(--muted);
-		text-decoration: underline;
+		opacity: 0.8;
+		text-decoration: none;
 		cursor: pointer;
 		white-space: nowrap;
 	}
@@ -754,10 +754,11 @@
 		flex-basis: 100%;
 		padding: 0;
 	}
-	.ft-sm-off p {
-		margin: 0;
-		padding: var(--sp-4) var(--sp-6);
-		font-size: var(--fs-xs);
+	.ft-sm-off {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-3);
+		padding: var(--sp-2) var(--sp-6);
 	}
 	.ft-sm :global(.sl) {
 		justify-items: start;
@@ -776,30 +777,26 @@
 	}
 	.ft-time {
 		display: grid;
-		gap: var(--sp-3);
-		padding: var(--sp-5) 0;
+		gap: var(--sp-2);
+		padding: var(--sp-4) var(--sp-6);
+	}
+	.ft-timeline {
+		color: var(--muted);
+		min-width: 0;
+	}
+	.ft-timeline b {
+		color: var(--ink);
+		font-weight: 500;
 	}
 	.ft-timehead {
 		display: flex;
 		align-items: center;
 		gap: var(--sp-4);
-		padding: 0 var(--sp-6);
 		min-width: 0;
 		flex-wrap: wrap;
 	}
-	.ft-timeleft {
-		font: 400 var(--fs-xs) / 1.3 var(--f-mono);
-		font-variant-numeric: tabular-nums;
-		color: var(--muted);
-	}
-	.ft-timeleft b {
-		color: var(--ink);
-		font-weight: 500;
-	}
-	.ft-note {
-		padding: 0 var(--sp-6);
-		font-size: var(--fs-xs);
-		color: var(--muted);
+	.ft-timehead .ft-who {
+		flex: 0 0 auto;
 	}
 	.ft-sub {
 		display: none;
@@ -953,7 +950,7 @@
 			grid-template-columns: minmax(0, 1.5fr) 110px 90px 120px minmax(80px, 1fr) 150px;
 			align-items: center;
 			gap: var(--sp-5);
-			padding: var(--sp-3) var(--sp-6);
+			padding: var(--sp-2) var(--sp-6);
 		}
 		.ft-cols {
 			border-bottom: 1px solid var(--line);
@@ -999,14 +996,6 @@
 			margin-top: calc(-1 * var(--sp-2));
 			font-size: var(--fs-xs);
 			color: var(--muted);
-		}
-		.ft-time {
-			padding: var(--sp-5) var(--sp-6);
-		}
-		.ft-timehead,
-		.ft-time .ft-l2,
-		.ft-note {
-			padding-inline: 0;
 		}
 	}
 </style>

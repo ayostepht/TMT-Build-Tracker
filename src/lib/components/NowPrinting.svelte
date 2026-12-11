@@ -5,6 +5,7 @@
 	import { getBuildCtx } from './build-context.svelte.ts';
 	import NowCard from './NowCard.svelte';
 	import PrinterJobs from './PrinterJobs.svelte';
+	import InfoTip from './ui/InfoTip.svelte';
 
 	const ctx = getBuildCtx();
 	const items = $derived(nowPrinting(ctx.view));
@@ -34,8 +35,10 @@
 			<NowCard {item} />
 		{:else}
 			<p class="empty">
-				Nothing on the printer. Set a part or a plate to Printing from its status badge in the Print
-				tab or the Files tab, and it pins here.
+				Nothing on the printer.<InfoTip
+					label="About Now printing"
+					text="Set a part or a plate to Printing from its status badge in the Print tab or the Files tab, and it pins here."
+				/>
 			</p>
 		{/each}
 	</div>

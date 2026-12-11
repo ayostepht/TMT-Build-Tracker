@@ -7,6 +7,7 @@
 	import { assemblyProgress, checkItemKey, isDone, safetyComplete } from '#lib/domain/index.ts';
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
 	import PhotoGallery from '#lib/components/PhotoGallery.svelte';
+	import InfoTip from '#lib/components/ui/InfoTip.svelte';
 
 	const ctx = getBuildCtx();
 	const view = $derived(ctx.view);
@@ -155,9 +156,14 @@
 	</form>
 
 	<div class="card">
-		<h2>Safety checks</h2>
+		<div class="h2row">
+			<h2>Safety checks</h2>
+			{#if safety}<InfoTip
+					label="About safety checks"
+					text="The same checks as the last Assembly step. Tick them here or there."
+				/>{/if}
+		</div>
 		{#if safety}
-			<p class="muted">The same checks as the last Assembly step. Tick them here or there.</p>
 			<ul class="ticks">
 				{#each safety.checks as c (c.key)}
 					{@const k = checkItemKey(safety.key, c.key)}
@@ -246,6 +252,11 @@
 	.donecard {
 		border-color: var(--ok);
 		background: color-mix(in srgb, var(--ok-soft) 45%, var(--card));
+	}
+	.h2row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
 	}
 	.ticks {
 		list-style: none;

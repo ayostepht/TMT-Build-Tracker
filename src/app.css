@@ -312,20 +312,18 @@ button {
            or role="tablist" with <button role="tab" aria-selected="true">. Children are direct
            <button>/<a> elements; the selected one is marked with aria-pressed / aria-selected /
            aria-current="true" (never with a class).
-   Modifiers: .ds-seg--fill (full width track, equal options)
-              .ds-seg--sm   (compact: --fs-sm text, tighter padding; still >= 40px tall on coarse
-                             pointers; four short options fit a 360px phone row)
-   Selected cue beyond colour: the option is raised onto the card surface with a shadow AND an inset
-   accent underline (the shadow is invisible in dark mode, the underline is not); in forced-colors
-   mode it becomes Highlight/HighlightText. */
+   Look (round 2): plain text options, no track, no pill, no shadow. Idle options are --muted
+   (--ink on hover); the selected one is --accent with a 2px accent underline, so it does not rely on
+   colour alone and shows in dark mode. Forced-colors mode: Highlight/HighlightText.
+   Modifiers: .ds-seg--fill (full width, equal options)
+              .ds-seg--sm   (compact: --fs-sm text, tighter padding; four short options fit a 360px
+                             phone row)
+   Height: 40px on fine pointers, 44px on coarse pointers (--sm included). */
 .ds-seg {
 	display: inline-grid;
 	grid-auto-flow: column;
 	grid-auto-columns: minmax(0, 1fr);
 	gap: var(--sp-2);
-	padding: var(--sp-2);
-	background: var(--accent-soft);
-	border-radius: var(--r-lg);
 	max-width: 100%;
 }
 .ds-seg--fill {
@@ -336,55 +334,53 @@ button {
 .ds-seg > a {
 	border: 0;
 	background: transparent;
-	color: var(--ink);
+	color: var(--muted);
 	font: 600 var(--fs-base) / 1 var(--f-body);
-	padding: var(--sp-6) var(--sp-8);
+	padding: var(--sp-4) var(--sp-7);
 	min-height: 40px;
-	border-radius: var(--r-md);
+	border-radius: 0;
 	cursor: pointer;
 	text-align: center;
 	text-decoration: none;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	box-shadow: inset 0 -2px 0 transparent;
+}
+.ds-seg > button:hover,
+.ds-seg > a:hover {
+	color: var(--ink);
+}
+.ds-seg > button:focus-visible,
+.ds-seg > a:focus-visible {
+	outline-offset: -2px;
 }
 .ds-seg > [aria-selected='true'],
 .ds-seg > [aria-pressed='true'],
 .ds-seg > [aria-current='true'] {
-	background: var(--card);
-	box-shadow: var(--shadow-1);
 	color: var(--accent);
-	box-shadow:
-		var(--shadow-1),
-		inset 0 -2px 0 var(--accent);
+	box-shadow: inset 0 -2px 0 var(--accent);
 }
 .ds-seg > button:disabled {
 	opacity: 0.55;
 	cursor: default;
 }
-.ds-seg--sm {
-	padding: var(--sp-1);
-	gap: var(--sp-1);
-}
 .ds-seg--sm > button,
 .ds-seg--sm > a {
 	font-size: var(--fs-sm);
-	padding: var(--sp-4) var(--sp-3);
-	min-height: 32px;
+	padding: var(--sp-3) var(--sp-5);
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
 @media (pointer: coarse) {
-	.ds-seg--sm > button,
-	.ds-seg--sm > a {
-		min-height: 40px;
+	.ds-seg > button,
+	.ds-seg > a {
+		min-height: 44px;
 	}
 }
 @media (forced-colors: active) {
 	.ds-seg {
-		border: 1px solid CanvasText;
 		forced-color-adjust: none;
-		background: Canvas;
 	}
 	.ds-seg > button,
 	.ds-seg > a {
@@ -413,13 +409,136 @@ button {
 	}
 }
 
+/* INFOTIP  .ds-infotip   (components/ui/InfoTip.svelte)
+   The ONE way to tuck explanatory helper text behind a small "i". Explanations go in an InfoTip,
+   not a paragraph. The 16px icon is muted (accent on hover/focus); on coarse pointers an invisible
+   ::after grows the hit area to 44x44 without moving anything. The bubble (role="tooltip",
+   aria-describedby target) stays in the DOM: closed it is clipped like .sr-only so screen readers
+   still read it, open it is a --card surface, 1px --line, --shadow-2, max 32ch, kept inside the
+   viewport by a small JS clamp (--dx) and flipped above when it would fall off the bottom. */
+.ds-infotip {
+	position: relative;
+	display: inline-flex;
+	vertical-align: middle;
+	line-height: 0;
+}
+.ds-infotip-btn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--muted);
+	cursor: help;
+}
+.ds-infotip-btn:hover,
+.ds-infotip-btn:focus-visible,
+.ds-infotip-btn[aria-expanded='true'] {
+	color: var(--accent);
+}
+@media (pointer: coarse) {
+	.ds-infotip-btn::after {
+		content: '';
+		position: absolute;
+		inset: -14px;
+	}
+}
+.ds-infotip-bubble {
+	position: absolute;
+	z-index: 40;
+	top: calc(100% + 6px);
+	left: 0;
+	transform: translateX(var(--dx, 0px));
+	/* Closed: visually hidden but still in the accessibility tree (aria-describedby). */
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.ds-infotip-bubble.ds-infotip-open {
+	width: max-content;
+	height: auto;
+	max-width: min(32ch, calc(100vw - 16px));
+	padding: var(--sp-4) var(--sp-5);
+	overflow: visible;
+	clip-path: none;
+	white-space: normal;
+	background: var(--card);
+	color: var(--ink);
+	border: 1px solid var(--line);
+	border-radius: var(--r-md);
+	box-shadow: var(--shadow-2);
+	font: 400 var(--fs-sm) / 1.4 var(--f-body);
+	text-align: left;
+	letter-spacing: normal;
+	text-transform: none;
+}
+.ds-infotip-bubble.ds-infotip-right {
+	left: auto;
+	right: 0;
+}
+.ds-infotip-bubble.ds-infotip-above {
+	top: auto;
+	bottom: calc(100% + 6px);
+}
+/* Bridges the 6px gap so moving the mouse from the icon to the bubble does not close it. */
+.ds-infotip-open::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: -8px;
+	height: 8px;
+}
+.ds-infotip-above.ds-infotip-open::before {
+	top: auto;
+	bottom: -8px;
+}
+@media (forced-colors: active) {
+	.ds-infotip-btn {
+		color: ButtonText;
+	}
+	.ds-infotip-bubble.ds-infotip-open {
+		border: 1px solid CanvasText;
+		background: Canvas;
+		color: CanvasText;
+	}
+}
+
+/* ICON STAT  .ds-stat   (components/ui/IconStat.svelte, Icon.svelte)
+   One figure with a 14px line icon: icon + mono tabular value, the label is sr-only text. Never
+   wraps inside itself, so a row of them reads "layers 168/400 . clock 58m . nozzle 25" on one line. */
+.ds-stat {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+	color: var(--ink);
+}
+.ds-stat > .ds-icon {
+	flex: none;
+	color: var(--muted);
+}
+.ds-stat-v {
+	font: 400 var(--fs-sm) / 1.4 var(--f-mono);
+	font-variant-numeric: tabular-nums;
+}
+
 /* CARD  .card (supported name, used across the app) == .ds-card (alias): one definition.
    Markup: <section class="card"> ... </section> (a grid with a gap; children stack).
    Padding 14px (12px on phones), gap 10px, radius --r-md. Cards never nest: a card inside a card is
    a bug, flatten the inner one into a .ds-rule section.
    Modifiers work on both names: --compact (10px, tighter), --flush (no inner padding, for
    lists/media), --dashed (empty state): .card.ds-card--compact or .ds-card.ds-card--compact are the
-   same. New markup uses .card; do not add card-like rules to component styles. */
+   same. New markup uses .card; do not add card-like rules to component styles.
+   Explanations go in an InfoTip, not a paragraph. */
 .card,
 .ds-card {
 	background: var(--card);
@@ -990,7 +1109,7 @@ a.pill-link {
 	color: var(--muted);
 	font: 600 var(--fs-lg)/1 var(--f-display);
 	letter-spacing: 0.02em;
-	border-bottom: 3px solid transparent;
+	border-bottom: 2px solid transparent;
 	white-space: nowrap;
 	min-height: 40px;
 	display: inline-flex;
@@ -1258,10 +1377,10 @@ a.pill-link {
 }
 .detail {
 	border-top: 1px dashed var(--line);
-	padding: var(--sp-6);
+	padding: var(--sp-4) var(--sp-6) var(--sp-5);
 	display: grid;
-	gap: var(--sp-7);
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--sp-4);
+	grid-template-columns: minmax(0, 1fr);
 }
 .detail h3,
 .sect-h {
@@ -1293,7 +1412,8 @@ a.pill-link {
 }
 .comps {
 	display: grid;
-	gap: var(--sp-2);
+	grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+	gap: var(--sp-1) var(--sp-6);
 	font-size: var(--fs-md);
 }
 .comps label {
@@ -1495,7 +1615,7 @@ a.pill-link {
 }
 .now-step {
 	display: grid;
-	gap: var(--sp-4);
+	gap: var(--sp-3);
 }
 .now-step-title {
 	color: var(--muted);
@@ -1547,6 +1667,20 @@ a.pill-link {
 }
 .now-timer {
 	color: var(--muted);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--sp-2) var(--sp-4);
+	font-size: var(--fs-sm);
+}
+.now-sum {
+	min-width: 0;
+}
+.now-timer .now-tbtn {
+	margin-inline-start: auto;
+}
+.now-timer .now-tbtn + .now-tbtn {
+	margin-inline-start: 0;
 }
 .now-elapsed {
 	color: var(--run);
@@ -1569,10 +1703,6 @@ a.pill-link {
 	font-size: var(--fs-xs);
 	color: var(--muted);
 	flex-wrap: wrap;
-}
-.now-foot > span {
-	flex: 1 1 280px;
-	max-width: 70ch;
 }
 .now .empty {
 	background: none;
@@ -1672,9 +1802,6 @@ label.field select {
 		order: 3;
 	}
 
-	.detail {
-		grid-template-columns: minmax(0, 1fr);
-	}
 	.logform {
 		grid-template-columns: 1fr 1fr;
 	}
@@ -1727,8 +1854,10 @@ label.field select {
 	.spools input {
 		min-height: 40px;
 	}
+}
+@media (pointer: coarse) {
 	.comps label {
-		min-height: 40px;
+		min-height: 44px;
 		align-items: center;
 	}
 	.comps input {

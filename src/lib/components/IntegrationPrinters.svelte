@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InfoTip from './ui/InfoTip.svelte';
 	import { removePrinter, updatePrinter } from '#lib/client/api.ts';
 	import { createAsk } from '#lib/client/ask.svelte.ts';
 	import type { PrinterStore } from '#lib/client/printer-store.svelte.ts';
@@ -101,7 +102,13 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <section class="ig-sec" data-testid="integrations-printers" aria-labelledby="ig-printers-h">
 	<div class="ig-head">
-		<h2 id="ig-printers-h">Printers</h2>
+		<h2 id="ig-printers-h">
+			Printers
+			<InfoTip
+				label="About printers"
+				text="Connect a printer to see its live progress next to your builds, or add one that is not connected to note which printer a print used. Status is read-only: this app never starts, stops or moves a printer."
+			/>
+		</h2>
 		{#if canEdit && mode.m === 'list'}
 			<button
 				class="btn primary"
@@ -111,11 +118,6 @@
 			>
 		{/if}
 	</div>
-	<p class="muted ig-lead">
-		Connect a printer to see its live progress next to your builds, or add one that is not connected
-		to note which printer a print used. Status is read-only: this app never starts, stops or moves a
-		printer.
-	</p>
 	{#if error}<div class="error ig-err" role="alert">{error}</div>{/if}
 	{#if store.error}<div class="error ig-err" role="alert">{store.error}</div>{/if}
 
@@ -263,9 +265,6 @@
 	}
 	.ig-head h2,
 	.ig-head h3 {
-		margin: 0;
-	}
-	.ig-lead {
 		margin: 0;
 	}
 	.ig-err {
