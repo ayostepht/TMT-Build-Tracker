@@ -175,7 +175,8 @@
 
 <style>
 	/* Sticky under the build's tab bar (desktop); on phones the tab bar is at the bottom, so the
-	   toolbar pins to the top edge. The page background keeps rows from showing through. */
+	   toolbar pins to the top edge. The page background keeps rows from showing through and a 1px
+	   hairline (always on, like the Design tab's strip) marks its lower edge. */
 	.ptb {
 		position: sticky;
 		top: 47px;
@@ -185,6 +186,7 @@
 		gap: var(--sp-4) var(--sp-5);
 		padding: var(--sp-4) 0;
 		background: var(--paper);
+		box-shadow: 0 1px 0 var(--line);
 		min-width: 0;
 	}
 	.ptb-sp {

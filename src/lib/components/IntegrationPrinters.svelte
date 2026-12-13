@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { removePrinter, updatePrinter } from '#lib/client/api.ts';
 	import { createAsk } from '#lib/client/ask.svelte.ts';
 	import type { PrinterStore } from '#lib/client/printer-store.svelte.ts';
@@ -157,7 +158,7 @@
 									{#if e.experimental}<span class="ig-tag" data-testid="experimental-tag"
 											>{EXPERIMENTAL_TAG}</span
 										>{/if}
-									<span class="ig-chev" aria-hidden="true">›</span>
+									<span class="ig-chev" aria-hidden="true"><Icon name="chevron" size={22} /></span>
 									{#if !e.available && e.unavailableReason}
 										<span class="ig-why" data-testid="option-unavailable"
 											>{e.unavailableReason}</span
@@ -355,7 +356,7 @@
 	.ig-chev {
 		grid-area: chev;
 		color: var(--muted);
-		font-size: 1.4em;
+		display: inline-flex;
 		line-height: 1;
 	}
 	.ig-why {

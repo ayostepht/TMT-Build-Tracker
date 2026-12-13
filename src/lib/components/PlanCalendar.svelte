@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import InfoTip from './InfoTip.svelte';
 	import { putScheduleOverride } from '#lib/client/api.ts';
 	import type { PrinterPublic } from '#lib/printers/status.ts';
@@ -175,7 +176,8 @@
 				aria-label="Previous week"
 				data-testid="pcal-prev"
 				disabled={offset <= 0}
-				onclick={() => (offset = clampWeek(offset - 1))}>‹</button
+				onclick={() => (offset = clampWeek(offset - 1))}
+				><Icon name="chevron-left" size={16} /></button
 			>
 			<span class="pcal-range" data-testid="pcal-range" aria-live="polite"
 				>{weekLabel(dates[0])}</span
@@ -186,7 +188,7 @@
 				aria-label="Next week"
 				data-testid="pcal-next"
 				disabled={offset >= MAX_WEEKS_AHEAD}
-				onclick={() => (offset = clampWeek(offset + 1))}>›</button
+				onclick={() => (offset = clampWeek(offset + 1))}><Icon name="chevron" size={16} /></button
 			>
 		</div>
 	</header>
@@ -274,8 +276,11 @@
 		<div class="pcal-sh">
 			<header class="ds-modal__head pcal-sh-head">
 				<h2 id="{uid}-dt">{editDay.label}</h2>
-				<button class="pcal-x" type="button" aria-label="Cancel" onclick={() => (open = false)}
-					>×</button
+				<button
+					class="pcal-x ds-hit"
+					type="button"
+					aria-label="Cancel"
+					onclick={() => (open = false)}><Icon name="close" size={22} /></button
 				>
 			</header>
 			<div class="ds-modal__body pcal-sh-body">
@@ -734,6 +739,9 @@
 		font-size: var(--fs-xl);
 	}
 	.pcal-x {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		border: 0;
 		background: transparent;
 		color: var(--muted);

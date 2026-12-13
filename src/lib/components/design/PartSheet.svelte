@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { resolve } from '$app/paths';
 	import { roleLabel, sortRoles } from '#lib/domain/labels.ts';
 	import { roleOptions, symmetryPeers } from '#lib/domain/index.ts';
@@ -96,7 +97,7 @@
 			>
 		{/if}
 		<button type="button" class="x" onclick={onclose} aria-label="Close part details">
-			<span aria-hidden="true">×</span>
+			<Icon name="close" size={18} />
 		</button>
 	</div>
 	{#if noPreview || inactive}
@@ -226,6 +227,9 @@
 		white-space: nowrap;
 	}
 	.x {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		flex: none;
 		width: 32px;
 		height: 32px;
