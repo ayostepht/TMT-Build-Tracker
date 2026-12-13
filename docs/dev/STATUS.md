@@ -15,12 +15,19 @@ done. Keep it under ~150 lines.
    Migrations 0008 and 0009 (both additive); frozen fixture `fixtures/v0.11.0/` (journal 10).
    Contents since 0.10.1: the print planner (#232 with #222, #228, #231; #244 hardening; #249
    partly printed plates), #234, #235, #238 to #242. Not in it (on `edge` for the next
-   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259.
+   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259, #261.
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,
    Impeccable `init`: users, purpose, principles) and `DESIGN.md` with
    `.impeccable/design.json` (#259, Impeccable `document`: the visual system as built). Refresh
    `DESIGN.md` when `src/app.css` or a shared pattern changes. The design refresh runs in its
    own thread, prototypes first (HANDOFF).
+   **Design refresh part 1 (#261, r94, not in a release):** shared primitives (quiet
+   `.ds-seg`, `.ds-state`, `.ds-rules`, `.ds-facts`, `InfoTip`, `Icon`) and the rebuilt
+   Print → Parts view (`PlateHead` + `PlateControl` head mode, `PartDetailsSheet` built
+   lazily, all filters in the Filter sheet; part status and weight are edited in the sheet).
+   E2E drives it through `plateMenu` / `openSheetOf` / `setGroupBy` in `e2e/helpers.ts` and
+   `e2e/status-helpers.ts`. The full Playwright suite takes about 39 min on the Mac.
+   `DESIGN.md` does not describe these yet; it is refreshed once, with the last part.
    ****0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
    0dba506; release pull request #218); tag `v0.10.1`, created by the maintainer from the
    release form. `latest`, `0.10.1` and `0.10` share digest `sha256:6a65e6d1f793…` (amd64 and
