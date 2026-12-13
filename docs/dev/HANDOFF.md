@@ -191,12 +191,12 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
    and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
 
-2. **Test copy: r94 = `edge` 801f6eb** (2026-12-13 08:31 UTC, `deploy-test` hook, no
-   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-083155-801f6eb.db` and
-   pin the r93 digest `sha256:7cdb6926c344…`). It holds #261 (design refresh part 1: the
-   denser Print → Parts view, quiet segmented switches). **The maintainer has not checked r94
-   yet**; they approved the prototype, not the built view. r93 (#256, #246) was checked ("r93
-   passes"). No merge freeze. Nothing is waiting to be deployed.
+2. **Test copy: r95 = `edge` 2750fa3** (2026-12-13 11:19 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-111948-2750fa3.db` and
+   pin the r94 digest `sha256:435584fae6a2…`). It holds #263 (design refresh part 2) on top of
+   r94's #261 (part 1). **The maintainer has checked neither r94 nor r95 yet**; they approved
+   the prototype, not the built screens. r93 (#256, #246) was checked ("r93 passes"). No merge
+   freeze. Nothing is waiting to be deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
    "Conventions"), with rendered prototypes before any large UI change is implemented.
@@ -210,12 +210,17 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
      request into `edge`, self-hosted only, merged by the coordinator:
      - Part 1, **merged: #261** (801f6eb, r94): shared styles (`.ds-seg` quiet look,
        `.ds-state`, `.ds-rules`, `.ds-facts`, `InfoTip`, `Icon`) and the Print → Parts view.
-     - Part 2, in progress on `feat/design-refresh-overview` (no pull request yet): build
-       header, Overview "Now printing", printer status line with icons, the Printers page.
-       It also adds a `.prettierignore` entry for `.impeccable/hook.cache.json` (local
-       `npm run lint` fails on that git-ignored file).
-     - Later: "Sent to printer", the Plan list, the helper-text sweep on other screens, and
-       one `DESIGN.md` refresh (Impeccable `document`) with the last part.
+     - Part 2, **merged: #263** (2750fa3, r95): one-line build header, flat Overview "Now
+       printing" card with the run as a sentence, printer stats as icons (`PrinterStats`),
+       ruled filament rows, the Printers page; `.prettierignore` / `.gitignore` entries for
+       `.impeccable/hook.cache.json`.
+     - Part 3, started on a new branch from `edge` (no pull request yet): the Plan list, the
+       helper-text sweep on the remaining screens, dead `now-*` rules in `src/app.css`, the
+       landing `--f-head` and `PlanAgenda` weight defects, two phone header points (the
+       filament fact is only in the tip; the header facts now show on the Design tab), a
+       format check for the printer-reported filament colour, and one `DESIGN.md` refresh
+       (Impeccable `document`) as the last step. A screen the prototype did not show gets its
+       own rendered prototype for the maintainer first.
      - Still open: anti-references for `PRODUCT.md` (none recorded).
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information
