@@ -191,12 +191,12 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
    and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
 
-2. **Test copy: r96 = `edge` 7516255** (2026-12-13 13:21 UTC, `deploy-test` hook, no
-   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-132107-7516255.db` and
-   pin the r95 digest `sha256:0f090f8838bf…`). It holds the whole design refresh: #261 (part
-   1), #263 (part 2) and #265 (part 3). The maintainer looked at r96 on a
-   phone (2026-12-13) and gave feedback on the Design tab (item 3, part 4); they have not
-   said that r94, r95 or r96 pass. r93 (#256, #246) was checked
+2. **Test copy: r97 = `edge` 6ddb36e** (2026-12-13 18:20 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-182057-6ddb36e.db` and
+   pin the r96 digest `sha256:b3c443ece707…`). It holds the design refresh parts 1 to 3
+   (#261, #263, #265) and part 4a (#268). The maintainer looked at r96 on a phone
+   (2026-12-13) and gave the feedback that became #268; they have not said that r94 to r97
+   pass. r93 (#256, #246) was checked
    ("r93 passes"). No merge freeze. Nothing is waiting to be deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
@@ -224,20 +224,37 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
        noise.
      - **Part 4, approved by the maintainer** (2026-12-13: "yes to part 4") and running in
        the same thread, on a new branch from `edge`:
-       - 4a, first, its own pull request: on a phone the Design tab's sticky bar (Options /
-         Colors / Palettes / Parts) has no solid background, so the content scrolls through
-         it ("the floating menu bar needs a background or something"); and the descriptions
-         on the Design tab move behind info tips ("all parts on design move their
-         description to hints"), the per-visit hint included. The coordinator read "all
-         parts" as all four panels and kept the "Prints: …" line and the licence credit
-         visible; ask the maintainer if the screenshots suggest otherwise.
-       - 4b, second pull request: "Save a copy", `ConfirmPrintLog`'s old look, the raised
-         segment in `LogRunSheet`, text glyph icons (`×`, `▾`) to `Icon.svelte`, unused rules
-         in `src/app.css` (`.row`, `.more`, `.pbtn`, `.group`, `.toolbar`, `.now-plate` and
-         friends).
-       - The admin kit pages need a new layout: a rendered prototype for the maintainer
-         first, implemented only after their approval, possibly as its own pull request.
-     - The thread is settled when part 4 is merged with green checks.
+       - 4a, **merged: #268** (6ddb36e, r97): the Design tab's sticky bar (Options /
+         Colors / Palettes / Parts) has a solid background and a hairline ("the floating
+         menu bar needs a background or something"), and the descriptions on the Design tab
+         sit behind info tips ("all parts on design move their description to hints"): the
+         option cards (the setup wizard's options step too), the per-visit hint, the custom
+         parts note and the palette variations line. The "Prints: …" line and the licence
+         credit stay visible (the coordinator's reading; the maintainer has not objected).
+         It also fixed `e2e/plan-drag.spec.ts`, which failed in CI late in the UTC day: the
+         dragged day card sat under the fixed bottom tab bar.
+       - 4b, running, second pull request: "Save a copy", `ConfirmPrintLog`'s old look, the
+         raised segment in `LogRunSheet`, text glyph icons (`×`, `▾`) to `Icon.svelte`,
+         unused rules in `src/app.css` (`.row`, `.more`, `.pbtn`, `.group`, `.toolbar`,
+         `.now-plate` and friends), and the two sticky surfaces without a hairline (Print
+         toolbar, dialog head).
+       - 4c, running, branch `feat/design-refresh-admin-kit`: the admin kit pages restyle.
+         The maintainer approved its rendered prototype (2026-12-13: "Admin kit prototype
+         approved"): kits as ruled lines, "MakeGood files" as three ruled lines, part
+         placement without a card in a card.
+     - **Task 5, after 4c, same thread, its own pull request: replacing parts in the 3D
+       chair** (maintainer, 2026-12-13: "for parts that are set to replace another part (ie
+       foaming bucket seat) can it be suggested that they just render in the same place as
+       what is being replace and if they don't have a 3d model then it defaults to just
+       rendering the default/what is replaced for visual purposes"). Spec accepted by the
+       coordinator: no schema or kit pack change; which parts stand in for which is derived
+       from the option group (a function in `domain/variants.ts`); the chair draws the
+       replaced parts in the replacing part's colour when the replacing part has no model;
+       the placement editor gets a "Use the position of …" button that writes nothing until
+       Save. Two questions are with the maintainer, built with the assumed answers: a
+       replacing part marked "not printing" leaves a gap; the borrowed shape looks normal,
+       with a line in the part sheet.
+     - The thread is settled when parts 4b, 4c and task 5 are merged with green checks.
      - Still open: anti-references for `PRODUCT.md` (none recorded).
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information
@@ -337,6 +354,9 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   measured 316 ms on a loaded CI runner (#256's first run; a rerun passed): loosen the limit
   [build-state]. CI installs only Chromium, so the WebKit drag specs of #256 skip there
   [release-pwa].
+- The fixed bottom tab bar on phones can cover content the page scrolls to at the bottom
+  edge (found through `plan-drag` in #268): a `scroll-padding-bottom` for the bar would keep
+  it clear [app-shell].
 - Delegated facilitators sometimes end a wake-up without output when one of their agents
   finishes; the coordinator sends them a short message to continue (seen five times on
   2026-12-11 and 2026-12-12).

@@ -1182,7 +1182,10 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
 - Designer tabs are Options, Colors, Palettes, Parts (`DesignWorkspace.svelte`): Options
   only when the kit has option groups and not in the wizard embed; `firstTab()` opens
   Options when all options are at their defaults and recent activity has no design,
-  filament or variant entry.
+  filament or variant entry. The sticky strip is `.dw-tabs` with a page-colour surface and a
+  hairline; `--pt` equals the strip's bottom edge. `SlotPanel` and `PartList` take an
+  optional `help` snippet; `VariantChooser` cards are `div.opt` with a `label.opt-pick` and a
+  sibling `InfoTip` (the description stays in the label as screen-reader text).
 
 - Build tabs (nested routes): Overview · Design · Print (tracking, logs, now printing) ·
   Files (bed/printer, plates, sliced file, export, kit status) · Finish · Activity · Settings.

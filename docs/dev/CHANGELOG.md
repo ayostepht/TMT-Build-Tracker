@@ -7,6 +7,13 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r97** (published `edge` 6ddb36e, digest `sha256:1f7b60411ba2…afbe7f7c1`, 2026-12-13 18:20 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261213-182057-6ddb36e.db`, health ok): #268, design refresh part 4a. The
+  Design tab's Options / Colors / Palettes / Parts bar keeps a solid background while the
+  page scrolls, and the descriptions on the Design tab (option cards, hints, notes) sit
+  behind an info button; the setup wizard's options step gets the same cards. Not yet
+  checked by the maintainer.
 - **r96** (published `edge` 7516255, digest `sha256:b3c443ece707…18b7090b`, 2026-12-13 13:21 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261213-132107-7516255.db`, health ok): #265, design refresh part 3. The
