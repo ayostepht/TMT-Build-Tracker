@@ -527,11 +527,12 @@ for the button arrows (`→`, `←`) and the italic "i" of `InfoTip`. There is n
 - Two ways to draw an icon are in use: `Icon.svelte` on the refreshed screens, and text
   glyphs elsewhere (`×` for close in 17 places, `▾` and `▸` for carets, `✓` for a done
   mark), although `Icon.svelte` has `close` and `chevron`.
-- Notice boxes outside the refreshed screens still mark themselves with a 3 to 4px coloured
+- Notice boxes outside the refreshed screens still mark themselves with a 4px coloured
   left edge (`src/lib/components/ConfirmPrintLog.svelte`,
   `src/lib/components/UnloggedNotice.svelte`, `src/lib/components/PrinterJobs.svelte`,
   `src/lib/components/PrinterForm.svelte`, `src/lib/components/PlanTimeline.svelte`,
-  `src/lib/components/kit/KitStatus.svelte`), where the refreshed screens use a state word.
+  `src/lib/components/PrinterPrefsEditor.svelte`), where the refreshed screens use a state
+  word.
 
 ## Components
 
@@ -629,6 +630,16 @@ One flat surface, lines inside it.
   slightly towards paper, no dashed border.
 - **Facts (`.ds-facts`):** a muted 13px inline run of figures with tabular numerals that may
   wrap; it follows a heading on the same line.
+- **A line that is a link** ends in a muted chevron (`Icon.svelte`), as on the Kits list
+  (`src/routes/(app)/admin/templates/+page.svelte`): name, figures, state word, chevron.
+- **A line with a status** (`src/lib/components/kit/KitStatus.svelte`): title, a muted
+  one-line description, a state word, then an `InfoTip` with the detail. What the maker has to
+  act on stays in view under the line as plain 13px text (notes muted, hints in ink), with no
+  box and no coloured edge.
+- **A selected line** in a list of pressable lines is a `button` with `aria-pressed="true"`:
+  an `accent-soft` fill, a 1px inset `accent` outline and weight 600 (the parts list of
+  `src/lib/components/PlacementEditor.svelte`). A long list scrolls inside its own column
+  instead of stretching the surface.
 
 ### Info tip
 
@@ -649,6 +660,11 @@ beside its `h2`, so the parent keeps the wording (`SlotPanel` and `PartList` in
 On a selectable card the tip is a sibling of the `<label>`, never inside it, so a tap on the
 "i" does not select the option. The sentence stays in the label as `.sr-only` text, so the
 control's accessible name is the same as when the sentence was visible.
+
+In the `<summary>` of a disclosure the tip sits beside the heading in the summary row, and a
+click on the tip must not open or close the `<details>`: the summary's click handler cancels
+the default when the click came from inside `.info-tip` (Part placement in
+`src/routes/(app)/admin/templates/[id]/+page.svelte`).
 
 ### Icons
 
@@ -767,7 +783,7 @@ they are in the tip, and the sync text is hidden behind its dot.
 - **Activity list (`.activity`):** one bordered card with hairline-separated lines, text on
   the left and a muted time on the right.
 - **Disclosure:** native `<details>` / `<summary>` is the standard way to tuck away secondary
-  content (33 uses).
+  content (34 uses).
 - **Tables:** rare (five); 13px, hairline rows, inside a sideways scroller (`.log`, and the
   pieces table of the "Guide and files" sheet).
 - **Progress (`.bar`):** a 10px rounded track in `line` with status-coloured segments; the
@@ -783,20 +799,19 @@ pictures on a fixed dark stage.
 ### As built, not uniform
 
 - **The refresh is partial.** The Print tab, the Overview's header and Now printing card, the
-  Printers page and the plan list use the ruled list, state word, facts line and `InfoTip`.
+  Printers page, the plan list and the kit admin pages use the ruled list, state word, facts
+  line and `InfoTip`.
   Other screens keep the older look. Two examples:
   `src/lib/components/ConfirmPrintLog.svelte` is its own bordered box (`.jobbox`) with a 4px
   green left edge, its own field styles and short class names (`.cf`, `.file`, `.hint`,
   `.acts`); `src/lib/components/NowPrinting.svelte` and
   `src/lib/components/build/PlatesPanel.svelte` still use the old global `.now-*` classes.
 - **Helper paragraphs are still on the page** where an `InfoTip` is used elsewhere: the
-  opening paragraph of `src/lib/components/design/SaveDesign.svelte` and the admin kit pages
-  (`src/routes/(app)/admin/templates/+page.svelte`,
-  `src/routes/(app)/admin/templates/[id]/+page.svelte`). The Spoolman picker and the setup
-  steps also carry their explanation as paragraphs
+  opening paragraph of `src/lib/components/design/SaveDesign.svelte`. The Spoolman picker and
+  the setup steps also carry their explanation as paragraphs
   (`src/lib/components/SpoolmanFilamentPicker.svelte`,
   `src/routes/(app)/builds/[id]/setup/+page.svelte`). The Design tab's panels (colors, parts,
-  options, palettes, custom parts) have moved theirs behind tips.
+  options, palettes, custom parts) and the kit admin pages have moved theirs behind tips.
 - **A raised segment survives.** `src/lib/components/LogRunSheet.svelte` gives the selected
   option of its Result switch the level 1 shadow and a 3px underline (`.lrs-seg`), the look
   the shared control dropped.

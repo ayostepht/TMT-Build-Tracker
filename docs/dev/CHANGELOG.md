@@ -7,6 +7,12 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r98** (published `edge` 4b81a2f, digest `sha256:093f7373d419…79cf9232d`, 2026-12-13 18:50 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261213-185031-4b81a2f.db`, health ok): #270, design refresh part 4c. The
+  kit admin pages: kits as single lines, "MakeGood files" as three ruled lines with the
+  detail behind an info button, and part placement as one flat editor (3D view, parts list,
+  fields). Not yet checked by the maintainer.
 - **r97** (published `edge` 6ddb36e, digest `sha256:1f7b60411ba2…afbe7f7c1`, 2026-12-13 18:20 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261213-182057-6ddb36e.db`, health ok): #268, design refresh part 4a. The

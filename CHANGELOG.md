@@ -13,6 +13,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Changed
 
+- **Kit admin.** Kits and their MakeGood files are shown as compact lines, and part placement is a single flat editor.
 - **Design tab.** The Options / Colors / Palettes / Parts bar keeps a solid background while you scroll, and option descriptions sit behind an info button.
 - **Plan list and helper text.** The Plan's list is one line per plate, with the row actions in a menu on phones. Explanations across the app sit behind a small info button, and the build header on phones shows its facts on the Overview only.
 - **Overview and Printers, tidied.** The build header is one line of facts; Now printing is one flat card where "Sent to printer" is a sentence with an Edit button; printer status (layer, time left, nozzle, bed, chamber) is a line of icons; filament is one row per colour that expands to its spools.
