@@ -223,6 +223,9 @@ coordinator by itself.)
 - Reads facilitators' results as they arrive (a finished delegated task wakes it), and
   still reads every running facilitator's thread (`t3_thread_read`) at each wake-up, in case
   a result was lost.
+- Settles a thread (`t3_thread_organize`, `settle`) once all its work is complete and the
+  checks of its pull requests are green (maintainer, 2026-12-12), so the thread list shows
+  only what is still running.
 - May start a facilitator for a task (`delegate_task`, in its own worktree) and tells the
   maintainer in the same turn that it did, with the task and the thread. The brief is a
   full brief: goal in the maintainer's words, the branch, files in and out of scope,

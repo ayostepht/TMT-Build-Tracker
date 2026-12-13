@@ -196,27 +196,32 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
    `tmt-backup-pre-20261213-023046-08cf939.db` and pin the r92 digest `sha256:28dc1caa335d…`).
    It holds #256 (planner manual moves, printer preferences, no Accept step) and #246
    (Dependabot). The maintainer checked r92 ("Confirmed") and r93 ("r93 passes"). `edge` is
-   b19287b: #257 on top (`PRODUCT.md`, docs only, edge-only). No merge freeze. Nothing is
-   waiting to be deployed.
+   ae5ef93: #257, #258 and #259 on top (docs only). No merge freeze. Nothing is waiting to be
+   deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
-   "Conventions"), with rendered prototypes before any large UI change is implemented. In
-   order:
-   - The thread "Impeccable: learn the current design patterns" (a facilitator, branch
-     `docs/design-md`) writes `DESIGN.md` from the UI as it is on `edge` and opens a docs pull
-     request; the coordinator merges it.
-   - After that the coordinator starts a second thread for the **design refresh**. The
-     maintainer's instruction: it starts from the current UI, not from the pilot; it produces
-     rendered prototypes for the maintainer first and implements only what they approve,
-     self-hosted first.
-   - **Draft #254** (`feat/ui-pilot`, the earlier audit and two prototype rounds) is
-     superseded and stays unmerged; closing it is the maintainer's call. The maintainer's
-     verdict on it: "a small step in the right direction but the UI still feels inefficient".
-     Their points, which describe what they want from the refresh: helper text behind an "i";
-     printer stats as icons, not a long line; "Sent to printer" less boxy; reference
-     information (file, notes, guide pages) out of the expanded part row into a pop-up, piece
-     tick boxes stay; segmented switches and tabs less boxy; the Plan's List view was clunky
-     (flattened in #256).
+   "Conventions"), with rendered prototypes before any large UI change is implemented.
+   - Done: `PRODUCT.md` (#257) and `DESIGN.md` with `.impeccable/design.json` (#259), both
+     edge-only. `DESIGN.md` describes the UI as built; refresh it with Impeccable `document`
+     when `src/app.css` or a shared pattern changes.
+   - **Running: the thread "Impeccable: design refresh"** (a facilitator, branch
+     `feat/design-refresh`, started 2026-12-12). It starts from the current UI on `edge`, not
+     from the pilot. Phase 1 is rendered prototypes only, shown to the maintainer in that
+     thread; nothing under `src/` changes before they approve a direction. Phase 2 is the
+     approved parts as pull requests into `edge`, self-hosted only, which the coordinator
+     merges. It also asks the maintainer for anti-references (`PRODUCT.md` has none).
+   - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
+     as line icons, not a long line; "Sent to printer" less boxy; reference information
+     (file, notes, guide pages) out of the expanded part row into a pop-up, piece tick boxes
+     stay; segmented switches and tabs less boxy; denser, fewer nested boxes ("the UI still
+     feels inefficient").
+   - #254 (`feat/ui-pilot`, the earlier pilot) is closed unmerged; the branch is kept and is
+     not a starting point.
+   - Small defects the design documenter found, handed to the refresh thread: `--f-head` is
+     used but undefined in `landing/LandingBoard.svelte` and `landing/NextUpCard.svelte`;
+     `PlanAgenda` asks for font weight 800 without a font file; `--scrim-strong` is unused.
+     Separate: the header of `.github/main-exclude.txt` says "path or glob" but globs are
+     rejected [release-pwa].
 
 4. **Hosted:** the live site runs `main` c808d08 (twenty-first deploy, 2026-12-11, planner
    live, migration 0005; the maintainer's signed-in checks passed). Nothing waits to be pulled.
@@ -224,7 +229,7 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
    maintainer's word).
 
 5. **Open choices for the maintainer:** the planner's kept defaults (STATUS "Print planner");
-   show the unweighed hint on phones too; close #254.
+   show the unweighed hint on phones too.
 
 6. Release 0.10.1 is out (2026-12-08): tag `v0.10.1` on `main` ee0087b; `latest`, `0.10.1`,
    `0.10` share digest `sha256:6a65e6d1f793…`. Native arm64 runner dropped.
