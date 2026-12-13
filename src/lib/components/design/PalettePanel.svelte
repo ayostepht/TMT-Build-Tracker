@@ -627,12 +627,14 @@
 						{/each}
 					</div>
 
-					<h3>Variations</h3>
-					<p class="muted small sub">
-						{lockedSlots.length
-							? `Your ${lockedSlots.map((s) => SLOT_LABEL[s]).join(', ')}; the rest auto-filled.`
-							: 'All colors auto-filled.'}
-					</p>
+					<div class="vtitle">
+						<h3>Variations</h3>
+						<InfoTip label="About variations"
+							>{lockedSlots.length
+								? `Your ${lockedSlots.map((s) => SLOT_LABEL[s]).join(', ')}; the rest auto-filled.`
+								: 'All colors auto-filled.'}</InfoTip
+						>
+					</div>
 					<div
 						class="list"
 						role="group"
@@ -786,7 +788,8 @@
 		gap: var(--sp-5);
 		min-width: 0;
 	}
-	.pal-title {
+	.pal-title,
+	.vtitle {
 		display: flex;
 		align-items: center;
 		gap: var(--sp-3);
@@ -805,8 +808,7 @@
 	h3 {
 		font-size: var(--fs-base);
 	}
-	.intro,
-	.sub {
+	.intro {
 		margin: 0;
 		font-size: var(--fs-sm);
 	}

@@ -15,6 +15,7 @@
 	import { getArrangement, setBuildDesign, setVariant, updateFilament } from '#lib/client/api.ts';
 	import { createCoalescer } from '#lib/client/coalesce.ts';
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
+	import InfoTip from '#lib/components/InfoTip.svelte';
 	import VariantChooser from '#lib/components/VariantChooser.svelte';
 	import ModelStage from '#lib/components/design/ModelStage.svelte';
 	import PalettePanel, { type PalettePreview } from '#lib/components/design/PalettePanel.svelte';
@@ -85,7 +86,7 @@
 			stick = 0;
 			return;
 		}
-		const m = () => (stick = Math.round(nav.getBoundingClientRect().height));
+		const m = () => (stick = Math.ceil(nav.getBoundingClientRect().height));
 		m();
 		const ro = new ResizeObserver(m);
 		ro.observe(nav);
@@ -521,8 +522,8 @@
 			{/each}
 		</div>
 
-		{#if tab !== 'palettes' && tab !== 'options'}
-			<p class="muted hint">
+		{#snippet moveHint()}
+			<InfoTip label="About moving a part to another color">
 				{#if part}
 					Pick a slot in the part card to move {part.name}.
 				{:else}
@@ -530,8 +531,8 @@
 						? 'Tap a part in the 3D view, or pick one in the Parts tab,'
 						: 'Pick a part from the list'} to move it to another color slot.
 				{/if}
-			</p>
-		{/if}
+			</InfoTip>
+		{/snippet}
 
 		<div
 			role="tabpanel"
@@ -544,6 +545,7 @@
 					>Try a palette <span class="btn-arrow" aria-hidden="true">→</span></button
 				>
 				<SlotPanel
+					help={moveHint}
 					view={live}
 					{stats}
 					activeRole={roleFilter}
@@ -580,10 +582,13 @@
 				data-testid="design-options"
 				hidden={tab !== 'options'}
 			>
-				<p class="muted">
-					Choose your parts first: switching an option updates the 3D view, the part list and the
-					totals.
-				</p>
+				<div class="optstitle">
+					<h2>Options</h2>
+					<InfoTip label="About options"
+						>Choose your parts first: switching an option updates the 3D view, the part list and the
+						totals.</InfoTip
+					>
+				</div>
 				<VariantChooser
 					groups={ctx.view.variantGroups}
 					choices={ctx.view.variantChoices}
@@ -602,6 +607,7 @@
 			hidden={tab !== 'parts'}
 		>
 			<PartList
+				help={moveHint}
 				view={live}
 				{selected}
 				{noPreview}
@@ -690,9 +696,6 @@
 		pointer-events: auto;
 		flex: none;
 	}
-	.hint {
-		margin: 0;
-	}
 	.stalenote {
 		display: flex;
 		flex-wrap: wrap;
@@ -712,10 +715,16 @@
 		flex-wrap: wrap;
 		gap: var(--sp-4);
 	}
+	/* The strip has no track of its own (.ds-seg), so once pinned it needs a surface: page colour
+	   behind and a little around the pills, and a hairline under it so scrolled content ends cleanly. */
 	.dw-tabs {
 		position: sticky;
 		top: calc(var(--stick, 0px) + var(--stageh) + 8px);
 		z-index: 5;
+		box-sizing: border-box;
+		padding-block: var(--sp-2);
+		background: var(--paper);
+		box-shadow: 0 1px 0 var(--line);
 	}
 	@media (pointer: coarse) {
 		.dw-tabs > button {
@@ -759,12 +768,17 @@
 		top: 48px;
 		right: 8px;
 	}
-	.optsTab p {
+	.optstitle {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-3);
+	}
+	.optstitle h2 {
 		margin: 0;
 	}
 	/* Sticky offsets for the parts list: just under the (sticky) tab bar. */
 	.partsTab {
-		--pt: calc(var(--stick, 0px) + var(--stageh) + 8px + var(--tabsh, 52px) + 4px);
+		--pt: calc(var(--stick, 0px) + var(--stageh) + 8px + var(--tabsh, 52px));
 	}
 	/* Swatch picker: replaces the panel content while open. Phones: fills the area under the pinned stage. */
 	.panel.picking > :global(:not(.pickhost)) {
@@ -840,7 +854,7 @@
 			top: 0;
 		}
 		.partsTab {
-			--pt: calc(var(--tabsh, 52px) + 4px);
+			--pt: var(--tabsh, 52px);
 		}
 	}
 </style>
