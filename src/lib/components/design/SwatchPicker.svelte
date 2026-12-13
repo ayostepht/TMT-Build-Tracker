@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { onMount, tick } from 'svelte';
 	import { suggestName } from '#lib/filament-catalog.ts';
 	import { filamentSubtypes, type SwatchTuple } from '#lib/domain/palettes.ts';
@@ -765,7 +766,7 @@
 								data-testid="neutrals-toggle"
 								onclick={() => (neutralsOpen = !neutralsOpen)}
 							>
-								<span aria-hidden="true">{neutralsOpen ? '▾' : '▸'}</span>
+								<Icon name={neutralsOpen ? 'chevron-down' : 'chevron'} size={14} />
 								Whites, grays, blacks <span class="muted">{neutrals.length}</span>
 							</button>
 						{/if}

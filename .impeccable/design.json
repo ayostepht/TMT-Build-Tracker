@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-12-13T18:30:00.000Z",
+	"generatedAt": "2026-12-13T21:00:00.000Z",
 	"title": "Design System: TMT Build Tracker",
 	"extensions": {
 		"colorMeta": {
@@ -554,6 +554,11 @@
 				"name": "The 16 Pixel Field Rule",
 				"body": "On a coarse pointer every text field, select and textarea is 16px, set globally with `!important`. Never work around it with a smaller size.",
 				"section": "typography"
+			},
+			{
+				"name": "The One Icon Method Rule",
+				"body": "An icon is a path in `Icon.svelte`, never a text character. Close and remove buttons, disclosure and menu chevrons, previous and next, and done ticks all use it. Characters that stay are not icons: the arrows of `.btn-arrow` (`→`, `←`), which are part of the button pattern, the italic \"i\" of `InfoTip`, `×` as a multiplication sign (\"220 × 220 mm\", \"×2\"), and the browser's own markers on `<summary>` and `<select>`.",
+				"section": "shapes"
 			}
 		],
 		"dos": [
@@ -567,7 +572,7 @@
 			"Do say a status with `.ds-state` (dot and word); keep `.ds-badge` for a label that needs a container (a count, a link, a toggle).",
 			"Do put explanation behind an `InfoTip` beside the heading it explains, and reference or bookkeeping in a sheet.",
 			"Do give a sticky bar an opaque surface in the colour behind it and a 1px `line` hairline on its scrolled edge; when the bar is a `.ds-seg`, the rule that pins it adds both.",
-			"Do draw icons with `Icon.svelte` (add a path there for a new glyph), and give an icon-only button an `aria-label`.",
+			"Do draw every icon with `Icon.svelte` (add a path there for a new glyph), never with a text character; give an icon-only button an `aria-label`, and `.ds-hit` when it is smaller than 44px on a coarse pointer.",
 			"Do pass a colour reported by a printer or Spoolman through `safeCssColor` or `colorOrToken` (`src/lib/printers/safe-color.ts`) before it reaches a `style` attribute.",
 			"Do open dialogs with `showModal()` on a native `<dialog>` and use `.ds-modal--sheet` for task dialogs so they become bottom sheets on phones.",
 			"Do give component styles their own prefixed class names.",
@@ -577,7 +582,7 @@
 		"donts": [
 			"Don't add breakpoints other than 760 / 761, 899 / 900 and 1440px.",
 			"Don't reintroduce the removed class names (`.seg`, `.chip`, `.tile`, `.verdict`, `.tpl`, `.set`, `.phase`, `.plate-card`, `.now-card`, `.now-run`, `.placeholder`, `.gbtn`, `.viewer`, `.vbox`, `.vhead`, `.vtabs`, `.vtab`) or add card-like rules to a component's styles.",
-			"Don't reuse the short global names (`.bar`, `.head`, `.chip`, `.group`, `.dot`, `.more`, `.brand`, `.tabs`, `.seg button`) as component class names.",
+			"Don't reuse the short global names (`.bar`, `.head`, `.dot`, `.brand`, `.tabs`) as component class names.",
 			"Don't set `display` on `.ds-modal` (it defeats the closed state) or give a dialog a `z-index` (it is in the top layer).",
 			"Don't use `line` as the only border of a control; that is what `field-line` is for.",
 			"Don't rely on a shadow alone to show selection or elevation; it disappears in dark mode.",

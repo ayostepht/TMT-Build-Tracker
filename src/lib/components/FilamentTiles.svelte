@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import {
 		fmt,
 		partBySlug,
@@ -261,7 +262,9 @@
 									? 'in Spoolman, show the earlier spool history'
 									: 'of spools, show history'}</span
 							>
-							<span class="ft-caret" aria-hidden="true">{hist ? '▴' : '▾'}</span>
+							<span class="ft-caret" aria-hidden="true"
+								><Icon name={hist ? 'chevron-up' : 'chevron-down'} size={14} /></span
+							>
 						</button>
 						{#if !wide}{@render plus(s.role, f, spoolmanLinked)}{/if}
 					</span>
