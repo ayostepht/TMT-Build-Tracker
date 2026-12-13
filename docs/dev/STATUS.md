@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-10 (0.11.0 waits for the maintainer: release pull request #252 into `main`, then tag `v0.11.0`; 0.10.1 is the published release until then; `edge` is the default branch; the test copy is on r92 = `edge` ea5926c)._
+_Last updated: 2026-12-13 (0.11.0 is the published release: tag `v0.11.0` on `main` 846c215; item 0 below describes it and the release routine; `edge` is the default branch; the test copy is on r93 = `edge` 08cf939)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -9,12 +9,14 @@ done. Keep it under ~150 lines.
 
 ## Pick up here
 
-0. **0.11.0 prepared (2026-12-10).** Release commit #247 (version, root CHANGELOG section,
-   frozen fixture `fixtures/v0.11.0/`, journal 10: migrations 0008 and 0009, both additive)
-   plus #249; promote branch `promote/5a2516b`, release pull request #252 into `main` (all
-   checks green). Left: the maintainer merges #252 with a merge commit and tags `v0.11.0` on
-   `main` from the release form. Contents since 0.10.1: the print planner (#232 with #222,
-   #228, #231; #244 hardening; #249 partly printed plates), #234, #235, #238 to #242. 0. **0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
+0. **0.11.0 released (2026-12-11).** `main` 846c215 (merge commit of #252, promote of `edge`
+   5a2516b); tag `v0.11.0`, created by the maintainer from the release form. `latest`,
+   `0.11.0`, `0.11` and `sha-846c215` share digest `sha256:448073ba389f…` (amd64 and arm64).
+   Migrations 0008 and 0009 (both additive); frozen fixture `fixtures/v0.11.0/` (journal 10).
+   Contents since 0.10.1: the print planner (#232 with #222, #228, #231; #244 hardening; #249
+   partly printed plates), #234, #235, #238 to #242. Not in it (on `edge` for the next
+   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257.
+   ****0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
    0dba506; release pull request #218); tag `v0.10.1`, created by the maintainer from the
    release form. `latest`, `0.10.1` and `0.10` share digest `sha256:6a65e6d1f793…` (amd64 and
    arm64). No migration (journal still 0000–0007); frozen fixture `fixtures/v0.10.1/` (a copy
@@ -302,8 +304,22 @@ Route each to the agent named in brackets.
   plan-units cache (`TtlMemo`, 200 entries, oldest out) keys `exclude` only on builds of that
   workspace; schedule, override and build-order saves read, merge and write in one locked
   transaction (`inTx` in `org-settings.ts`); `getPrinterSchedules` ignores deleted printers.
-  Open, low: a per-workspace cap on plan-units cache entries. Design notes stay in `docs/dev/plans/print-planner.md`. Hosted edition:
-  port in work (`port/print-planner`), live only on the maintainer's word.
+  The cache also holds at most 30 entries per workspace (#250). **#256 (r93, migration
+  `0010_plan_manual_pins`; checked by the maintainer on r93, 2026-12-12):** plates can be
+  moved by hand (drag on the timeline and in the day cards, "Print this next", "Move to…",
+  "Swap with…" same main colour and a duration within 35%); a moved plate is pinned and the
+  rest re-flows. Soft printer preferences (`PREFER_SLACK_MS` 4 h, confirmed by the
+  maintainer). "Prints TPU" has three states (Not set / Yes / No). The Accept step is gone:
+  the planned printer follows the live plan (`plan-live.ts`) unless pinned; earlier accepted
+  printers were dropped, pins kept; "Plan for printer…" pins. The timeline shows from 1024 px,
+  or from 720 px with a mouse; blocks are at least 12 px wide. Open, low: every build change
+  clears the workspace plan cache (a cooldown could follow); Spoolman stock changes and
+  supervisor job rows wait for the 5 s cache; a workspace with more than 10 active builds
+  shows no planned printer past the cap; the day cards flash briefly on desktop load; WebKit
+  drag e2e does not run in CI (only Chromium is installed); `plan-multi` and
+  `plan-partial-plate` specs select the List view by class. Design notes stay in
+  `docs/dev/plans/print-planner.md`. Hosted edition: the planner (#232) is live there since
+  its twenty-first deploy; #248 to #256 are not ported (on the maintainer's word).
 - **Finished builds** (#190, 2026-12-07, on the test copy since r81) [app-shell]: a build is
   finished when its phase is `done` and nothing is left to print (`isFinishedBuild`,
   `BuildRow.finished`); it leaves the nav Builds menu, sits in a collapsed "Finished (n)" group
