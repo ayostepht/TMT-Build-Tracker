@@ -13,6 +13,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Changed
 
+- **Icons and flat blocks.** One set of line icons for close, remove, chevrons and ticks; the print-log confirmation and sent-to-printer blocks are flat.
 - **Kit admin.** Kits and their MakeGood files are shown as compact lines, and part placement is a single flat editor.
 - **Design tab.** The Options / Colors / Palettes / Parts bar keeps a solid background while you scroll, and option descriptions sit behind an info button.
 - **Plan list and helper text.** The Plan's list is one line per plate, with the row actions in a menu on phones. Explanations across the app sit behind a small info button, and the build header on phones shows its facts on the Overview only.
