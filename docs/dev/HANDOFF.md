@@ -191,12 +191,12 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
    and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
 
-2. **Test copy: r98 = `edge` 4b81a2f** (2026-12-13 18:50 UTC, `deploy-test` hook, no
-   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-185031-4b81a2f.db` and
-   pin the r97 digest `sha256:1f7b60411ba2…`). It holds the design refresh parts 1 to 3
-   (#261, #263, #265), part 4a (#268) and part 4c (#270). The maintainer looked at r96 on a
+2. **Test copy: r99 = `edge` 42e8a07** (2026-12-13 20:11 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-201117-42e8a07.db` and
+   pin the r98 digest `sha256:093f7373d419…`). It holds the design refresh parts 1 to 3
+   (#261, #263, #265) and part 4 (#268, #270, #272). The maintainer looked at r96 on a
    phone (2026-12-13) and gave the feedback that became #268; they have not said that r94
-   to r98 pass. r93 (#256, #246) was checked
+   to r99 pass. r93 (#256, #246) was checked
    ("r93 passes"). No merge freeze. Nothing is waiting to be deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
@@ -233,11 +233,12 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
          credit stay visible (the coordinator's reading; the maintainer has not objected).
          It also fixed `e2e/plan-drag.spec.ts`, which failed in CI late in the UTC day: the
          dragged day card sat under the fixed bottom tab bar.
-       - 4b, running, second pull request: "Save a copy", `ConfirmPrintLog`'s old look, the
-         raised segment in `LogRunSheet`, text glyph icons (`×`, `▾`) to `Icon.svelte`,
-         unused rules in `src/app.css` (`.row`, `.more`, `.pbtn`, `.group`, `.toolbar`,
-         `.now-plate` and friends), and the two sticky surfaces without a hairline (Print
-         toolbar, dialog head).
+       - 4b, **merged: #272** (42e8a07, r99): one icon set (`Icon.svelte`; no text glyphs
+         for close, remove, chevrons and ticks), "Save a copy" with its help behind a tip,
+         `ConfirmPrintLog` and the job blocks flat, `LogRunSheet` on `.ds-seg`, unused rules
+         removed from `src/app.css`. Left out: `JobLinkControl`'s `.sel select` old look,
+         the `↺` glyph, unused rules `.rows`, `.mini`, `.mini.tpu`, `.tog`, `.tog select`,
+         `.psub`, `.settings`, and the remaining `.kicker` uses.
        - 4c, **merged: #270** (4b81a2f, r98): the admin kit pages on the ruled-surface
          pattern, after the maintainer approved the rendered prototype (2026-12-13: "Admin
          kit prototype approved"): kits as ruled lines, "MakeGood files" as three ruled
@@ -257,7 +258,7 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
        Save. Two questions are with the maintainer, built with the assumed answers: a
        replacing part marked "not printing" leaves a gap; the borrowed shape looks normal,
        with a line in the part sheet.
-     - The thread is settled when part 4b and task 5 are merged with green checks.
+     - The thread is settled when task 5 is merged with green checks.
      - Still open: anti-references for `PRODUCT.md` (none recorded).
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information

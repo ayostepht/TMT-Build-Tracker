@@ -891,7 +891,8 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   `.ds-state` (a state word with a dot), `.ds-rules` (`__head`, `__row`, `__sub`: a ruled
   list on one surface in place of nested cards) and `.ds-facts` (an inline facts line).
   Shared components `InfoTip.svelte` (helper text in a native popover behind an "i"; its
-  44 px target is a pseudo-element) and `Icon.svelte` (authored line icons).
+  44 px target is a pseudo-element) and `Icon.svelte` (authored line icons; the only icon method, no text glyphs). `.ds-hit`
+  gives an icon-only button a 44 px touch area; `LogRunSheet` uses `.ds-seg`.
 - **Applying a design to a started build** (#56): `domain/design-apply.ts` (`planRecolor`,
   `fullReplaceBlock`, `designSnapshot`, `undoPatch`) is shared by server and client.
   `applyDesignToBuild(…, {mode: 'colors'|'full', confirm})` in `designs/mutate.ts`: a
