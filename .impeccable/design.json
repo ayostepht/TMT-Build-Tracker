@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-12-13T12:29:23.188Z",
+	"generatedAt": "2026-12-13T16:08:02.000Z",
 	"title": "Design System: TMT Build Tracker",
 	"extensions": {
 		"colorMeta": {
@@ -566,6 +566,7 @@
 			"Do put a list of like things on one `.ds-rules` surface with `.ds-rules__row` lines, and follow a heading with its figures in a `.ds-facts` line.",
 			"Do say a status with `.ds-state` (dot and word); keep `.ds-badge` for a label that needs a container (a count, a link, a toggle).",
 			"Do put explanation behind an `InfoTip` beside the heading it explains, and reference or bookkeeping in a sheet.",
+			"Do give a sticky bar an opaque surface in the colour behind it and a 1px `line` hairline on its scrolled edge; when the bar is a `.ds-seg`, the rule that pins it adds both.",
 			"Do draw icons with `Icon.svelte` (add a path there for a new glyph), and give an icon-only button an `aria-label`.",
 			"Do pass a colour reported by a printer or Spoolman through `safeCssColor` or `colorOrToken` (`src/lib/printers/safe-color.ts`) before it reaches a `style` attribute.",
 			"Do open dialogs with `showModal()` on a native `<dialog>` and use `.ds-modal--sheet` for task dialogs so they become bottom sheets on phones.",
@@ -582,6 +583,7 @@
 			"Don't rely on a shadow alone to show selection or elevation; it disappears in dark mode.",
 			"Don't give each row of a list its own card, or box the area under an opened line.",
 			"Don't put an `InfoTip` inside a heading element; it sits beside it.",
+			"Don't put an `InfoTip` inside the `<label>` of a selectable card; it is the label's sibling, and the sentence stays in the label as `.sr-only` text so the accessible name does not change.",
 			"Don't add an icon library or an icon font.",
 			"Don't hide an action in the interface as a substitute for a permission check; access is decided on the server.",
 			"Don't load fonts or other assets from a third-party service; they are self-hosted."

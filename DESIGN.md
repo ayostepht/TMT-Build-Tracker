@@ -419,6 +419,15 @@ menu button) with everything else in a panel; the build's tabs move to a fixed b
 (56px plus the safe area, icons over 12px labels). `--bottom-bar-h` tells anything fixed to
 the bottom how much room the bar takes.
 
+**Sticky bars.** A bar that stays in view while content scrolls under it always has an opaque
+surface in the colour of what it sits on (`paper` on the page, `card` in a dialog) and a 1px
+`line` hairline on its scrolled edge, drawn as a border or as a `0 1px 0` line shadow, so the
+content ends cleanly instead of showing through. The build's tab row, the Design tab's tab
+strip and a dialog's footer are built this way. The surface belongs to whatever makes the bar
+sticky: a `.ds-seg` has no track of its own, so the wrapper that pins it gives it the surface,
+a little padding and the hairline (`.dw-tabs` in
+`src/lib/components/build/DesignWorkspace.svelte`).
+
 **Mobile-first rules in force.**
 
 - Pressable things are at least 44px tall on a coarse pointer (`.btn`, `.btn.sm`, both sizes
@@ -451,6 +460,9 @@ the bottom how much room the bar takes.
   20 (design panel, bottom tab bar), 30, 40 (menus), 100, 1000 (drag ghost), 2000 (toasts),
   3000 (navigation progress line), 4000 (skip link). Dialogs, the status menu, tips and the
   plan line's menu avoid the question by using the browser's top layer.
+- Not every sticky bar has the hairline: the Print toolbar
+  (`src/lib/components/PrintToolbar.svelte`) and a dialog's sticky head have the opaque
+  surface but no line under them.
 
 ## Elevation & Depth
 
@@ -587,7 +599,9 @@ four short options fit a 360px phone row). Both sizes are 44px tall on a coarse 
 Disabled options are at 55% opacity. In forced-colours mode the selected option becomes
 Highlight / HighlightText. It is used for the Print tab's Parts / Plan switch, the design
 workspace's tabs, the plan settings, gallery filters and the planner's `TpuSwitch` ("Prints
-TPU": Not set, Yes, No; a labelled `.ds-seg--sm`).
+TPU": Not set, Yes, No; a labelled `.ds-seg--sm`). Because it has no track, a `.ds-seg` that
+is made sticky gets its surface and hairline from the rule that pins it (see "Sticky bars" in
+Layout); on its own it would let the content scroll through between the words.
 
 ### State word
 
@@ -625,7 +639,16 @@ open). The text is a native popover in the top layer: card fill, 1px border, 9px
 and kept inside the viewport. It opens on click or tap; on a fine pointer also on hover and
 keyboard focus; a second tap, Escape or a press outside closes it. The button has an
 accessible name (`label`) and a 44px hit area on a coarse pointer. It is placed beside a
-heading, as its sibling, never inside the heading element.
+heading, as its sibling, never inside the heading element: the heading and the tip share a
+small flex row (centred, 6px gap).
+
+A panel that owns its heading takes the tip from its parent as a `help` snippet and renders it
+beside its `h2`, so the parent keeps the wording (`SlotPanel` and `PartList` in
+`src/lib/components/design/`).
+
+On a selectable card the tip is a sibling of the `<label>`, never inside it, so a tap on the
+"i" does not select the option. The sentence stays in the label as `.sr-only` text, so the
+control's accessible name is the same as when the sentence was visible.
 
 ### Icons
 
@@ -667,6 +690,11 @@ the top while a dialog is open), bottom left on desktop.
   that collapse on phones.
 - **Selects, checkboxes, radios, file and colour inputs** are native controls. `<select>` is
   used widely (about 58 in 34 files); there is no custom dropdown.
+- **Option card (`src/lib/components/VariantChooser.svelte`):** one bordered card per choice
+  in a `fieldset` with its `legend`: a `div.opt` (card fill, 1px `line` border, 8px radius;
+  `accent` border on `accent-soft` when chosen) holding a `label.opt-pick` (the native radio,
+  the name in bold, a muted "Prints: …" line) and, beside the label, an `InfoTip` with the
+  option's description.
 - **Errors (`.error`):** `bad` text on `bad-soft`, 6px radius, 14px text, placed with the form.
   **Banners (`.banner`, `.banner.bad`):** the same idea for page-level messages, on
   `warn-soft` by default.
@@ -761,15 +789,14 @@ pictures on a fixed dark stage.
   green left edge, its own field styles and short class names (`.cf`, `.file`, `.hint`,
   `.acts`); `src/lib/components/NowPrinting.svelte` and
   `src/lib/components/build/PlatesPanel.svelte` still use the old global `.now-*` classes.
-- **Helper paragraphs are still on the page** where an `InfoTip` is used elsewhere: the hint
-  under the tabs and the Options paragraph in
-  `src/lib/components/build/DesignWorkspace.svelte`, the opening paragraph of
-  `src/lib/components/design/SaveDesign.svelte`, and the admin kit pages
+- **Helper paragraphs are still on the page** where an `InfoTip` is used elsewhere: the
+  opening paragraph of `src/lib/components/design/SaveDesign.svelte` and the admin kit pages
   (`src/routes/(app)/admin/templates/+page.svelte`,
-  `src/routes/(app)/admin/templates/[id]/+page.svelte`). Several pickers and the setup steps
-  also open with `.muted` paragraphs (`src/lib/components/design/PalettePanel.svelte`,
-  `src/lib/components/SpoolmanFilamentPicker.svelte`,
-  `src/routes/(app)/builds/[id]/setup/+page.svelte`).
+  `src/routes/(app)/admin/templates/[id]/+page.svelte`). The Spoolman picker and the setup
+  steps also carry their explanation as paragraphs
+  (`src/lib/components/SpoolmanFilamentPicker.svelte`,
+  `src/routes/(app)/builds/[id]/setup/+page.svelte`). The Design tab's panels (colors, parts,
+  options, palettes, custom parts) have moved theirs behind tips.
 - **A raised segment survives.** `src/lib/components/LogRunSheet.svelte` gives the selected
   option of its Result switch the level 1 shadow and a 3px underline (`.lrs-seg`), the look
   the shared control dropped.
@@ -823,6 +850,8 @@ incumbent system; they are not new decisions.
   a container (a count, a link, a toggle).
 - **Do** put explanation behind an `InfoTip` beside the heading it explains, and reference
   or bookkeeping in a sheet.
+- **Do** give a sticky bar an opaque surface in the colour behind it and a 1px `line` hairline
+  on its scrolled edge; when the bar is a `.ds-seg`, the rule that pins it adds both.
 - **Do** draw icons with `Icon.svelte` (add a path there for a new glyph), and give an
   icon-only button an `aria-label`.
 - **Do** pass a colour reported by a printer or Spoolman through `safeCssColor` or
@@ -849,6 +878,9 @@ incumbent system; they are not new decisions.
 - **Don't** rely on a shadow alone to show selection or elevation; it disappears in dark mode.
 - **Don't** give each row of a list its own card, or box the area under an opened line.
 - **Don't** put an `InfoTip` inside a heading element; it sits beside it.
+- **Don't** put an `InfoTip` inside the `<label>` of a selectable card; it is the label's
+  sibling, and the sentence stays in the label as `.sr-only` text so the accessible name does
+  not change.
 - **Don't** add an icon library or an icon font.
 - **Don't** hide an action in the interface as a substitute for a permission check; access is
   decided on the server.
