@@ -194,8 +194,9 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 2. **Test copy: r96 = `edge` 7516255** (2026-12-13 13:21 UTC, `deploy-test` hook, no
    migration, journal 11; rollback: restore `tmt-backup-pre-20261213-132107-7516255.db` and
    pin the r95 digest `sha256:0f090f8838bf…`). It holds the whole design refresh: #261 (part
-   1), #263 (part 2) and #265 (part 3). **The maintainer has not checked r94, r95 or r96
-   yet**; they approved the prototype, not the built screens. r93 (#256, #246) was checked
+   1), #263 (part 2) and #265 (part 3). The maintainer looked at r96 on a
+   phone (2026-12-13) and gave feedback on the Design tab (item 3, part 4); they have not
+   said that r94, r95 or r96 pass. r93 (#256, #246) was checked
    ("r93 passes"). No merge freeze. Nothing is waiting to be deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
@@ -221,14 +222,22 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
        `DESIGN.md` / `.impeccable/design.json` refreshed. It also loosened the timing limit
        in `stats/workspace.test.ts` (300 → 1000 ms), which had failed CI twice on runner
        noise.
-     - **The approved scope is done; the facilitator is told to stop.** Left out, each
-       needing the maintainer's word for a part 4: the Design tab's per-visit hint, "Save a
-       copy", the admin kit pages (their helper text needs a new layout), `ConfirmPrintLog`'s
-       old look, the raised segment in `LogRunSheet`, unused rules in `src/app.css` (`.row`,
-       `.more`, `.pbtn`, `.group`, `.toolbar`, `.now-plate` and friends; listed in
-       `DESIGN.md` under known inconsistencies), and text glyph icons (`×`, `▾`) next to
-       `Icon.svelte`.
-     - The thread is settled when the maintainer has checked r96 or asks for a part 4.
+     - **Part 4, approved by the maintainer** (2026-12-13: "yes to part 4") and running in
+       the same thread, on a new branch from `edge`:
+       - 4a, first, its own pull request: on a phone the Design tab's sticky bar (Options /
+         Colors / Palettes / Parts) has no solid background, so the content scrolls through
+         it ("the floating menu bar needs a background or something"); and the descriptions
+         on the Design tab move behind info tips ("all parts on design move their
+         description to hints"), the per-visit hint included. The coordinator read "all
+         parts" as all four panels and kept the "Prints: …" line and the licence credit
+         visible; ask the maintainer if the screenshots suggest otherwise.
+       - 4b, second pull request: "Save a copy", `ConfirmPrintLog`'s old look, the raised
+         segment in `LogRunSheet`, text glyph icons (`×`, `▾`) to `Icon.svelte`, unused rules
+         in `src/app.css` (`.row`, `.more`, `.pbtn`, `.group`, `.toolbar`, `.now-plate` and
+         friends).
+       - The admin kit pages need a new layout: a rendered prototype for the maintainer
+         first, implemented only after their approval, possibly as its own pull request.
+     - The thread is settled when part 4 is merged with green checks.
      - Still open: anti-references for `PRODUCT.md` (none recorded).
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information
