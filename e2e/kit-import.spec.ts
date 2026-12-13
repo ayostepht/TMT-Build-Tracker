@@ -1,4 +1,5 @@
 import { expect, newClientContext, test } from './fixtures';
+import { checkKitRowTips, checkPlacementEditor } from './kit-admin-helpers';
 import { signInAsAdmin, signUp, startBuild, uniqueEmail } from './helpers';
 import Database from 'better-sqlite3';
 import { strToU8, zipSync } from 'fflate';
@@ -328,6 +329,11 @@ test('add MakeGood files together: plan, one run, retry, checklist, guide mappin
 	await expect(status.getByTestId('kit-row-print')).toContainText('no print geometry');
 	await expect(status.getByTestId('kit-row-guide')).toContainText('3 PDF pages imported');
 	await expect(status.getByTestId('kit-row-model')).toContainText('parts rendered');
+
+	// Rows with more than one line keep the rest behind their tip; the restyled placement editor
+	// mounts now that the model exists. Nothing is saved.
+	expect(await checkKitRowTips(page)).toBeGreaterThan(0);
+	await checkPlacementEditor(page);
 
 	const res = await page.request.get(`/api/templates/${templateId}/kit-status`);
 	expect(res.status()).toBe(200);
