@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { colorOrToken } from '#lib/printers/safe-color.ts';
 	import {
 		fmt,
 		fmtHM,
@@ -123,7 +124,7 @@
 	const filaments = $derived(
 		item.roles.map((r) => {
 			const f = ctx.filament(r);
-			return { key: r, hex: f?.hex ?? '#999', tpu: !!f?.tpu, label: filLabel(f, r) };
+			return { key: r, hex: colorOrToken(f?.hex), tpu: !!f?.tpu, label: filLabel(f, r) };
 		})
 	);
 	function setStart(v: string) {

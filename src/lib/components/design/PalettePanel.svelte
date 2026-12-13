@@ -13,6 +13,7 @@
 	import { designSnapshot, type ApplyMode, type ApplyPreview } from '#lib/domain/design-apply.ts';
 	import { startedSummary } from '#lib/domain/started.ts';
 	import { offerDesignUndo } from '#lib/client/design-undo.ts';
+	import InfoTip from '#lib/components/InfoTip.svelte';
 	import StartedApplyDialog from '#lib/components/design/share/StartedApplyDialog.svelte';
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
 	import { toasts } from '#lib/components/toast.svelte.ts';
@@ -412,7 +413,12 @@
 	}}
 >
 	<div class="phead">
-		<h2>Palettes</h2>
+		<div class="pal-title">
+			<h2>Palettes</h2>
+			<InfoTip label="About palettes"
+				>Tap a palette to preview it in 3D; nothing is saved until you apply.</InfoTip
+			>
+		</div>
 		<details class="brandpick" data-testid="brand-pref">
 			<summary
 				aria-label="Preferred brands: {preferred.length ? preferred.join(', ') : 'Any brand'}"
@@ -453,11 +459,11 @@
 			</div>
 		</details>
 	</div>
-	<p class="muted intro">
-		Tap a palette to preview it in 3D; nothing is saved until you apply.{missing.length
-			? ` This build has no ${missing.map((m) => SLOT_LABEL[m]).join(', ')} slot.`
-			: ''}
-	</p>
+	{#if missing.length}
+		<p class="muted intro">
+			This build has no {missing.map((m) => SLOT_LABEL[m]).join(', ')} slot.
+		</p>
+	{/if}
 	{#if failed}
 		<p class="muted" role="alert">The filament catalog could not be loaded.</p>
 		<button type="button" class="btn sm" data-testid="catalog-retry" onclick={() => attempt++}
@@ -779,6 +785,11 @@
 		display: grid;
 		gap: var(--sp-5);
 		min-width: 0;
+	}
+	.pal-title {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-3);
 	}
 	.phead {
 		display: flex;

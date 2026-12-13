@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { colorOrToken } from '#lib/printers/safe-color.ts';
 	import type { Plate } from '#lib/domain/types.ts';
 	import { printerStoreFor } from '#lib/client/printer-store.svelte.ts';
 	import { plateForPlanned } from '#lib/domain/plate-time-on.ts';
@@ -79,7 +80,7 @@
 			const f = role ? ctx.filament(role) : undefined;
 			if (!role || seen.includes(role)) continue;
 			seen.push(role);
-			out.push({ key: role, hex: f?.hex ?? '#999', tpu: !!f?.tpu, label: filLabel(f, role) });
+			out.push({ key: role, hex: colorOrToken(f?.hex), tpu: !!f?.tpu, label: filLabel(f, role) });
 		}
 		return out;
 	});

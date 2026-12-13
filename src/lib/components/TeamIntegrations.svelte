@@ -13,6 +13,7 @@
 	import { hasConnectedPrinter, hostedLabel } from '#lib/printers/integrations-view.ts';
 	import { HOSTED_NOTE, SPOOLMAN_TEXT, guideUrl } from '#lib/printers/setup-steps.ts';
 	import IntegrationPrinters from './IntegrationPrinters.svelte';
+	import InfoTip from './InfoTip.svelte';
 
 	/**
 	 * Workspace Integrations: Printers (add, edit, remove), automatic print logging, Spoolman.
@@ -113,7 +114,16 @@
 	<IntegrationPrinters {orgId} {store} {options} canEdit={store.canEdit || canEdit} />
 
 	<section class="card ti-sec" data-testid="autolog-section" aria-labelledby="ti-autolog-h">
-		<h2 id="ti-autolog-h">Automatic print logging</h2>
+		<div class="ti-head">
+			<span class="ti-title">
+				<h2 id="ti-autolog-h">Automatic print logging</h2>
+				<InfoTip label="About automatic print logging">
+					When a connected printer finishes a print that is linked to a plate, log it with the
+					plate's slicer grams and the printer's print time. Off: you get a "Confirm print log"
+					prompt instead.
+				</InfoTip>
+			</span>
+		</div>
 		{#if store.loaded && !hasConnectedPrinter(store.printers)}
 			<p class="muted" data-testid="autolog-hint">
 				This appears once a printer is connected: a printer that is not connected cannot tell the
@@ -130,11 +140,6 @@
 				/>
 				Log finished prints automatically
 			</label>
-			<p class="muted">
-				When a connected printer finishes a print that is linked to a plate, log it with the plate's
-				slicer grams and the printer's print time. Off: you get a "Confirm print log" prompt
-				instead.
-			</p>
 			{#if !canEdit}<p class="muted">Only chapter owners and editors can change this.</p>{/if}
 		{/if}
 	</section>
@@ -146,10 +151,14 @@
 		aria-labelledby="ti-spool-h"
 	>
 		<div class="ti-head">
-			<h2 id="ti-spool-h">Spoolman</h2>
+			<span class="ti-title">
+				<h2 id="ti-spool-h">Spoolman</h2>
+				<InfoTip label="About Spoolman"
+					><span data-testid="spoolman-description">{SPOOLMAN_TEXT.description}</span></InfoTip
+				>
+			</span>
 			<span class="ig-tag" data-testid="spoolman-hosted-label">{hostedLabel(false)}</span>
 		</div>
-		<p class="muted">{SPOOLMAN_TEXT.description}</p>
 		{#if hosted}
 			<p data-testid="integrations-unavailable">{SPOOLMAN_TEXT.hostedReason}</p>
 		{:else}
@@ -181,7 +190,23 @@
 					data-testid="spoolman-kept-by"
 					disabled={!canEdit || busy || !s.spoolmanUrl}
 				>
-					<legend>Spoolman is kept up to date by</legend>
+					<legend
+						>Spoolman is kept up to date by
+						<InfoTip label="About Spoolman weights">
+							<span data-testid="spoolman-per-printer-note"
+								>Each printer can override this below, for example when your slicer already updates
+								Spoolman for one printer.</span
+							>
+							{#if s.spoolmanUrl}
+								<span data-testid="spoolman-where">
+									Link a filament to its Spoolman filament on the build's Overview (filaments), in
+									the setup wizard's Spoolman step, or on a colour slot in the Design tab. Stock
+									then comes from Spoolman, and with “This app” each logged print moves on to the
+									next spool when one runs out.
+								</span>
+							{/if}
+						</InfoTip></legend
+					>
 					<label class="ti-radio">
 						<input
 							type="radio"
@@ -217,18 +242,18 @@
 						</span>
 					</label>
 				</fieldset>
-				<p class="muted" data-testid="spoolman-per-printer-note">
-					Each printer can override this below, for example when your slicer already updates
-					Spoolman for one printer.
-				</p>
 				{#if s.spoolmanUrl && store.printers.length}
 					<fieldset class="ti-kept" data-testid="spoolman-printers" disabled={!canEdit || busy}>
-						<legend>Spoolman weights for prints on this printer</legend>
-						<p class="muted" data-testid="spoolman-printers-help">
-							This app: logged grams are taken off the linked spool. Something else: your slicer or
-							printer updates Spoolman, and the app never changes a weight for prints on that
-							printer.
-						</p>
+						<legend
+							>Spoolman weights for prints on this printer
+							<InfoTip label="About per-printer Spoolman weights">
+								<span data-testid="spoolman-printers-help"
+									>This app: logged grams are taken off the linked spool. Something else: your
+									slicer or printer updates Spoolman, and the app never changes a weight for prints
+									on that printer.</span
+								>
+							</InfoTip></legend
+						>
 						{#each store.printers as p (p.id)}
 							<label class="ti-printer">
 								<span class="ti-pname">{p.name}</span>
@@ -251,14 +276,7 @@
 						{/each}
 					</fieldset>
 				{/if}
-				{#if s.spoolmanUrl}
-					<p class="muted" data-testid="spoolman-where">
-						Link a filament to its Spoolman filament on the build's Overview (filaments), in the
-						setup wizard's Spoolman step, or on a colour slot in the Design tab. Stock then comes
-						from Spoolman, and with “This app” each logged print moves on to the next spool when one
-						runs out.
-					</p>
-				{/if}
+
 				{#if canEdit}
 					<div class="ti-row">
 						<button
@@ -312,6 +330,11 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--sp-4);
+	}
+	.ti-title {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-2);
 	}
 	.ig-tag {
 		font-size: var(--fs-xs);

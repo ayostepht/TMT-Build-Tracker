@@ -12,6 +12,7 @@
 	} from '#lib/client/api.ts';
 	import { fmt } from '#lib/domain/index.ts';
 	import Swatch from './Swatch.svelte';
+	import { colorOrToken } from '#lib/printers/safe-color.ts';
 
 	/**
 	 * Link a filament slot to a Spoolman filament (issue #59), or choose its current spool.
@@ -436,7 +437,7 @@
 					data-level={s.level}
 					onclick={() => choose(s)}
 				>
-					<Swatch hex={s.filament.colorHex ?? 'var(--line)'} />
+					<Swatch hex={colorOrToken(s.filament.colorHex)} />
 					<span class="nm">
 						{s.filament.vendor ? `${s.filament.vendor} ` : ''}{s.filament.name}
 						{#if s.filament.material}<span class="muted"> · {s.filament.material}</span>{/if}

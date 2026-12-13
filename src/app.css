@@ -1483,16 +1483,6 @@ a.pill-link {
 	gap: var(--sp-6);
 }
 
-.now-head {
-	display: flex;
-	justify-content: space-between;
-	gap: var(--sp-5);
-	flex-wrap: wrap;
-	align-items: flex-start;
-}
-.now-head h3 {
-	font-size: var(--fs-xl);
-}
 .now-plate {
 	font: 600 var(--fs-xs)/1 var(--f-body);
 	letter-spacing: 0.08em;
@@ -1528,63 +1518,6 @@ a.pill-link {
 	border-color: var(--accent);
 	color: var(--accent);
 }
-.now-step {
-	display: grid;
-	gap: var(--sp-4);
-	background: var(--paper);
-	border-radius: var(--r-lg);
-	padding: var(--sp-5);
-}
-.now-step-title {
-	font: 600 var(--fs-xs)/1 var(--f-body);
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--muted);
-}
-.now-grid {
-	display: grid;
-	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
-	gap: var(--sp-4);
-}
-.now-grid label,
-.now-fin,
-.now-lab {
-	min-width: 0;
-	display: grid;
-	gap: var(--sp-2);
-	font-size: var(--fs-xs);
-	color: var(--muted);
-}
-.now-fin {
-	grid-template-columns: auto 1fr auto;
-	align-items: center;
-	gap: var(--sp-4);
-}
-.now-grid input,
-.now-fin input,
-.now-lab input {
-	width: 100%;
-	padding: var(--sp-3) var(--sp-4);
-	border: 1px solid var(--field-line);
-	border-radius: var(--r-md);
-	background: var(--card);
-	font-size: var(--fs-md);
-	font-variant-numeric: tabular-nums;
-	min-width: 0;
-	max-width: 100%;
-	box-sizing: border-box;
-}
-/* iOS Safari gives datetime-local its own intrinsic width and centres the text; let the grid size it. */
-.now-grid input[type='datetime-local'] {
-	-webkit-appearance: none;
-	appearance: none;
-	min-height: 34px;
-	text-align: left;
-}
-.now-grid input[type='datetime-local']::-webkit-date-and-time-value {
-	text-align: left;
-	min-width: 0;
-}
 .now-timer {
 	font-size: var(--fs-sm);
 	color: var(--muted);
@@ -1603,15 +1536,6 @@ a.pill-link {
 .now-form select {
 	padding: var(--sp-4) var(--sp-4);
 	font-size: var(--fs-md);
-}
-.now-foot {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	gap: var(--sp-5);
-	font-size: var(--fs-xs);
-	color: var(--muted);
-	flex-wrap: wrap;
 }
 .now .empty {
 	background: var(--card);
@@ -1696,12 +1620,6 @@ label.field select {
 	}
 }
 @media (max-width: 760px) {
-	.now-grid {
-		grid-template-columns: 1fr 1fr;
-	}
-	.now-grid label:first-child {
-		grid-column: 1 / -1;
-	}
 	.row-main {
 		grid-template-columns: minmax(0, 1fr) auto;
 	}
@@ -1758,9 +1676,6 @@ label.field select {
 	.chapter select,
 	.logform input,
 	.logform select,
-	.now-grid input,
-	.now-fin input,
-	.now-lab input,
 	.slicer-in input,
 	.spools input {
 		min-height: 40px;

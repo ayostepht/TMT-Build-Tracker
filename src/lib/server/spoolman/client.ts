@@ -97,13 +97,12 @@ export function toSpoolSummary(raw: unknown): SpoolSummary | null {
 	if (!isObj(raw) || typeof raw.id !== 'number') return null;
 	const f = isObj(raw.filament) ? raw.filament : {};
 	const vendor = isObj(f.vendor) ? s(f.vendor.name) : null;
-	const hex = s(f.color_hex);
 	return {
 		id: raw.id,
 		name: s(f.name) ?? `Spool ${raw.id}`,
 		vendor,
 		material: s(f.material),
-		colorHex: hex ? `#${hex.replace(/^#/, '').slice(0, 6).toLowerCase()}` : null,
+		colorHex: hexOf(f.color_hex),
 		remainingG: n(raw.remaining_weight),
 		usedG: n(raw.used_weight),
 		initialG: n(raw.initial_weight),

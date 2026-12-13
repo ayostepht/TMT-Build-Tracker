@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InfoTip from './InfoTip.svelte';
 	import { putScheduleOverride } from '#lib/client/api.ts';
 	import type { PrinterPublic } from '#lib/printers/status.ts';
 	import {
@@ -160,12 +161,12 @@
 
 <section class="pcal" aria-labelledby="{uid}-t" data-testid="plan-calendar">
 	<header class="pcal-head">
-		<div>
+		<div class="pcal-titles">
 			<h3 id="{uid}-t" class="pcal-title" class:pcal-sr={hideTitle}>Hours at the printers</h3>
-			<p class="pcal-sub">
+			<InfoTip label="About the hours calendar">
 				{#if canEdit}Everyone's usual hours. Tap a day to mark it out or change it.{:else}When
 					someone can be at the printers.{/if}
-			</p>
+			</InfoTip>
 		</div>
 		<div class="pcal-nav" role="group" aria-label="Week">
 			<button
@@ -416,10 +417,10 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
-	.pcal-sub {
-		margin: 0;
-		font-size: var(--fs-sm);
-		color: var(--muted);
+	.pcal-titles {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-3);
 	}
 	.pcal-nav {
 		display: flex;

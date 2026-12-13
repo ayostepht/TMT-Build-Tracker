@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-12-13T03:33:23.187Z",
+	"generatedAt": "2026-12-13T12:29:23.188Z",
 	"title": "Design System: TMT Build Tracker",
 	"extensions": {
 		"colorMeta": {
@@ -126,7 +126,7 @@
 			"accent-soft": {
 				"role": "primary",
 				"displayName": "Accent soft",
-				"purpose": "Hover fill, segmented track, selected menu item.",
+				"purpose": "Hover fill, the pill of a selected segment, selected menu item.",
 				"canonical": "#e7eafb",
 				"dark": "#232a4d",
 				"tonalRamp": [
@@ -318,6 +318,14 @@
 			"mono": {
 				"displayName": "Mono",
 				"purpose": "File names and small technical values."
+			},
+			"state": {
+				"displayName": "State",
+				"purpose": ".ds-state: the word of a status next to its dot, in the status colour."
+			},
+			"facts": {
+				"displayName": "Facts",
+				"purpose": ".ds-facts: the muted line of figures after a heading, tabular numerals."
 			}
 		},
 		"typeScale": [
@@ -362,12 +370,12 @@
 			{
 				"name": "shadow-1",
 				"value": "0 2px 8px rgb(0 0 0 / 0.2)",
-				"purpose": "Selected segment, small floating chips and toggles."
+				"purpose": "Small floating chips and cards in the design workspace."
 			},
 			{
 				"name": "shadow-2",
 				"value": "0 8px 24px rgb(0 0 0 / 0.2)",
-				"purpose": "Menus, status menu, toasts, sticky floating bars."
+				"purpose": "Menus, status menu, plan line menu, InfoTip popover, toasts, sticky floating bars."
 			},
 			{
 				"name": "shadow-3",
@@ -382,7 +390,8 @@
 			{
 				"name": "ring-swatch",
 				"value": "inset 0 0 0 1px rgb(0 0 0 / 0.12)",
-				"purpose": "Keeps a pale swatch visible on a pale card."
+				"purpose": "Keeps a pale swatch visible on a pale card and a dark one on a dark card.",
+				"dark": "inset 0 0 0 1px rgb(255 255 255 / 0.4)"
 			}
 		],
 		"motion": [
@@ -405,6 +414,11 @@
 				"name": "flash-fade",
 				"value": "2s ease-out forwards",
 				"purpose": "Outline fade on a row the app scrolled to."
+			},
+			{
+				"name": "chevron-turn",
+				"value": "transform 0.15s",
+				"purpose": "The chevron of a ruled line turns 90 degrees when the line opens."
 			}
 		],
 		"breakpoints": [
@@ -475,9 +489,9 @@
 			"name": "Segmented Control",
 			"kind": "custom",
 			"refersTo": "segmented",
-			"description": "One choice of a few (.ds-seg); selection is marked with aria-pressed.",
-			"html": "<div class=\"ds-sg\" role=\"group\" aria-label=\"Prints TPU\"><button type=\"button\" aria-pressed=\"true\">Not set</button><button type=\"button\" aria-pressed=\"false\">Yes</button><button type=\"button\" aria-pressed=\"false\">No</button></div>",
-			"css": ".ds-sg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; background: var(--accent-soft, #e7eafb); border-radius: var(--r-lg, 9px); } .ds-sg > button { font-family: var(--f-body, 'IBM Plex Sans', system-ui, sans-serif); border: 0; background: transparent; color: var(--ink, #161a2b); font-weight: 600; font-size: 15px; line-height: 1; padding: 12px 16px; min-height: 40px; border-radius: var(--r-md, 6px); cursor: pointer; } .ds-sg > [aria-pressed='true'] { background: var(--card, #fff); color: var(--accent, #2b3f9e); box-shadow: 0 2px 8px rgb(0 0 0 / 0.2), inset 0 -2px 0 var(--accent, #2b3f9e); } .ds-sg > button:focus-visible { outline: 2px solid var(--accent, #2b3f9e); outline-offset: 2px; }"
+			"description": "The quiet switch (.ds-seg): plain muted words, the selected one on an accent-soft pill; selection is marked with aria-pressed.",
+			"html": "<div class=\"ds-sg\" role=\"group\" aria-label=\"Print view\"><button type=\"button\" aria-pressed=\"true\">Parts</button><button type=\"button\" aria-pressed=\"false\">Plan</button></div>",
+			"css": ".ds-sg { display: inline-flex; gap: 2px; max-width: 100%; } .ds-sg > button { font-family: var(--f-body, 'IBM Plex Sans', system-ui, sans-serif); border: 0; background: transparent; color: var(--muted, #5b6276); font-weight: 600; font-size: 15px; line-height: 1; padding: 6px 14px; min-height: 36px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; } .ds-sg > button:hover { color: var(--ink, #161a2b); } .ds-sg > [aria-pressed='true'], .ds-sg > [aria-pressed='true']:hover { background: var(--accent-soft, #e7eafb); color: var(--accent, #2b3f9e); } .ds-sg > button:active { color: var(--accent, #2b3f9e); } .ds-sg > button:focus-visible { outline: 2px solid var(--accent, #2b3f9e); outline-offset: 2px; } @media (pointer: coarse) { .ds-sg > button { min-height: 44px; } }"
 		},
 		{
 			"name": "Card",
@@ -496,21 +510,30 @@
 			"css": ".ds-fld { font-family: var(--f-body, 'IBM Plex Sans', system-ui, sans-serif); display: grid; gap: 4px; font-size: 13px; color: var(--muted, #5b6276); } .ds-fld input { font: inherit; font-size: 15px; color: var(--ink, #161a2b); padding: 10px; border: 1px solid var(--field-line, #7a8196); border-radius: var(--r-md, 6px); background: var(--paper, #f4f5f8); } .ds-fld input:focus-visible { outline: 2px solid var(--accent, #2b3f9e); outline-offset: 2px; }"
 		},
 		{
-			"name": "Part Row",
+			"name": "Ruled List",
 			"kind": "custom",
-			"refersTo": "part-row",
-			"description": "A part in the print list: the 5px left edge and the badge both show its status.",
-			"html": "<div class=\"ds-prow\"><span class=\"ds-prow-n\">Left wheel hub</span><span class=\"ds-prow-b\">Printed</span></div>",
-			"css": ".ds-prow { font-family: var(--f-body, 'IBM Plex Sans', system-ui, sans-serif); display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--card, #fff); color: var(--ink, #161a2b); border: 1px solid var(--line, #dde0e8); border-left: 5px solid var(--ok, #1e764b); border-radius: var(--r-lg, 9px); padding: 10px 12px; font-size: 15px; } .ds-prow-n { font-weight: 600; } .ds-prow-b { background: var(--ok-soft, #e1f3e9); color: var(--ok, #1e764b); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }"
+			"refersTo": "ruled-list",
+			"description": "One surface per plate (.ds-rules): a head with its facts line, then parts as hairline-separated lines.",
+			"html": "<section class=\"ds-rl\"><header class=\"ds-rl-head\"><h3 class=\"ds-rl-title\"><span class=\"ds-rl-no\">Plate 4 ·</span> Seat and backrest</h3><span class=\"ds-rl-facts\"><span class=\"ds-st ds-st-run\">Printing 42%</span><span>212 g</span><span>6 h 20 min</span></span></header><button type=\"button\" class=\"ds-rl-row\" aria-expanded=\"false\"><span class=\"ds-rl-name\">Seat</span><span class=\"ds-rl-meta\">0.2 mm · 15% infill</span><svg class=\"ds-rl-chev\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg></button><button type=\"button\" class=\"ds-rl-row\" aria-expanded=\"false\"><span class=\"ds-rl-name\">Backrest</span><span class=\"ds-rl-meta\">0.2 mm · 15% infill</span><svg class=\"ds-rl-chev\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg></button></section>",
+			"css": ".ds-rl { font-family: var(--f-body, 'IBM Plex Sans', system-ui, sans-serif); background: var(--card, #fff); color: var(--ink, #161a2b); border: 1px solid var(--line, #dde0e8); border-radius: var(--r-lg, 9px); overflow: clip; min-width: 0; font-size: 15px; } .ds-rl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 8px 8px 8px 14px; } .ds-rl-title { margin: 0; font-family: var(--f-display, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-weight: 600; font-size: 18px; line-height: 1.2; letter-spacing: 0.01em; } .ds-rl-no { color: var(--muted, #5b6276); font-weight: 500; } .ds-rl-facts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; color: var(--muted, #5b6276); font-size: 13px; font-variant-numeric: tabular-nums; } .ds-rl-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 4px 10px 4px 14px; border: 0; border-top: 1px solid var(--line, #dde0e8); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .ds-rl-row:hover { background: color-mix(in srgb, var(--accent-soft, #e7eafb) 45%, transparent); } .ds-rl-row:active { background: var(--accent-soft, #e7eafb); } .ds-rl-row:focus-visible { outline: 2px solid var(--accent, #2b3f9e); outline-offset: 2px; outline-offset: -2px; } .ds-rl-name { font-weight: 600; } .ds-rl-meta { color: var(--muted, #5b6276); font-size: 13px; } .ds-rl-chev { color: var(--muted, #5b6276); } @media (pointer: coarse) { .ds-rl-row { min-height: 46px; } } .ds-st { font-family: var(--f-body, 'IBM Plex Sans', system-ui, sans-serif); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; line-height: 1.3; white-space: nowrap; } .ds-st::before { content: ''; flex: none; box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%; background: currentColor; } .ds-st-run { color: var(--run, #196cab); } .ds-st-ok { color: var(--ok, #1e764b); } .ds-st-bad { color: var(--bad, #b3261e); } .ds-st-warn { color: var(--warn, #9c5600); } .ds-st-todo { color: var(--muted, #5b6276); } .ds-st-todo::before { background: none; border: 1.5px solid currentColor; }"
+		},
+		{
+			"name": "Info Tip",
+			"kind": "custom",
+			"refersTo": "info-tip",
+			"description": "Helper text behind a small \"i\" (InfoTip.svelte), placed beside a heading; in the app the text is a native popover.",
+			"html": "<span class=\"ds-tip-wrap\"><h3 class=\"ds-tip-h\">Print settings</h3><button type=\"button\" class=\"ds-tip\" aria-label=\"About print settings\"><span aria-hidden=\"true\">i</span></button></span>",
+			"css": ".ds-tip-wrap { display: inline-flex; align-items: center; gap: 8px; } .ds-tip-h { margin: 0; font-family: var(--f-display, 'Barlow Condensed', 'Arial Narrow', sans-serif); font-weight: 600; font-size: 22px; letter-spacing: 0.01em; color: var(--ink, #161a2b); } .ds-tip { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid var(--line, #dde0e8); border-radius: 50%; background: var(--card, #fff); color: var(--muted, #5b6276); cursor: pointer; font-family: var(--f-body, 'IBM Plex Sans', system-ui, sans-serif); font-style: italic; font-weight: 600; font-size: 12px; line-height: 1; } .ds-tip:hover, .ds-tip:active { border-color: var(--accent, #2b3f9e); background: var(--accent-soft, #e7eafb); color: var(--accent, #2b3f9e); } .ds-tip:focus-visible { outline: 2px solid var(--accent, #2b3f9e); outline-offset: 2px; } @media (pointer: coarse) { .ds-tip::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); } }"
 		}
 	],
 	"narrative": {
 		"northStar": "The Workshop Clipboard",
-		"overview": "The app looks like a job sheet clipped next to a printer. Headings are set in a condensed face like the labels on a form, the page is cool grey paper with white cards on it, and the ink is a dark navy. Colour is kept for meaning: one blue for what you can press and where you are, and four status colours (green printed, blue printing, amber needs attention, red failed or destructive), each with a pale tint for backgrounds. Nothing is decorative; there are no gradients, illustrations or images apart from the 3D chair, the plate diagrams, camera pictures and makers' photos.\n\nDepth is almost absent on the page. Cards are flat with a 1px hairline; shadows appear only on things that float above the page (a selected segment, menus, toasts, dialogs, bottom sheets). The same holds in dark mode, which is a full second colour set that follows the operating system. There is no theme switch in the interface.\n\nThe system is built phone first, because the maker is standing at the printer with one hand free. On a phone a build's sections become a fixed bottom tab bar, dialogs become bottom sheets, grids stack, and everything pressable is at least 40 to 44px tall. The desktop keeps a denser layout with smaller controls for the chapter lead planning a build.",
+		"overview": "The app looks like a job sheet clipped next to a printer. Headings are set in a condensed face like the labels on a form, the page is cool grey paper with white cards on it, and the ink is a dark navy. Colour is kept for meaning: one blue for what you can press and where you are, and four status colours (green printed, blue printing, amber needs attention, red failed or destructive), each with a pale tint for backgrounds. Nothing is decorative; there are no gradients, illustrations or images apart from the 3D chair, the plate diagrams, camera pictures and makers' photos.\n\nDepth is almost absent on the page. Cards are flat with a 1px hairline; shadows appear only on things that float above the page (menus, tips, toasts, dialogs, bottom sheets). The same holds in dark mode, which is a full second colour set that follows the operating system. There is no theme switch in the interface.\n\nThe sheet is kept quiet. A group of things is one surface with ruled lines inside it, not a stack of boxes; a status is a small dot and a word; and text that explains or documents waits behind a small \"i\" or in a sheet, so the page shows what to do next.\n\nThe system is built phone first, because the maker is standing at the printer with one hand free. On a phone a build's sections become a fixed bottom tab bar, dialogs become bottom sheets, grids stack, and everything pressable is at least 40 to 44px tall. The desktop keeps a denser layout with smaller controls for the chapter lead planning a build.",
 		"keyCharacteristics": [
 			"Condensed headings (Barlow Condensed 600) over a plain humanist body (IBM Plex Sans 15px); IBM Plex Mono only for file names and small technical values.",
 			"One accent (`accent`) for actions, links, selection and focus; four status colours with soft tints; state is always also written in words.",
 			"Flat bordered surfaces on paper; shadow only on floating layers.",
+			"One surface per group, with hairline-ruled lines inside it; helper text behind an \"i\" and reference details in a sheet.",
 			"Small radii that grow with the size of the thing: 4px, 6px, 9px, 14px, plus full pills.",
 			"A tight 2 to 24px spacing scale; dense rows on desktop, 44px touch targets on touch screens.",
 			"Light and dark themes with the same roles, both checked for contrast by a unit test.",
@@ -540,6 +563,11 @@
 			"Do make every action a button (`.btn`, `.btn.primary`, `.btn.go` with `.btn-arrow`, `.btn.back`, `.btn.ghost`) or a clickable badge; keep text links inside sentences.",
 			"Do put the state in words next to its colour, and use `on-fill` for text on a solid accent, ok, bad or run fill.",
 			"Do use `.card`, `.ds-seg`, `.ds-badge` and `.ds-modal` for a card, a segmented control, a badge and a dialog, and mark selection with `aria-pressed`, `aria-selected` or `aria-current`.",
+			"Do put a list of like things on one `.ds-rules` surface with `.ds-rules__row` lines, and follow a heading with its figures in a `.ds-facts` line.",
+			"Do say a status with `.ds-state` (dot and word); keep `.ds-badge` for a label that needs a container (a count, a link, a toggle).",
+			"Do put explanation behind an `InfoTip` beside the heading it explains, and reference or bookkeeping in a sheet.",
+			"Do draw icons with `Icon.svelte` (add a path there for a new glyph), and give an icon-only button an `aria-label`.",
+			"Do pass a colour reported by a printer or Spoolman through `safeCssColor` or `colorOrToken` (`src/lib/printers/safe-color.ts`) before it reaches a `style` attribute.",
 			"Do open dialogs with `showModal()` on a native `<dialog>` and use `.ds-modal--sheet` for task dialogs so they become bottom sheets on phones.",
 			"Do give component styles their own prefixed class names.",
 			"Do add a `prefers-reduced-motion` override with every transition or animation.",
@@ -552,6 +580,9 @@
 			"Don't set `display` on `.ds-modal` (it defeats the closed state) or give a dialog a `z-index` (it is in the top layer).",
 			"Don't use `line` as the only border of a control; that is what `field-line` is for.",
 			"Don't rely on a shadow alone to show selection or elevation; it disappears in dark mode.",
+			"Don't give each row of a list its own card, or box the area under an opened line.",
+			"Don't put an `InfoTip` inside a heading element; it sits beside it.",
+			"Don't add an icon library or an icon font.",
 			"Don't hide an action in the interface as a substitute for a permission check; access is decided on the server.",
 			"Don't load fonts or other assets from a third-party service; they are self-hosted."
 		]

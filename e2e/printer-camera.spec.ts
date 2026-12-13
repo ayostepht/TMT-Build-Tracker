@@ -50,156 +50,166 @@ async function orgId(page: Page, buildId: string): Promise<string> {
 	return ((await r.json()) as { organizationId: string }).organizationId;
 }
 
-test('camera tile on Now printing: appears while printing, refreshes, goes live, shows errors, opens large', async ({
-	page,
-	browser
-}) => {
-	test.setTimeout(180_000);
-	await page.setViewportSize({ width: 390, height: 844 });
-	const { buildId } = await ownerWithBuild(page, 'camera');
-	const org = await orgId(page, buildId);
+// A phone has a coarse pointer: the collapse header is then a 44 px touch target (32 px with a mouse).
+test.describe('on a phone', () => {
+	test.use({ hasTouch: true });
 
-	const created = await page.request.post('/api/printers', {
-		data: {
-			organizationId: org,
-			name: 'Cam Centauri',
-			kind: 'elegoo-sdcp',
-			host: '127.0.0.1',
-			port: sdcp.port,
-			secrets: { mainboardId: 'ABCDEF' },
-			cameraUrl: cam.url('/video')
-		}
-	});
-	expect(created.ok()).toBe(true);
-	const printer = (await created.json()).printer as { id: string; cameraUrl: string };
-	expect(printer.cameraUrl).toBe(cam.url('/video'));
+	test('camera tile on Now printing: appears while printing, refreshes, goes live, shows errors, opens large', async ({
+		page,
+		browser
+	}) => {
+		test.setTimeout(180_000);
+		await page.setViewportSize({ width: 390, height: 844 });
+		const { buildId } = await ownerWithBuild(page, 'camera');
+		const org = await orgId(page, buildId);
 
-	// Idle printer: no tile.
-	await page.goto(`/builds/${buildId}`);
-	await page.waitForLoadState('networkidle');
-	await expect(page.getByTestId('camera-tile')).toHaveCount(0);
+		const created = await page.request.post('/api/printers', {
+			data: {
+				organizationId: org,
+				name: 'Cam Centauri',
+				kind: 'elegoo-sdcp',
+				host: '127.0.0.1',
+				port: sdcp.port,
+				secrets: { mainboardId: 'ABCDEF' },
+				cameraUrl: cam.url('/video')
+			}
+		});
+		expect(created.ok()).toBe(true);
+		const printer = (await created.json()).printer as { id: string; cameraUrl: string };
+		expect(printer.cameraUrl).toBe(cam.url('/video'));
 
-	// Printing: the card goes live and the camera tile appears with a real image.
-	sdcp.printing(FILE, 12);
-	await expect(page.getByTestId('printer-live')).toBeVisible({ timeout: 20_000 });
-	const tile = page.getByTestId('camera-tile');
-	await expect(tile).toBeVisible({ timeout: 15_000 });
-	const img = tile.getByTestId('camera-img');
-	await expect(img).toBeVisible();
-	await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
-	const box = await tile.locator('.viewport').boundingBox();
-	expect(Math.abs(box!.width / box!.height - 16 / 9)).toBeLessThan(0.05);
-	expect(box!.width).toBeGreaterThan(280); // the card's full width at 390 px
-	await tile.scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS}/e2e-tile-390.png` });
+		// Idle printer: no tile.
+		await page.goto(`/builds/${buildId}`);
+		await page.waitForLoadState('networkidle');
+		await expect(page.getByTestId('camera-tile')).toHaveCount(0);
 
-	// Snapshot refresh: a new frame URL within ~5 s, and the server answers JPEG + no-store.
-	const first = await img.getAttribute('src');
-	await expect.poll(() => img.getAttribute('src'), { timeout: 12_000 }).not.toBe(first);
-	const snap = await page.request.get(`/api/printers/${printer.id}/camera/snapshot`);
-	expect(snap.status()).toBe(200);
-	expect(snap.headers()['content-type']).toBe('image/jpeg');
-	expect(snap.headers()['cache-control']).toContain('no-store');
-	expect((await snap.body())[0]).toBe(0xff);
-
-	// One upstream connection for every viewer: a second browser context watching the stream too.
-	const ctx2 = await newClientContext(browser);
-	const other = await ctx2.newPage();
-	// (a second user is not a member: 404 for the printer's camera)
-	await signUp(other, 'Outsider', uniqueEmail('camera-out'));
-	for (const p of ['snapshot', 'stream', '']) {
-		const r = await other.request.get(`/api/printers/${printer.id}/camera/${p}`.replace(/\/$/, ''));
-		expect(r.status()).toBe(404);
-	}
-	await ctx2.close();
-
-	// Live toggle: the <img> switches to the MJPEG stream.
-	await tile.getByTestId('camera-live').click();
-	await expect(img).toHaveAttribute('src', new RegExp(`/api/printers/${printer.id}/camera/stream`));
-	await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
-	await expect(tile.getByTestId('camera-live')).toHaveAttribute('aria-pressed', 'true');
-	// Still one connection to the camera for the snapshots and the stream together.
-	expect(cam.hits.filter((h) => h === '/video').length).toBe(1);
-	expect(cam.maxActive).toBe(1);
-
-	// Collapse: image gone, no camera requests while collapsed, remembered across reload, expand resumes.
-	{
-		await tile.getByTestId('camera-live').click(); // stream on, to prove it is dropped too
-		const toggle = tile.getByTestId('camera-toggle');
-		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-		expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(40);
-		await tile.scrollIntoViewIfNeeded();
-		await page.screenshot({ path: 'data/shots-camera-collapse/e2e-collapse-expanded-390.png' });
-		await toggle.click();
-		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-		await expect(tile.getByTestId('camera-img')).toHaveCount(0);
-		await expect(tile.getByTestId('camera-live')).toHaveCount(0);
-		await page.screenshot({ path: 'data/shots-camera-collapse/e2e-collapse-collapsed-390.png' });
-		await page.waitForTimeout(500); // let an in-flight request settle
-		const reqs: string[] = [];
-		const onReq = (r: { url(): string }) => {
-			if (r.url().includes(`/api/printers/${printer.id}/camera/`)) reqs.push(r.url());
-		};
-		page.on('request', onReq);
-		await page.waitForTimeout(6000);
-		page.off('request', onReq);
-		expect(reqs).toEqual([]);
-		expect(
-			await page.evaluate((k) => localStorage.getItem(k), `tmt-camera-collapsed:${printer.id}`)
-		).toBe('1');
-		await page.reload();
+		// Printing: the card goes live and the camera tile appears with a real image.
+		sdcp.printing(FILE, 12);
 		await expect(page.getByTestId('printer-live')).toBeVisible({ timeout: 20_000 });
-		await expect(page.getByTestId('camera-toggle')).toHaveAttribute('aria-expanded', 'false');
-		await expect(page.getByTestId('camera-img')).toHaveCount(0);
-		await page.getByTestId('camera-toggle').click();
-		await expect(page.getByTestId('camera-img')).toBeVisible({ timeout: 15_000 });
-		await expect(page.getByTestId('camera-img')).not.toHaveAttribute('src', /camera\/stream/);
-		await expect(page.getByTestId('camera-live')).toHaveAttribute('aria-pressed', 'false');
-		await page.getByTestId('camera-live').click(); // back to live for the steps below
-		await expect(img).toHaveAttribute('src', /camera\/stream/);
-	}
+		const tile = page.getByTestId('camera-tile');
+		await expect(tile).toBeVisible({ timeout: 15_000 });
+		const img = tile.getByTestId('camera-img');
+		await expect(img).toBeVisible();
+		await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
+		const box = await tile.locator('.viewport').boundingBox();
+		expect(Math.abs(box!.width / box!.height - 16 / 9)).toBeLessThan(0.05);
+		expect(box!.width).toBeGreaterThan(280); // the card's full width at 390 px
+		await tile.scrollIntoViewIfNeeded();
+		await page.screenshot({ path: `${SHOTS}/e2e-tile-390.png` });
 
-	// Enlarge: tap the image.
-	await expect(img).toHaveAttribute('alt', 'Live camera: Cam Centauri');
-	await img.click();
-	await expect(page.getByTestId('camera-lightbox-img')).toBeVisible();
-	await expect(page.getByRole('dialog', { name: 'Live camera: Cam Centauri' })).toBeVisible();
-	await expect(page.getByTestId('camera-lightbox-img')).toHaveAttribute(
-		'alt',
-		'Live camera: Cam Centauri, enlarged'
-	);
-	await page.screenshot({ path: `${SHOTS}/e2e-lightbox-390.png` });
-	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('camera-lightbox-img')).toBeHidden();
-	// Focus is back on the button that opened it.
-	await expect(tile.getByRole('button', { name: /^Enlarge camera view/ })).toBeFocused();
+		// Snapshot refresh: a new frame URL within ~5 s, and the server answers JPEG + no-store.
+		const first = await img.getAttribute('src');
+		await expect.poll(() => img.getAttribute('src'), { timeout: 12_000 }).not.toBe(first);
+		const snap = await page.request.get(`/api/printers/${printer.id}/camera/snapshot`);
+		expect(snap.status()).toBe(200);
+		expect(snap.headers()['content-type']).toBe('image/jpeg');
+		expect(snap.headers()['cache-control']).toContain('no-store');
+		expect((await snap.body())[0]).toBe(0xff);
 
-	// Back to snapshots: the stream is dropped from the page.
-	await tile.getByTestId('camera-live').click();
-	await expect(img).not.toHaveAttribute('src', /camera\/stream/);
+		// One upstream connection for every viewer: a second browser context watching the stream too.
+		const ctx2 = await newClientContext(browser);
+		const other = await ctx2.newPage();
+		// (a second user is not a member: 404 for the printer's camera)
+		await signUp(other, 'Outsider', uniqueEmail('camera-out'));
+		for (const p of ['snapshot', 'stream', '']) {
+			const r = await other.request.get(
+				`/api/printers/${printer.id}/camera/${p}`.replace(/\/$/, '')
+			);
+			expect(r.status()).toBe(404);
+		}
+		await ctx2.close();
 
-	// Error state: point the camera at one that answers 503 -> quiet message, no broken image.
-	const bad = await page.request.patch(`/api/printers/${printer.id}`, {
-		data: { cameraUrl: broken.url('/video') }
+		// Live toggle: the <img> switches to the MJPEG stream.
+		await tile.getByTestId('camera-live').click();
+		await expect(img).toHaveAttribute(
+			'src',
+			new RegExp(`/api/printers/${printer.id}/camera/stream`)
+		);
+		await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
+		await expect(tile.getByTestId('camera-live')).toHaveAttribute('aria-pressed', 'true');
+		// Still one connection to the camera for the snapshots and the stream together.
+		expect(cam.hits.filter((h) => h === '/video').length).toBe(1);
+		expect(cam.maxActive).toBe(1);
+
+		// Collapse: image gone, no camera requests while collapsed, remembered across reload, expand resumes.
+		{
+			await tile.getByTestId('camera-live').click(); // stream on, to prove it is dropped too
+			const toggle = tile.getByTestId('camera-toggle');
+			await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+			expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+			await tile.scrollIntoViewIfNeeded();
+			await page.screenshot({ path: 'data/shots-camera-collapse/e2e-collapse-expanded-390.png' });
+			await toggle.click();
+			await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+			await expect(tile.getByTestId('camera-img')).toHaveCount(0);
+			await expect(tile.getByTestId('camera-live')).toHaveCount(0);
+			await page.screenshot({ path: 'data/shots-camera-collapse/e2e-collapse-collapsed-390.png' });
+			await page.waitForTimeout(500); // let an in-flight request settle
+			const reqs: string[] = [];
+			const onReq = (r: { url(): string }) => {
+				if (r.url().includes(`/api/printers/${printer.id}/camera/`)) reqs.push(r.url());
+			};
+			page.on('request', onReq);
+			await page.waitForTimeout(6000);
+			page.off('request', onReq);
+			expect(reqs).toEqual([]);
+			expect(
+				await page.evaluate((k) => localStorage.getItem(k), `tmt-camera-collapsed:${printer.id}`)
+			).toBe('1');
+			await page.reload();
+			await expect(page.getByTestId('printer-live')).toBeVisible({ timeout: 20_000 });
+			await expect(page.getByTestId('camera-toggle')).toHaveAttribute('aria-expanded', 'false');
+			await expect(page.getByTestId('camera-img')).toHaveCount(0);
+			await page.getByTestId('camera-toggle').click();
+			await expect(page.getByTestId('camera-img')).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByTestId('camera-img')).not.toHaveAttribute('src', /camera\/stream/);
+			await expect(page.getByTestId('camera-live')).toHaveAttribute('aria-pressed', 'false');
+			await page.getByTestId('camera-live').click(); // back to live for the steps below
+			await expect(img).toHaveAttribute('src', /camera\/stream/);
+		}
+
+		// Enlarge: tap the image.
+		await expect(img).toHaveAttribute('alt', 'Live camera: Cam Centauri');
+		await img.click();
+		await expect(page.getByTestId('camera-lightbox-img')).toBeVisible();
+		await expect(page.getByRole('dialog', { name: 'Live camera: Cam Centauri' })).toBeVisible();
+		await expect(page.getByTestId('camera-lightbox-img')).toHaveAttribute(
+			'alt',
+			'Live camera: Cam Centauri, enlarged'
+		);
+		await page.screenshot({ path: `${SHOTS}/e2e-lightbox-390.png` });
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('camera-lightbox-img')).toBeHidden();
+		// Focus is back on the button that opened it.
+		await expect(tile.getByRole('button', { name: /^Enlarge camera view/ })).toBeFocused();
+
+		// Back to snapshots: the stream is dropped from the page.
+		await tile.getByTestId('camera-live').click();
+		await expect(img).not.toHaveAttribute('src', /camera\/stream/);
+
+		// Error state: point the camera at one that answers 503 -> quiet message, no broken image.
+		const bad = await page.request.patch(`/api/printers/${printer.id}`, {
+			data: { cameraUrl: broken.url('/video') }
+		});
+		expect(bad.ok()).toBe(true);
+		await expect(tile.getByTestId('camera-error')).toBeVisible({ timeout: 15_000 });
+		await expect(tile.getByTestId('camera-error')).toContainText('Camera unavailable');
+		await expect(tile.getByTestId('camera-img')).toHaveCount(0);
+		await page.screenshot({ path: `${SHOTS}/e2e-error-390.png` });
+
+		// Fixed again + Retry: the picture comes back.
+		await page.request.patch(`/api/printers/${printer.id}`, {
+			data: { cameraUrl: cam.url('/video') }
+		});
+		await tile.getByTestId('camera-retry').click();
+		await expect(tile.getByTestId('camera-img')).toBeVisible({ timeout: 15_000 });
+		await expect(tile.getByTestId('camera-error')).toHaveCount(0);
+
+		// Printing stops: the tile goes away with the live job.
+		sdcp.set({ printStatus: 0, machineStatus: [0], file: '', progress: 0 });
+		await expect(page.getByTestId('printer-live')).toBeHidden({ timeout: 20_000 });
+		await expect(page.getByTestId('camera-tile')).toHaveCount(0);
 	});
-	expect(bad.ok()).toBe(true);
-	await expect(tile.getByTestId('camera-error')).toBeVisible({ timeout: 15_000 });
-	await expect(tile.getByTestId('camera-error')).toContainText('Camera unavailable');
-	await expect(tile.getByTestId('camera-img')).toHaveCount(0);
-	await page.screenshot({ path: `${SHOTS}/e2e-error-390.png` });
-
-	// Fixed again + Retry: the picture comes back.
-	await page.request.patch(`/api/printers/${printer.id}`, {
-		data: { cameraUrl: cam.url('/video') }
-	});
-	await tile.getByTestId('camera-retry').click();
-	await expect(tile.getByTestId('camera-img')).toBeVisible({ timeout: 15_000 });
-	await expect(tile.getByTestId('camera-error')).toHaveCount(0);
-
-	// Printing stops: the tile goes away with the live job.
-	sdcp.set({ printStatus: 0, machineStatus: [0], file: '', progress: 0 });
-	await expect(page.getByTestId('printer-live')).toBeHidden({ timeout: 20_000 });
-	await expect(page.getByTestId('camera-tile')).toHaveCount(0);
 });
 
 test('printer settings: camera override, auto default placeholder, test preview, SSRF refusal, Bambu note', async ({

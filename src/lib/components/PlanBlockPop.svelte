@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { colorOrToken } from '#lib/printers/safe-color.ts';
 	import type { PlanRow } from '#lib/domain/planner.ts';
 	import type { PlanLive } from './plan-live.svelte.ts';
 	import type { MoveFlow } from './plan-move-flow.svelte.ts';
@@ -106,7 +107,10 @@
 	{#if b && block}
 		<header class="ds-modal__head ptl-pop-head">
 			{#if view === 'main'}
-				<span class="ptl-pop-chip" style:background={b.hex ?? 'var(--ptl-other)'} aria-hidden="true"
+				<span
+					class="ptl-pop-chip"
+					style:background={colorOrToken(b.hex, 'var(--ptl-other)')}
+					aria-hidden="true"
 				></span>
 			{:else}
 				<button
