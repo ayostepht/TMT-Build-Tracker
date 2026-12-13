@@ -15,7 +15,7 @@ done. Keep it under ~150 lines.
    Migrations 0008 and 0009 (both additive); frozen fixture `fixtures/v0.11.0/` (journal 10).
    Contents since 0.10.1: the print planner (#232 with #222, #228, #231; #244 hardening; #249
    partly printed plates), #234, #235, #238 to #242. Not in it (on `edge` for the next
-   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259, #261.
+   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259, #261, #263.
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,
    Impeccable `init`: users, purpose, principles) and `DESIGN.md` with
    `.impeccable/design.json` (#259, Impeccable `document`: the visual system as built). Refresh
@@ -27,6 +27,12 @@ done. Keep it under ~150 lines.
    lazily, all filters in the Filter sheet; part status and weight are edited in the sheet).
    E2E drives it through `plateMenu` / `openSheetOf` / `setGroupBy` in `e2e/helpers.ts` and
    `e2e/status-helpers.ts`. The full Playwright suite takes about 39 min on the Mac.
+   **Part 2 (#263, r95):** `BuildHeader` is a facts line with an `InfoTip` and a meter (no
+   stat cards); `FilamentTiles` renders ruled rows, one open at a time; `NowCard` is flat, its
+   run sentence comes from `now-run-line.ts`; `PrinterStats` is shared by `PrinterLive` and
+   `PrinterCard`; the Printers page is ruled. E2E helpers `openFilament` / `openTip` /
+   `openRunFields`; the `InfoTip`'s 44 px target is a pseudo-element. `npm run lint` passes
+   locally again. Part 3 is in progress (HANDOFF).
    `DESIGN.md` does not describe these yet; it is refreshed once, with the last part.
    ****0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
    0dba506; release pull request #218); tag `v0.10.1`, created by the maintainer from the

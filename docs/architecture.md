@@ -47,6 +47,14 @@ Sections match the subagents in `.claude/agents/`:
 
 ## Build state (`build-state`)
 
+- **Print → Parts view** (#261): a plate heading is `PlateHead` plus `PlateControl` in head
+  mode (state word, facts, one action that fits the state; the rest in the "more" menu of
+  `StatusBadge`). Part rows are `.ds-rules` rows that expand to the piece tick boxes only;
+  reference details, status, weight, assignee and the print log are in `PartDetailsSheet`
+  (built lazily from `PartRow`). `plate-state.ts` holds `plateStatusWord` and `stateTone`.
+  `PlanNextUp` is one line with an `InfoTip`; all filters are in the Filter sheet.
+  **Overview "Now printing"** (#263): `NowCard` is a `.ds-rules` surface; the run sentence
+  comes from `now-run-line.ts`; actions go through `PlateControl` head mode.
 - Design locks and slot removal (#34): `PartDef.defaultRole`, `PartDef.locked` (from
   `builds.design.lockedParts`), `FilamentRole.kit` (template slot, not removable).
   `server/builds/role-keys.ts` `remapRoleKey` moves role-keyed grams (plates, part profiles,
@@ -645,6 +653,8 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
 
 ## Printers and camera (`printers`)
 
+- `PrinterStats.svelte` (#263) is the single stats line (layer, time left, nozzle, bed,
+  chamber as icons), used by `PrinterLive` and `PrinterCard`.
 - Read-only adapters (Elegoo SDCP, Moonraker, OctoPrint, Bambu LAN) in
   `src/lib/server/printers/`. The only write: Elegoo SDCP Cmd 386 `{"Enable":1}` via
   `sdcpEnvelope` (`adapters/sdcp.ts`, `SDCP_ALLOWED_COMMANDS = [386]`). The second allowed write is the
@@ -870,6 +880,12 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
 
 ## Design studio (`design-studio-ui`)
 
+- **Design refresh shared primitives** (#261, `src/app.css`): `.ds-seg` is the quiet
+  segmented control (plain words, a soft pill on the selected one, same markup);
+  `.ds-state` (a state word with a dot), `.ds-rules` (`__head`, `__row`, `__sub`: a ruled
+  list on one surface in place of nested cards) and `.ds-facts` (an inline facts line).
+  Shared components `InfoTip.svelte` (helper text in a native popover behind an "i"; its
+  44 px target is a pseudo-element) and `Icon.svelte` (authored line icons).
 - **Applying a design to a started build** (#56): `domain/design-apply.ts` (`planRecolor`,
   `fullReplaceBlock`, `designSnapshot`, `undoPatch`) is shared by server and client.
   `applyDesignToBuild(…, {mode: 'colors'|'full', confirm})` in `designs/mutate.ts`: a
@@ -1121,6 +1137,10 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
 
 ## App shell (`app-shell`)
 
+- **Build header and Overview** (#263): `BuildHeader` is one facts line with an `InfoTip`
+  ("About this build") and a meter, no stat cards. `FilamentTiles` renders `.ds-rules` rows
+  that expand to a `.ds-rules__sub` at every width (one row open at a time); the Overview
+  "Filament" heading holds the estimates tip.
 - r48: top-level nav is Builds, Studio, Designs, Printers, Help; the account menu holds
   Create a chapter (phone), Kit admin, Account, Sign out; a 761-1100 px media block
   shortens the chapter select and account name. Tracking controls are `StatusBadge`

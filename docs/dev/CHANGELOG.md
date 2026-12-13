@@ -7,6 +7,12 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r95** (published `edge` 2750fa3, digest `sha256:0f090f8838bf…f616fe9d`, 2026-12-13 11:19 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261213-111948-2750fa3.db`, health ok): #263, design refresh part 2. The
+  build header is one line of facts with a meter; the Overview "Now printing" card is flat
+  with the run as a sentence and an Edit link; printer status is a line of icons; filament is
+  one row per colour; the Printers page uses ruled lists. Not yet checked by the maintainer.
 - **r94** (published `edge` 801f6eb, digest `sha256:435584fae6a2…fae41a45`, 2026-12-13 08:31 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261213-083155-801f6eb.db`, health ok): #261, design refresh part 1. The
