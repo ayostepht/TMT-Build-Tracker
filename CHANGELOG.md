@@ -13,6 +13,8 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Changed
 
+- **3D chair.** An option part without a 3D model (such as the foaming bucket seat) is shown as the parts it replaces instead of a gap.
+- **Kit admin placement.** Place a replacing part where the parts it replaces sit with one button.
 - **Icons and flat blocks.** One set of line icons for close, remove, chevrons and ticks; the print-log confirmation and sent-to-printer blocks are flat.
 - **Kit admin.** Kits and their MakeGood files are shown as compact lines, and part placement is a single flat editor.
 - **Design tab.** The Options / Colors / Palettes / Parts bar keeps a solid background while you scroll, and option descriptions sit behind an info button.

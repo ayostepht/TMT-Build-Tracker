@@ -15,7 +15,7 @@ done. Keep it under ~150 lines.
    Migrations 0008 and 0009 (both additive); frozen fixture `fixtures/v0.11.0/` (journal 10).
    Contents since 0.10.1: the print planner (#232 with #222, #228, #231; #244 hardening; #249
    partly printed plates), #234, #235, #238 to #242. Not in it (on `edge` for the next
-   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259, #261, #263, #265, #268, #270, #272.
+   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259, #261, #263, #265, #268, #270, #272, #274.
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,
    Impeccable `init`: users, purpose, principles) and `DESIGN.md` with
    `.impeccable/design.json` (#259, Impeccable `document`: the visual system as built). Refresh
@@ -53,6 +53,11 @@ done. Keep it under ~150 lines.
    **Part 4b (#272, r99):** `Icon.svelte` is the only icon method (no text glyphs); `.ds-hit`
    gives an icon-only button a 44 px touch area; the print-log confirmation and job blocks are
    flat; unused global styles are gone. `DESIGN.md` is current as of #272.
+   **Stand-in parts (#274, r100):** a chosen option part without a 3D model (the foaming
+   bucket seat) is drawn as the parts it replaces, in its own colour; display only, nothing
+   persisted, nothing server-side reads the map. The kit admin placement editor has "Use the
+   position of …" for a replacing part with its own model. Open: the maintainer's two
+   answers (not printing: gap or shape; mark the borrowed shape or not).
    ****0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
    0dba506; release pull request #218); tag `v0.10.1`, created by the maintainer from the
    release form. `latest`, `0.10.1` and `0.10` share digest `sha256:6a65e6d1f793…` (amd64 and

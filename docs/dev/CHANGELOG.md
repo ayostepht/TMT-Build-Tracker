@@ -7,6 +7,12 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r100** (published `edge` 716fbf3, digest `sha256:bd08e7e4cb4e…b6af14c2f`, 2026-12-13 21:21 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261213-212112-716fbf3.db`, health ok): #274. In the 3D chair an option
+  part without a 3D model (the foaming bucket seat) is drawn as the parts it replaces, in its
+  own colour, with a line in its part sheet; the kit admin placement editor has a "Use the
+  position of …" button for a replacing part. Not yet checked by the maintainer.
 - **r99** (published `edge` 42e8a07, digest `sha256:f17ab971a8c4…6a43fab0a`, 2026-12-13 20:11 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261213-201117-42e8a07.db`, health ok): #272, design refresh part 4b. One

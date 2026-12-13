@@ -191,12 +191,12 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
    and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
 
-2. **Test copy: r99 = `edge` 42e8a07** (2026-12-13 20:11 UTC, `deploy-test` hook, no
-   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-201117-42e8a07.db` and
-   pin the r98 digest `sha256:093f7373d419…`). It holds the design refresh parts 1 to 3
-   (#261, #263, #265) and part 4 (#268, #270, #272). The maintainer looked at r96 on a
-   phone (2026-12-13) and gave the feedback that became #268; they have not said that r94
-   to r99 pass. r93 (#256, #246) was checked
+2. **Test copy: r100 = `edge` 716fbf3** (2026-12-13 21:21 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-212112-716fbf3.db` and
+   pin the r99 digest `sha256:f17ab971a8c4…`). It holds the design refresh parts 1 to 3
+   (#261, #263, #265), part 4 (#268, #270, #272) and the stand-in parts (#274). The
+   maintainer looked at r96 on a phone (2026-12-13) and gave the feedback that became #268;
+   they have not said that r94 to r100 pass. r93 (#256, #246) was checked
    ("r93 passes"). No merge freeze. Nothing is waiting to be deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
@@ -204,7 +204,7 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
    - Done: `PRODUCT.md` (#257) and `DESIGN.md` with `.impeccable/design.json` (#259), both
      edge-only. `DESIGN.md` describes the UI as built; refresh it with Impeccable `document`
      when `src/app.css` or a shared pattern changes.
-   - **Running: the thread "Impeccable: design refresh"** (a facilitator, started
+   - **Done: the thread "Impeccable: design refresh"** (a facilitator, started
      2026-12-12). It started from the current UI on `edge`, not from the pilot. The maintainer
      approved its rendered prototype ("Prototype approved", 2026-12-13): a ruled job sheet,
      one surface per plate, reference material in a sheet. It lands in parts, each a pull
@@ -246,19 +246,21 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
          from the prototype: the checklist's own wording on the file lines, revision and
          part count only on the kit page's facts line, X / Y / Z as rows with steppers on
          phones, the list count reads "{n} shown".
-     - **Task 5, running, same thread, its own pull request: replacing parts in the 3D
-       chair** (maintainer, 2026-12-13: "for parts that are set to replace another part (ie
-       foaming bucket seat) can it be suggested that they just render in the same place as
-       what is being replace and if they don't have a 3d model then it defaults to just
-       rendering the default/what is replaced for visual purposes"). Spec accepted by the
-       coordinator: no schema or kit pack change; which parts stand in for which is derived
-       from the option group (a function in `domain/variants.ts`); the chair draws the
-       replaced parts in the replacing part's colour when the replacing part has no model;
-       the placement editor gets a "Use the position of …" button that writes nothing until
-       Save. Two questions are with the maintainer, built with the assumed answers: a
-       replacing part marked "not printing" leaves a gap; the borrowed shape looks normal,
-       with a line in the part sheet.
-     - The thread is settled when task 5 is merged with green checks.
+     - **Task 5, merged: #274** (716fbf3, r100): replacing parts in the 3D chair
+       (maintainer, 2026-12-13: "for parts that are set to replace another part (ie foaming
+       bucket seat) can it be suggested that they just render in the same place as what is
+       being replace and if they don't have a 3d model then it defaults to just rendering
+       the default/what is replaced for visual purposes"). No schema or kit pack change;
+       which parts stand in for which is derived from the option group
+       (`domain/variants.ts`); the chair draws the replaced parts in the replacing part's
+       colour when the replacing part has no model; the placement editor has a "Use the
+       position of …" button that writes nothing until Save (only for a replacing part with
+       its own model). **Two questions are with the maintainer**, built with the assumed
+       answers, each a one-place change: a replacing part marked "not printing" leaves a
+       gap (`canOwnStandIn`); the borrowed shape looks normal, with the part-sheet line
+       "Preview uses the shape of …" (`PartSheet` `borrowedFrom`).
+     - All of the thread's pull requests are merged with green checks; it is settled. A
+       further round of the refresh is a new thread.
      - Still open: anti-references for `PRODUCT.md` (none recorded).
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information
@@ -354,10 +356,15 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   were active in the same checkout, and passed in every clean run; no cause found. Keep
   `--trace retain-on-failure` on if either shows up again, and never let two agents run e2e
   or builds in one checkout at once without the lock.
-- `stats/workspace.test.ts` "handles 50 builds with 500 runs each" asserts under 300 ms and
-  measured 316 ms on a loaded CI runner (#256's first run; a rerun passed): loosen the limit
-  [build-state]. CI installs only Chromium, so the WebKit drag specs of #256 skip there
-  [release-pwa].
+- `stats/workspace.test.ts` "handles 50 builds with 500 runs each" fails on a loaded CI
+  runner: 316 and 311 ms against a 300 ms limit (#256, #265; loosened to 1000 ms in #265),
+  then the whole 5 s test timeout on #274 (a rerun passed). Make it robust: a longer test
+  timeout and no wall-clock assertion, or a smaller fixture [build-state]. CI installs only
+  Chromium, so the WebKit drag specs of #256 skip there [release-pwa].
+- E2E specs must not write files to absolute paths: #274's first head saved report
+  screenshots to a session folder from inside a committed spec, which passed locally and
+  failed CI. Report screenshots come from a throwaway script; grep a diff's added lines for
+  machine paths before a pull request opens.
 - The fixed bottom tab bar on phones can cover content the page scrolls to at the bottom
   edge (found through `plan-drag` in #268): a `scroll-padding-bottom` for the bar would keep
   it clear [app-shell].
