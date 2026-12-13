@@ -83,6 +83,12 @@ Sections match the subagents in `.claude/agents/`:
   linked job (clamped to now) and the estimate from the printer's `last_status`
   (`elapsedSec + remainingSec`), via `startPrinting(view, slugs, now, live)`.
 - **Variants:** `templates.variant_groups`, `builds.variant_choices`, `domain/variants.ts`.
+  Display-only helpers there (#274): `replacementsOf`, `standInMap`, `replacedByPart` derive
+  from an option group which parts stand in for which. `ChairScene.setStandIns` aliases the
+  replaced meshes to the replacing part (colour, selection, picking, focus, bounds) when it
+  has no model; `DesignWorkspace` computes the map; `three/stand-in.ts`
+  `suggestTranslation` feeds `PlacementEditor`'s `pe-use-replaced` button (kit page load
+  passes `variantGroups`). Nothing is persisted and no server code reads the map.
   `BuildView.parts`/`state`/`plates` hold active parts only; `allParts` has everything.
 - **Not printing (skip, #113):** `build_parts.skipped` is a read-time filter in
   `loadBuildView`: inactive = variant-inactive ∪ skipped, for `parts`, `state` and plate
