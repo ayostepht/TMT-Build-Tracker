@@ -105,7 +105,12 @@
 		{:else if data.model}
 			<div class="kp-body">
 				{#key data.model.version + String(data.model.hardwareUrl)}
-					<PlacementEditor templateId={data.template.id} model={data.model} parts={data.parts} />
+					<PlacementEditor
+						templateId={data.template.id}
+						model={data.model}
+						parts={data.parts}
+						variantGroups={data.variantGroups}
+					/>
 				{/key}
 			</div>
 		{:else}
