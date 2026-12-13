@@ -1,5 +1,7 @@
 <script lang="ts">
 	import ChairViewer from './ChairViewer.svelte';
+	import InfoTip from './InfoTip.svelte';
+	import { replacedByPart } from '#lib/domain/variants.ts';
 	import {
 		compose,
 		decompose,
@@ -12,16 +14,19 @@
 		type Vec3
 	} from '#lib/client/three/matrix.ts';
 	import { savePlacement } from '#lib/client/api.ts';
-	import type { PartPlacement, TemplateModelInfo } from '#lib/domain/types.ts';
+	import type { PartPlacement, TemplateModelInfo, VariantGroup } from '#lib/domain/types.ts';
 
 	let {
 		templateId,
 		model,
-		parts
+		parts,
+		variantGroups = []
 	}: {
 		templateId: string;
 		model: TemplateModelInfo;
 		parts: { slug: string; name: string; section: string }[];
+		/** The kit's variant groups: a part of a non-default option can take its replaced parts' place. */
+		variantGroups?: VariantGroup[];
 	} = $props();
 
 	const clone = (p: PartPlacement): PartPlacement => ({
@@ -62,7 +67,24 @@
 	let message = $state('');
 	let ring = $state({ count: 16, axis: 'x' as 'x' | 'y' | 'z', cx: 208.3, cy: 145, cz: -300 });
 
+	let viewer: ChairViewer | undefined = $state();
+	const replacedBy = $derived(replacedByPart(variantGroups));
 	const inGlb = $derived(new Set(model.slugs));
+	const nameOf = (slug: string) => parts.find((p) => p.slug === slug)?.name ?? slug;
+	/** Parts the selected one replaces (default-option parts), only when it has its own geometry. */
+	const replaces = $derived(
+		selected && inGlb.has(selected)
+			? (replacedBy.get(selected) ?? []).filter((s) => s !== selected)
+			: []
+	);
+	const replacesNames = $derived(replaces.map(nameOf).join(', '));
+	/** Why the suggestion is unavailable (null = available). */
+	const suggestBlock = $derived.by(() => {
+		if (!replaces.length || !trs) return null;
+		if (!replaces.some((s) => inGlb.has(s) && edit[s]?.placed))
+			return `${replacesNames} ${replaces.length === 1 ? 'is' : 'are'} not placed yet, so there is nothing to match. Place ${replaces.length === 1 ? 'it' : 'them'} first.`;
+		return null;
+	});
 	const listed = $derived(
 		parts.filter((p) => {
 			const placed = edit[p.slug]?.placed && inGlb.has(p.slug);
@@ -110,6 +132,21 @@
 	function bump(group: 'pos' | 'rot', axis: 0 | 1 | 2, sign: 1 | -1) {
 		if (!trs) return;
 		setPart(group, axis, trs[group][axis] + sign * (group === 'pos' ? posStep : rotStep));
+	}
+	function usePosition() {
+		if (!selected || !matrix || suggestBlock) return;
+		const t = viewer?.suggestTranslation(selected, replaces, target);
+		if (!t) {
+			message = 'No suggestion: the replaced parts have no placed geometry yet';
+			return;
+		}
+		message = '';
+		// Translation entries only: rotation, mirror and scale stay exactly as they are.
+		const next = [...matrix] as Mat;
+		next[12] = t[0];
+		next[13] = t[1];
+		next[14] = t[2];
+		writeMatrix(next);
 	}
 	function mirror(on: boolean) {
 		if (matrix) writeMatrix(setMirrorX(matrix, on));
@@ -165,6 +202,7 @@
 <div class="pe">
 	<div class="pe-view">
 		<ChairViewer
+			bind:this={viewer}
 			{model}
 			colors={{}}
 			placements={placementList}
@@ -246,6 +284,22 @@
 				>
 			</div>
 
+			{#if replaces.length}
+				<div class="pe-line">
+					<button
+						type="button"
+						class="btn sm"
+						data-testid="pe-use-replaced"
+						disabled={suggestBlock !== null}
+						onclick={usePosition}>Use the position of {replacesNames}</button
+					>
+					<InfoTip label="About using the position of the replaced parts">
+						{suggestBlock ??
+							'Moves this copy so its centre sits on the centre of the parts it replaces. Only the position changes, not the rotation; nothing is saved until you press Save.'}
+					</InfoTip>
+				</div>
+			{/if}
+
 			<div class="pe-axes">
 				{#each [['pos', 'Position (mm)'], ['rot', 'Rotation (deg, XYZ)']] as [group, label] (group)}
 					<fieldset>
@@ -266,6 +320,7 @@
 										type="number"
 										step="any"
 										aria-label="{label} {axisName}"
+										data-testid="pe-{g}-{axisName.toLowerCase()}"
 										value={fmt(trs[g][ax])}
 										onchange={(e) => setPart(g, ax, e.currentTarget.valueAsNumber)}
 									/>
