@@ -131,8 +131,6 @@ test.afterAll(() => {
 	}
 });
 
-const SHOTS =
-	'/private/tmp/claude-501/-Users-stephtanner--t3-worktrees-Github-Repos-feat-design-refresh-c55a68507147f59f-TMT-Build-Tracker/5be2b10a-918a-4267-b06d-e4584084354d/scratchpad/task5h';
 const USE = 'Use the position of Cushion Top, Cushion Base';
 
 /** Admin on the kit page with the synthetic model, the placement editor open and the model loaded. */
@@ -352,16 +350,6 @@ test.describe('use the position of the replaced parts, desktop', () => {
 			db.close();
 		}
 	});
-
-	test('screenshot at 1440 px', async ({ page }) => {
-		const adv = await openEditor(page);
-		await select(adv, 'Foaming TPU Bucket Seat');
-		await adv.getByTestId('pe-use-replaced').click();
-		await expectNums(adv, 'pos', EXPECTED);
-		await adv.scrollIntoViewIfNeeded();
-		await adv.screenshot({ path: `${SHOTS}/use-replaced-1440.png` });
-		await adv.getByRole('button', { name: 'Revert', exact: true }).click();
-	});
 });
 
 test.describe('use the position of the replaced parts, phone', () => {
@@ -385,7 +373,6 @@ test.describe('use the position of the replaced parts, phone', () => {
 			await expect(tip).toBeVisible();
 			await btn.click();
 			await expectNums(adv, 'pos', EXPECTED);
-			if (width === 390) await page.screenshot({ path: `${SHOTS}/use-replaced-390.png` });
 			const note = await openTip(page, 'About using the position of the replaced parts');
 			const m = await page.evaluate(() => {
 				const vw = window.innerWidth;
