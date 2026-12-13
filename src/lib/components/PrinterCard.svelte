@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import InfoTip from './InfoTip.svelte';
 	import PrinterStats from './PrinterStats.svelte';
+	import { colorOrToken } from '#lib/printers/safe-color.ts';
 	import { summarizeSchedule } from '#lib/domain/schedule-summary.ts';
 	import {
 		fmtRemaining,
@@ -146,7 +147,7 @@
 				<div class="slots" aria-label="Filament slots">
 					{#each s.filaments as f (f.slot)}
 						<span class="slot"
-							><i style="background:{f.color ?? 'var(--line)'}"></i>{f.slot}{f.type
+							><i style="background:{colorOrToken(f.color)}"></i>{f.slot}{f.type
 								? ` ${f.type}`
 								: ''}</span
 						>

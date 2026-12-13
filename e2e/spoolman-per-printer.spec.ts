@@ -1,7 +1,15 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, openFilament, ownerWithBuild, uniqueEmail } from './helpers';
+import {
+	closeTip,
+	invite,
+	joinViaInvite,
+	openFilament,
+	openTip,
+	ownerWithBuild,
+	uniqueEmail
+} from './helpers';
 
 /**
  * Per-printer "Spoolman is kept up to date by". Each printer can override the chapter setting: a
@@ -114,12 +122,16 @@ test.describe('Spoolman per printer', () => {
 		const { chapterUrl, ids } = await setup(page, 'spp-ui');
 		await gotoIntegrations(page, chapterUrl);
 		// Without an address there is nothing to override.
-		await expect(page.getByTestId('spoolman-per-printer-note')).toBeVisible();
+		const weightsTip = await openTip(page, 'About Spoolman weights');
+		await expect(weightsTip.getByTestId('spoolman-per-printer-note')).toBeVisible();
+		await closeTip(page, weightsTip);
 		await expect(page.getByTestId('spoolman-printers')).toHaveCount(0);
 
 		await connect(page, chapterUrl);
 		await expect(page.getByTestId('spoolman-printers')).toBeVisible();
-		await expect(page.getByTestId('spoolman-printers-help')).toContainText('This app');
+		const helpTip = await openTip(page, 'About per-printer Spoolman weights');
+		await expect(helpTip.getByTestId('spoolman-printers-help')).toContainText('This app');
+		await closeTip(page, helpTip);
 		const a = page.getByTestId(`spoolman-printer-${ids['Printer A']}`);
 		const b = page.getByTestId(`spoolman-printer-${ids['Printer B']}`);
 		await expect(a).toHaveValue('default');

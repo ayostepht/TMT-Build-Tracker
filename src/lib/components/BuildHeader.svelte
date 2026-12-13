@@ -12,6 +12,8 @@
 
 	/** The Design tab is a work area: drop the progress stats so the chair starts near the top. */
 	const compact = $derived(page.route.id === '/(app)/builds/[id]/design');
+	/** Phones: only Overview keeps the facts line; on every other tab it moves into the tip. */
+	const quiet = $derived(page.route.id !== '/(app)/builds/[id]');
 	const prog = $derived(overallProgress(ctx.view));
 	/** The four Stats headline numbers, from the same function as the Stats tab so the text matches. */
 	const k = $derived(buildKpis(ctx.view, new Date(ctx.now)));
@@ -79,7 +81,7 @@
 	);
 </script>
 
-<header class="head bh" class:compact>
+<header class="head bh" class:compact class:quiet>
 	<div class="bh-row">
 		<h1 class="bh-h1"><span class="bh-name">{b.name}</span></h1>
 		<span class="ds-state {phaseTone(b.phase)} bh-phase" data-testid="build-phase">{b.phase}</span>
@@ -140,8 +142,8 @@
 
 <style>
 	/* One line: name, state, tip, then the facts (pushed right) and the live dot. Below it a thin
-	   progress bar. Phones: the facts drop to their own line and the filament fact leaves (it
-	   stays in the tip). */
+	   progress bar. Phones: the facts drop to their own line on Overview only (the filament fact
+	   stays in the tip, one tap away); other tabs keep just the title line and the bar. */
 	.bh {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
@@ -264,8 +266,9 @@
 			overflow: hidden;
 			clip-path: inset(50%);
 		}
-		/* The Design tab is a work area: no numbers on phones. */
-		.bh.compact .bh-facts,
+		/* Tabs other than Overview: no facts line on phones (all of it is in the tip); the Design
+		   tab is a work area, so its bar goes too. */
+		.bh.quiet .bh-facts,
 		.bh.compact .bh-meter {
 			display: none;
 		}

@@ -4,6 +4,7 @@
 	import { roleOptions, symmetryPeers } from '#lib/domain/index.ts';
 	import type { BuildView, PartDef } from '#lib/domain/types.ts';
 	import Swatch from '#lib/components/Swatch.svelte';
+	import InfoTip from '#lib/components/InfoTip.svelte';
 
 	/**
 	 * The selected part, as a compact floating chip with a slot-swatch strip. Mounted over the
@@ -49,6 +50,11 @@
 			: draft
 				? 'Not printing: left out of the totals until it is brought back, here or in the Not printing list under the parts.'
 				: 'Not printing: left out of the totals until it is brought back, here or on the Print tab.'
+	);
+	const lockHint = $derived(
+		part.locked
+			? 'Locked: applying a palette leaves this part on its current filament. Only this part is locked.'
+			: 'Lock to keep this part’s filament when a palette is applied. Only this part is locked, not its matching parts.'
 	);
 	const slotName = $derived(roleLabel(part.role, current, view.filaments));
 	const guide = $derived(part.guideRefs.map((g) => `p. ${g.page}`).join(', '));
@@ -153,17 +159,14 @@
 					<span>Not printing this part</span>
 				</button>
 			{/if}
+			<InfoTip label="About locking a part color">{lockHint}</InfoTip>
 		</div>
 		{#if printing && onskip}
 			<p class="note muted" data-testid="part-skip-hint">
 				Printing now. Stop the print on the Print tab to set this part aside.
 			</p>
 		{/if}
-		<p class="note muted ps-hint" id="ps-lock-hint">
-			{part.locked
-				? 'Locked: applying a palette leaves this part on its current filament. Only this part is locked.'
-				: 'Lock to keep this part’s filament when a palette is applied. Only this part is locked, not its matching parts.'}
-		</p>
+		<span class="sr-only" id="ps-lock-hint">{lockHint}</span>
 	{:else}
 		<p class="note muted">View-only access: colors cannot be changed.</p>
 	{/if}
@@ -296,6 +299,7 @@
 	.ps-actions {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--sp-3);
 	}
 	.ps-lockbtn {
@@ -330,17 +334,6 @@
 	@media (pointer: coarse) {
 		.ps-lockbtn {
 			min-height: 44px;
-		}
-	}
-	/* Phones: the floating chip stays compact; the hint is still read out through aria-describedby. */
-	@media (max-width: 899px) {
-		.ps-hint {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
 		}
 	}
 	@media (max-width: 760px) {

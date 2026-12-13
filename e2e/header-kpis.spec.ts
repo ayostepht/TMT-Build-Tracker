@@ -169,7 +169,8 @@ test('build header: one line of four facts on every build tab, live, linking to 
 		/About [\d,.]+ h left at [\d.]+ h a day/
 	);
 
-	// Every tab shows the strip, none of them scrolls sideways at 360 px.
+	// Phones show the facts on Overview only (the other tabs are work areas), none of the tabs scrolls
+	// sideways at 360 px; the wide screen shows them on every tab (checked below).
 	for (const tab of [
 		'',
 		'/print',
@@ -183,15 +184,22 @@ test('build header: one line of four facts on every build tab, live, linking to 
 		await page.setViewportSize({ width: 360, height: 800 });
 		await page.goto(`/builds/${buildId}${tab}`);
 		await page.waitForLoadState('networkidle');
-		// Phones: the Design tab is a work area and drops the cards.
-		if (tab === '/design') await expect(strip).toBeHidden();
-		else await expect(strip, tab || 'overview').toBeVisible();
+		if (tab === '') await expect(strip, 'overview').toBeVisible();
+		else await expect(strip, tab).toBeHidden();
 		expect(
 			await page.evaluate(
 				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 			),
 			`${tab} sideways scroll`
 		).toBeLessThanOrEqual(0);
+	}
+
+	// On a wide screen every tab shows the facts.
+	await page.setViewportSize({ width: 1440, height: 900 });
+	for (const tab of ['/print', '/design', '/stats']) {
+		await page.goto(`/builds/${buildId}${tab}`);
+		await page.waitForLoadState('networkidle');
+		await expect(strip, tab).toBeVisible();
 	}
 
 	// A fact is a link with a name, and it opens the Stats tab.
@@ -346,7 +354,7 @@ test.describe('workspace Stats builds table on a phone', () => {
 	});
 });
 
-test('time and filament facts carry the estimate; Design hides the facts on phones', async ({
+test('time and filament facts carry the estimate; other tabs hide the facts on phones', async ({
 	page
 }) => {
 	test.setTimeout(120_000);
@@ -362,9 +370,11 @@ test('time and filament facts carry the estimate; Design hides the facts on phon
 	expect(await strip.evaluate((e) => e.scrollWidth <= e.clientWidth), 'facts fit').toBe(true);
 	await expect(page.getByTestId('header-kpi-time')).toHaveText(/of ~[\d,.]+ h/);
 	await expect(page.getByTestId('header-kpi-filament')).toBeHidden();
-	await page.goto(`/builds/${buildId}/design`);
-	await page.waitForLoadState('networkidle');
-	await expect(page.getByTestId('header-kpis')).toBeHidden();
+	for (const tab of ['/design', '/print']) {
+		await page.goto(`/builds/${buildId}${tab}`);
+		await page.waitForLoadState('networkidle');
+		await expect(page.getByTestId('header-kpis'), tab).toBeHidden();
+	}
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await expect(page.getByTestId('header-kpis')).toBeVisible();
 });

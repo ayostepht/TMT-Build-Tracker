@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InfoTip from '#lib/components/InfoTip.svelte';
 	import { inlineConfirm } from '#lib/client/focus.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -93,11 +94,13 @@
 	</form>
 
 	<section class="card" data-testid="settings-filament">
-		<h2>Filament</h2>
-		<p class="muted">
-			The colors this build uses, and the spools you started with. Colors are chosen in the Design
-			tab. Add more spools later from the Overview with the + button.
-		</p>
+		<div class="bs-title">
+			<h2>Filament</h2>
+			<InfoTip label="About filament"
+				>The colors this build uses, and the spools you started with. Colors are chosen in the
+				Design tab. Add more spools later from the Overview with the + button.</InfoTip
+			>
+		</div>
 		{#each ctx.view.filaments as f (f.key)}
 			<div class="fil-role" data-role={f.key}>
 				<div class="fil-sum">
@@ -136,8 +139,12 @@
 	</section>
 
 	<section class="card">
-		<h2>Setup</h2>
-		<p class="muted">Choose the kit files, options, colors and printer again, step by step.</p>
+		<div class="bs-title">
+			<h2>Setup</h2>
+			<InfoTip label="About setup"
+				>Choose the kit files, options, colors and printer again, step by step.</InfoTip
+			>
+		</div>
 		<div>
 			<a
 				class="btn"
@@ -205,6 +212,15 @@
 {/if}
 
 <style>
+	.bs-title {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-2);
+	}
+	.bs-title h2 {
+		margin: 0;
+	}
+
 	.fil-role {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(110px, 160px);

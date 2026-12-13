@@ -24,6 +24,7 @@
 		type CustomFilament
 	} from '#lib/domain/custom-filaments.ts';
 	import { deleteCustomFilament, listCustomFilaments } from '#lib/client/custom-filaments.ts';
+	import InfoTip from '#lib/components/InfoTip.svelte';
 	import CustomFilamentForm from './CustomFilamentForm.svelte';
 	import {
 		loadPreferredBrands,
@@ -490,6 +491,9 @@
 				bind:this={searchEl}
 				oninput={() => (cap = 480)}
 			/>
+			<InfoTip label="About search"
+				>Search also finds types that palettes skip, when Type is set to all.</InfoTip
+			>
 			{#if organizationId}
 				<button
 					type="button"
@@ -669,9 +673,6 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="body" bind:this={bodyEl} onkeydown={gridKey}>
 			{#if note}<p class="muted small" role="status">{note}</p>{/if}
-			{#if searching && effType === ''}
-				<p class="muted small">Search also finds types that palettes skip.</p>
-			{/if}
 			{#if organizationId && mine.length}
 				<section aria-label="My filaments" data-testid="my-filaments">
 					<h3>My filaments <span class="muted">{myShown.length}</span></h3>
