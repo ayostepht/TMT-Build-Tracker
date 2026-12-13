@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { removePrinter, updatePrinter } from '#lib/client/api.ts';
 	import { createAsk } from '#lib/client/ask.svelte.ts';
 	import type { PrinterStore } from '#lib/client/printer-store.svelte.ts';
@@ -157,7 +158,7 @@
 									{#if e.experimental}<span class="ig-tag" data-testid="experimental-tag"
 											>{EXPERIMENTAL_TAG}</span
 										>{/if}
-									<span class="ig-chev" aria-hidden="true">›</span>
+									<span class="ig-chev" aria-hidden="true"><Icon name="chevron" size={16} /></span>
 									{#if !e.available && e.unavailableReason}
 										<span class="ig-why" data-testid="option-unavailable"
 											>{e.unavailableReason}</span
@@ -355,8 +356,15 @@
 	.ig-chev {
 		grid-area: chev;
 		color: var(--muted);
-		font-size: 1.4em;
-		line-height: 1;
+		align-self: center;
+		/* As wide as the old text chevron (about 6px) so the description column keeps its width; the
+		   16px icon is centred on it and overflows into the row padding (its path is only 4px wide). */
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 6px;
+		height: 16px;
+		line-height: 0;
 	}
 	.ig-why {
 		grid-column: 1 / -1;

@@ -49,7 +49,7 @@ test.describe('phone', () => {
 				return { l: b.left, r: b.right, w: b.width, h: b.height };
 			});
 			const first = document.querySelector('section[id^="plate-"] h2')!.getBoundingClientRect();
-			const tool = document.querySelector('.toolbar')?.getBoundingClientRect();
+			const tool = r('[role="toolbar"]');
 			return {
 				vh: innerHeight,
 				topbar: r('.topbar').height,
@@ -58,13 +58,14 @@ test.describe('phone', () => {
 				barH: bar.height,
 				links,
 				firstContentTop: Math.round(first.top + scrollY),
-				toolbarH: tool ? Math.round(tool.height) : 0
+				toolbarH: Math.round(tool.height)
 			};
 		});
 		console.log('PRINT-METRICS', JSON.stringify(m));
 		expect(m.topbar, 'one-row top bar').toBeLessThanOrEqual(56);
 		expect(m.header, 'title row plus the four cards').toBeLessThanOrEqual(130);
 		expect(m.links).toHaveLength(8);
+		expect(m.toolbarH, 'the Print tab toolbar is measured and has height').toBeGreaterThan(0);
 		for (const l of m.links) {
 			expect(l.l).toBeGreaterThanOrEqual(0);
 			expect(l.r).toBeLessThanOrEqual(390.5);

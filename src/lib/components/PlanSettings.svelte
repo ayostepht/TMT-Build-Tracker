@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { getBuildCtx } from './build-context.svelte.ts';
 	import type { PlanLive } from './plan-live.svelte.ts';
 	import PlanBuildOrder from './PlanBuildOrder.svelte';
@@ -153,8 +154,8 @@
 	{#if open}
 		<header class="ds-modal__head pst-head">
 			<h2 id="{uid}-t">Plan settings</h2>
-			<button class="pst-x" type="button" aria-label="Close" onclick={() => (open = false)}
-				>×</button
+			<button class="pst-x ds-hit" type="button" aria-label="Close" onclick={() => (open = false)}
+				><Icon name="close" size={22} /></button
 			>
 		</header>
 		<div class="ds-modal__body pst-body">
@@ -341,6 +342,9 @@
 		font-size: var(--fs-xl);
 	}
 	.pst-x {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		border: 0;
 		background: transparent;
 		color: var(--muted);

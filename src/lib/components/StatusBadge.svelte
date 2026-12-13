@@ -149,7 +149,9 @@
 			data-testid="{optionPrefix}-{o}"
 			onclick={() => pick(o)}
 		>
-			<span class="sb-mark" aria-hidden="true">{o === status ? '✓' : ''}</span>{o}
+			<span class="sb-mark" aria-hidden="true"
+				>{#if o === status}<Icon name="check" size={14} />{/if}</span
+			>{o}
 		</button>
 	{/each}
 {/snippet}
@@ -232,7 +234,9 @@
 		data-status={status}
 		onclick={() => (open ? close(false) : (open = true))}
 		onkeydown={onbtnkey}
-		><span>{status}</span><span class="sb-caret" aria-hidden="true">▾</span></button
+		><span>{status}</span><span class="sb-caret" aria-hidden="true"
+			><Icon name="chevron-down" size={12} /></span
+		></button
 	>
 	{@render menu()}
 {:else}

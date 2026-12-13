@@ -2,6 +2,7 @@
 	/**
 	 * Shared line icons (stroke 1.8, round caps and joins, currentColor, 24 viewBox), the same style
 	 * as the tab-bar icons. Decorative (aria-hidden) unless `label` is given, then it is an image.
+	 * Close and remove buttons, disclosure chevrons and ticks use these too (no text glyphs as icons).
 	 * Usage: <Icon name="nozzle" /> or <Icon name="camera" size={20} label="Camera" />.
 	 * No icon library: add a path set here when a new glyph is needed.
 	 */
@@ -12,6 +13,10 @@
 		| 'bed'
 		| 'chamber'
 		| 'chevron'
+		| 'chevron-left'
+		| 'chevron-down'
+		| 'chevron-up'
+		| 'check'
 		| 'more'
 		| 'pin'
 		| 'camera'
@@ -25,6 +30,10 @@
 		chamber:
 			'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 7v6"/><circle cx="12" cy="15.5" r="2"/>',
 		chevron: '<path d="m9 6 6 6-6 6"/>',
+		'chevron-left': '<path d="m15 6-6 6 6 6"/>',
+		'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+		'chevron-up': '<path d="m6 15 6-6 6 6"/>',
+		check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
 		more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
 		pin: '<path d="M12 17v5"/><path d="M8 3h8l-1 6 3 4H6l3-4z"/>',
 		camera: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',

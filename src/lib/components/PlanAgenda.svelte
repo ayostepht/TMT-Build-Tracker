@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { colorOrToken } from '#lib/printers/safe-color.ts';
 	import {
 		MAX_DAY_LANES,
@@ -218,10 +219,13 @@
 										role="img"
 										aria-label={blockAria(b, l.name, now, tz)}
 									>
-										{#if p.contFromPrev}<em class="ptl-chev ptl-chev-l" aria-hidden="true">‹</em
+										{#if p.contFromPrev}<em class="ptl-chev ptl-chev-l" aria-hidden="true"
+												><Icon name="chevron-left" size={14} /></em
 											>{/if}
 										<span>{text(p)}</span>
-										{#if p.contToNext}<em class="ptl-chev ptl-chev-r" aria-hidden="true">›</em>{/if}
+										{#if p.contToNext}<em class="ptl-chev ptl-chev-r" aria-hidden="true"
+												><Icon name="chevron" size={14} /></em
+											>{/if}
 									</div>
 								{:else}
 									<button
@@ -259,10 +263,13 @@
 													fill="currentColor"
 												/></svg
 											>{/if}
-										{#if p.contFromPrev}<em class="ptl-chev ptl-chev-l" aria-hidden="true">‹</em
+										{#if p.contFromPrev}<em class="ptl-chev ptl-chev-l" aria-hidden="true"
+												><Icon name="chevron-left" size={14} /></em
 											>{/if}
 										<span>{text(p)}</span>
-										{#if p.contToNext}<em class="ptl-chev ptl-chev-r" aria-hidden="true">›</em>{/if}
+										{#if p.contToNext}<em class="ptl-chev ptl-chev-r" aria-hidden="true"
+												><Icon name="chevron" size={14} /></em
+											>{/if}
 									</button>
 								{/if}
 							{/each}
@@ -523,9 +530,7 @@
 		position: absolute;
 		top: 50%;
 		transform: translateY(-52%);
-		font-style: normal;
-		font-size: 14px;
-		font-weight: 600;
+		display: inline-flex;
 		line-height: 1;
 	}
 	.ptl-chev-l {

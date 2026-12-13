@@ -678,6 +678,7 @@ button.ds-badge[aria-pressed='true']:hover:not(:disabled) {
 	top: 0;
 	z-index: 1;
 	background: var(--card);
+	border-bottom: 1px solid var(--line);
 }
 .ds-modal__foot {
 	display: flex;
@@ -1164,19 +1165,6 @@ a.pill-link {
 	transform: translateX(-50%) rotate(110deg);
 }
 
-/* toolbar */
-.toolbar {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--sp-5) var(--sp-8);
-	align-items: center;
-	position: sticky;
-	top: 52px;
-	z-index: 5;
-	background: var(--paper);
-	padding: var(--sp-5) 0;
-	border-bottom: 1px solid var(--line);
-}
 .chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -1213,11 +1201,7 @@ a.pill-link {
 	background: var(--card);
 }
 
-/* groups and rows */
-.group {
-	display: grid;
-	gap: var(--sp-4);
-}
+/* groups */
 .group-head {
 	display: flex;
 	align-items: baseline;
@@ -1232,10 +1216,6 @@ a.pill-link {
 .rows {
 	display: grid;
 	gap: var(--sp-3);
-}
-.group,
-.row {
-	scroll-margin-top: 72px;
 }
 .flash {
 	outline: 3px solid var(--accent);
@@ -1257,28 +1237,6 @@ a.pill-link {
 		animation: none;
 	}
 }
-.row {
-	background: var(--card);
-	border: 1px solid var(--line);
-	border-left: 5px solid var(--line);
-	border-radius: var(--r-lg);
-}
-.row[data-s='Printing'] {
-	border-left-color: var(--run);
-}
-.row[data-s='Printed'] {
-	border-left-color: var(--ok);
-}
-.row[data-s='Reprint'] {
-	border-left-color: var(--bad);
-}
-.row-main {
-	display: grid;
-	grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) auto auto;
-	gap: var(--sp-5) var(--sp-7);
-	align-items: center;
-	padding: var(--sp-5) var(--sp-6);
-}
 .pname {
 	font-weight: 600;
 }
@@ -1296,18 +1254,6 @@ a.pill-link {
 	gap: var(--sp-2);
 }
 
-.more {
-	border: 1px solid var(--line);
-	background: var(--paper);
-	border-radius: var(--r-md);
-	width: 34px;
-	height: 30px;
-	font-size: var(--fs-md);
-}
-.more[aria-expanded='true'] {
-	background: var(--accent-soft);
-	color: var(--accent);
-}
 .detail {
 	border-top: 1px dashed var(--line);
 	padding: var(--sp-6);
@@ -1375,6 +1321,9 @@ a.pill-link {
 	font-weight: 500;
 }
 .log .x {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	border: 0;
 	background: none;
 	color: var(--muted);
@@ -1449,23 +1398,6 @@ a.pill-link {
 	flex-wrap: wrap;
 	margin-bottom: var(--sp-6);
 }
-.pbtn {
-	border: 0;
-	background: none;
-	padding: 0;
-	font: inherit;
-	font-weight: 600;
-	color: var(--ink);
-	text-align: left;
-	text-decoration: underline;
-	text-decoration-color: var(--line);
-	text-underline-offset: 3px;
-	text-decoration-thickness: 2px;
-}
-.pbtn:hover {
-	text-decoration-color: var(--accent);
-	color: var(--accent);
-}
 
 /* now printing */
 .now {
@@ -1483,25 +1415,6 @@ a.pill-link {
 	gap: var(--sp-6);
 }
 
-.now-plate {
-	font: 600 var(--fs-xs)/1 var(--f-body);
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--run);
-	display: flex;
-	gap: var(--sp-4);
-	align-items: center;
-	margin-bottom: var(--sp-2);
-}
-
-.now-meta {
-	display: flex;
-	gap: var(--sp-4);
-	align-items: center;
-	font-size: var(--fs-sm);
-	color: var(--muted);
-	flex-wrap: wrap;
-}
 .now-parts {
 	display: flex;
 	flex-wrap: wrap;
@@ -1517,25 +1430,6 @@ a.pill-link {
 .now-part:hover {
 	border-color: var(--accent);
 	color: var(--accent);
-}
-.now-timer {
-	font-size: var(--fs-sm);
-	color: var(--muted);
-	font-variant-numeric: tabular-nums;
-}
-.now-elapsed {
-	color: var(--run);
-	font-weight: 600;
-	font-size: var(--fs-base);
-}
-.now-form {
-	margin-top: 0;
-	grid-template-columns: 1fr 1fr;
-}
-.now-form input,
-.now-form select {
-	padding: var(--sp-4) var(--sp-4);
-	font-size: var(--fs-md);
 }
 .now .empty {
 	background: var(--card);
@@ -1620,9 +1514,6 @@ label.field select {
 	}
 }
 @media (max-width: 760px) {
-	.row-main {
-		grid-template-columns: minmax(0, 1fr) auto;
-	}
 	.settings {
 		grid-column: 1 / -1;
 		order: 3;
@@ -1650,14 +1541,7 @@ label.field select {
 		justify-self: start;
 	}
 
-	.toolbar {
-		top: 48px;
-	}
 	/* >=40px tap targets on phones */
-	.more {
-		width: 44px;
-		height: 40px;
-	}
 	button.ds-badge,
 	a.ds-badge,
 	.btn,
@@ -1729,10 +1613,6 @@ label.field input[type='file'] {
 	:root:has(nav.tabs[data-bottom]) {
 		--bottom-bar-h: calc(56px + env(safe-area-inset-bottom, 0px));
 	}
-	/* The tab bar no longer pins under the header on phones, so the sticky Print toolbar sits at the top. */
-	:root:has(nav.tabs[data-bottom]) .toolbar {
-		top: 0;
-	}
 }
 
 /* ---- touch targets (design-studio-ui) ----
@@ -1741,6 +1621,23 @@ label.field input[type='file'] {
    .pill-link stays a compact badge to the eye and gets its 44px hit area from an ::after band
    (badges sit in dense chip rows, a 44px visual pill would break them). */
 @media (pointer: coarse) {
+	/* .ds-hit: an icon-only close or dismiss button keeps its look and gets a 44px hit box (an ::after
+	   centred on it, never smaller than the button). Callers keep a gap of at least 8px to neighbours. */
+	.ds-hit {
+		position: relative;
+	}
+	.ds-hit::after {
+		content: '';
+		position: absolute;
+		inset: 50% auto auto 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		transform: translate(-50%, -50%);
+	}
+	.log .x {
+		min-width: 44px;
+		min-height: 44px;
+	}
 	.btn,
 	.btn.sm {
 		box-sizing: border-box;
