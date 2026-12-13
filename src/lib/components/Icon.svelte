@@ -1,0 +1,61 @@
+<script lang="ts">
+	/**
+	 * Shared line icons (stroke 1.8, round caps and joins, currentColor, 24 viewBox), the same style
+	 * as the tab-bar icons. Decorative (aria-hidden) unless `label` is given, then it is an image.
+	 * Usage: <Icon name="nozzle" /> or <Icon name="camera" size={20} label="Camera" />.
+	 * No icon library: add a path set here when a new glyph is needed.
+	 */
+	export type IconName =
+		| 'layers'
+		| 'clock'
+		| 'nozzle'
+		| 'bed'
+		| 'chamber'
+		| 'chevron'
+		| 'more'
+		| 'pin'
+		| 'camera'
+		| 'close';
+
+	const PATHS: Record<IconName, string> = {
+		layers: '<path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+		clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+		nozzle: '<path d="M7 3h10v6l-3 4h-4L7 9z"/><path d="M12 13v3"/><path d="M8 20h8"/>',
+		bed: '<path d="M3 17h18"/><path d="M6 21h12"/><path d="M8 13c-1.5-2 1.5-3 0-5M12 13c-1.5-2 1.5-3 0-5M16 13c-1.5-2 1.5-3 0-5"/>',
+		chamber:
+			'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 7v6"/><circle cx="12" cy="15.5" r="2"/>',
+		chevron: '<path d="m9 6 6 6-6 6"/>',
+		more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+		pin: '<path d="M12 17v5"/><path d="M8 3h8l-1 6 3 4H6l3-4z"/>',
+		camera: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',
+		close: '<path d="M6 6l12 12M18 6 6 18"/>'
+	};
+
+	let { name, size = 16, label }: { name: IconName; size?: number; label?: string } = $props();
+</script>
+
+<svg
+	class="icon"
+	width={size}
+	height={size}
+	viewBox="0 0 24 24"
+	fill="none"
+	stroke="currentColor"
+	stroke-width="1.8"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	role={label ? 'img' : undefined}
+	aria-label={label}
+	aria-hidden={label ? undefined : 'true'}
+	focusable="false"
+>
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -- authored constants above, never user input -->
+	{@html PATHS[name]}
+</svg>
+
+<style>
+	.icon {
+		flex: none;
+		vertical-align: -0.15em;
+	}
+</style>

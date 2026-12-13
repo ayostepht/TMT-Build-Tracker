@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { keepPrintedVisible, ownerWithBuild } from './helpers';
+import { keepPrintedVisible, ownerWithBuild, plateBlock } from './helpers';
 import type { Page } from '@playwright/test';
 
 /**
@@ -174,11 +174,7 @@ test("a job on the second plate of a split part is that plate's normal Now print
 	}, buildId);
 	await page.goto(`/builds/${buildId}/print`);
 	await page.waitForLoadState('networkidle');
-	const harnessRow = (n: number) =>
-		page
-			.locator('.group')
-			.filter({ has: page.locator('.group-head', { hasText: heading(n) }) })
-			.locator(`.row[data-id="${SLUG}"]`);
+	const harnessRow = (n: number) => plateBlock(page, n).locator(`[data-id="${SLUG}"][data-s]`);
 	await expect(harnessRow(B)).toHaveAttribute('data-s', 'Printing');
 	await expect(harnessRow(A)).not.toHaveAttribute('data-s', 'Printing');
 	idle();

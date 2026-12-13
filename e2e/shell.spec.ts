@@ -8,10 +8,11 @@ import {
 	createChapter,
 	openNav,
 	ownerWithBuild,
+	rows,
 	signUp,
 	uniqueEmail
 } from './helpers';
-import { chooseStatus } from './status-helpers';
+import { badgeOf, chooseStatus, closeSheets } from './status-helpers';
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { gotoIntegrations, openElegooForm } from './integrations-helpers';
 import type { Page } from '@playwright/test';
@@ -43,7 +44,7 @@ test.describe('phone', () => {
 				const b = a.getBoundingClientRect();
 				return { l: b.left, r: b.right, w: b.width, h: b.height };
 			});
-			const first = document.querySelector('.group-head, .group h2')!.getBoundingClientRect();
+			const first = document.querySelector('section[id^="plate-"] h2')!.getBoundingClientRect();
 			const tool = document.querySelector('.toolbar')?.getBoundingClientRect();
 			return {
 				vh: innerHeight,
@@ -82,7 +83,8 @@ test.describe('phone', () => {
 		await expect(page.getByTestId('header-details')).toHaveCount(0);
 		await page.goto(`/builds/${buildId}/print`);
 		await page.waitForLoadState('networkidle');
-		await chooseStatus(page.getByTestId('part-status').first(), 'Printing');
+		await page.getByTestId('plate-start').first().click();
+		await expect(page.locator('.toast').first()).toBeVisible();
 		await page.goto(`/builds/${buildId}`);
 		await page.waitForLoadState('networkidle');
 		await expect(page.locator('.overall')).toBeHidden();
@@ -252,7 +254,9 @@ test('screenshots: builds list, Overview, Print, error, toast', async ({ page })
 		await page.emulateMedia({ colorScheme: 'light' });
 		await page.goto(`/builds/${buildId}/print`);
 		await page.waitForLoadState('networkidle');
-		await chooseStatus(page.getByTestId('part-status').first(), 'Printed');
+		// a part's own status is in its details sheet; the toast needs the sheet closed again
+		await chooseStatus(await badgeOf(rows(page).first()), 'Printed');
+		await closeSheets(page);
 		await expect(page.locator('.toast').first()).toBeVisible();
 		await page.screenshot({ path: `${SHOTS}/toast-${w}-light.png` });
 		await page.locator('.toast-x').first().click();
@@ -400,7 +404,7 @@ test.describe('toast on a phone', () => {
 		const { buildId } = await ownerWithBuild(page, 'toast');
 		await page.goto(`/builds/${buildId}/print`);
 		await page.waitForLoadState('networkidle');
-		await chooseStatus(page.getByTestId('part-status').first(), 'Printing');
+		await page.getByTestId('plate-start').first().click();
 		const toast = page.locator('.toast').first();
 		await expect(toast).toBeVisible();
 		const m = await page.evaluate(() => {

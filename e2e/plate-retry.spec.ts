@@ -1,7 +1,7 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { ownerWithBuild } from './helpers';
-import { chooseStatus, confirmWhere } from './status-helpers';
+import { ownerWithBuild, plateBlock, setGroupBy } from './helpers';
+import { confirmWhere, plateNo as plateNoOf, toPrintPlates } from './status-helpers';
 import type { Page } from '@playwright/test';
 
 /**
@@ -185,16 +185,11 @@ test('Choosing Printing on a printer that already runs the print keeps the print
 		// The maker marks a plate Printing and says it is on that printer.
 		await page.goto(`/builds/${buildId}/print`);
 		await page.waitForLoadState('networkidle');
-		await page.getByLabel('Group by').selectOption('plate');
-		const startable = page
-			.locator('.group-head')
-			.locator('[data-testid="plate-status"][data-status="To print"]');
-		const badge = startable.first();
-		await expect(badge).toBeVisible();
-		const plateNo = Number(
-			/Plate (\d+) status/.exec((await badge.getAttribute('aria-label')) ?? '')![1]
-		);
-		await chooseStatus(badge, 'Printing');
+		await setGroupBy(page, 'plate');
+		const startable = toPrintPlates(page).first();
+		await expect(startable).toBeVisible();
+		const plateNo = Number(await plateNoOf(startable));
+		await plateBlock(page, plateNo).getByTestId('plate-start').click();
 		await confirmWhere(page, 'first');
 
 		// The job is linked and the plate's start is the printer's, not the moment of the click.

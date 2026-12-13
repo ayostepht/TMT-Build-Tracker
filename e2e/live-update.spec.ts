@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, ownerWithBuild, uniqueEmail, row } from './helpers';
-import { chooseStatus } from './status-helpers';
+import { invite, joinViaInvite, ownerWithBuild, uniqueEmail, row, rows } from './helpers';
+import { chooseStatus, openPartSheet, partBadge } from './status-helpers';
 
 test('an editor change shows up on the owner page without a reload', async ({ page, browser }) => {
 	const { chapterUrl, buildId } = await ownerWithBuild(page, 'live');
@@ -19,9 +19,9 @@ test('an editor change shows up on the owner page without a reload', async ({ pa
 	await page.evaluate(() => ((window as unknown as { __kept: boolean }).__kept = true));
 
 	await editor.page.goto(`/builds/${buildId}/print`);
-	const first = editor.page.locator('.row').first();
+	const first = rows(editor.page).first();
 	const slug = (await first.getAttribute('data-id')) as string;
-	await chooseStatus(row(editor.page, slug).getByTestId('part-status'), 'Printing');
+	await chooseStatus(partBadge(await openPartSheet(editor.page, slug)), 'Printing');
 	await expect(row(editor.page, slug)).toHaveAttribute('data-s', 'Printing');
 
 	await expect(header).toContainText('1 printing');

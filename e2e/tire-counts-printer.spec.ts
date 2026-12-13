@@ -1,7 +1,7 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { keepPrintedVisible, ownerWithBuild, row } from './helpers';
-import { chooseStatus } from './status-helpers';
+import { keepPrintedVisible, ownerWithBuild, plateBlock, row, setGroupBy } from './helpers';
+import { badgeOf, chooseStatus } from './status-helpers';
 import type { Page } from '@playwright/test';
 
 /**
@@ -297,16 +297,8 @@ test('A job linked with 2 tires logs about 2/16 of the plate grams; typed grams 
 	const { buildId } = await setup(page, 'tcgrams');
 	// The plate's whole grams as the Print tab shows them ("~901 g").
 	await page.goto(`/builds/${buildId}/print`);
-	const group = page.getByLabel('Group by').first();
-	if (await group.isVisible()) await group.selectOption('plate');
-	const gramsText = await page
-		.locator('.group-head')
-		.filter({
-			has: page.getByRole('heading', { level: 2, name: new RegExp(`^Plate ${PLATE}(?!\\d)`) })
-		})
-		.getByTestId('plate-grams')
-		.first()
-		.innerText();
+	await setGroupBy(page, 'plate');
+	const gramsText = await plateBlock(page, PLATE).getByTestId('plate-grams').first().innerText();
 	const plateGrams = Number(/([\d.]+)\s*g/.exec(gramsText.replace(/,/g, ''))?.[1]);
 	expect(plateGrams, `plate grams from "${gramsText}"`).toBeGreaterThan(0);
 	mock.printing('benchy.gcode', 10);
@@ -427,11 +419,10 @@ test('Without a printer: Change… on the card, and finishing an all-tires print
 	await keepPrintedVisible(page, buildId);
 	await page.goto(`/builds/${buildId}/print`);
 	// on a phone the grouping control is behind the Filter button and the page already groups by plate
-	const group = page.getByLabel('Group by').first();
-	if (await group.isVisible()) await group.selectOption('plate');
+	await setGroupBy(page, 'plate');
 	await expect(row(page, TIRES)).toBeVisible();
 	const tires = row(page, TIRES);
-	await chooseStatus(tires.getByTestId('part-status'), 'Printing');
+	await chooseStatus(await badgeOf(tires), 'Printing');
 	await tires.getByTestId('piece-pick-count').fill('3');
 	await tires.getByTestId('piece-pick-confirm').click();
 	await expect(tires).toHaveAttribute('data-s', 'Printing');
@@ -460,7 +451,7 @@ test('Without a printer: Change… on the card, and finishing an all-tires print
 
 	// All that are left (11) on the printer: finishing asks how many first.
 	await page.goto(`/builds/${buildId}/print`);
-	await chooseStatus(row(page, TIRES).getByTestId('part-status'), 'Printing');
+	await chooseStatus(await badgeOf(row(page, TIRES)), 'Printing');
 	await expect(row(page, TIRES).getByTestId('piece-pick-count')).toHaveValue('11');
 	await row(page, TIRES).getByTestId('piece-pick-confirm').click();
 	await page.goto(`/builds/${buildId}`);
@@ -499,11 +490,10 @@ for (const width of [390, 360]) {
 		await page.setViewportSize({ width, height: 844 });
 		await keepPrintedVisible(page, buildId);
 		await page.goto(`/builds/${buildId}/print`);
-		const group = page.getByLabel('Group by').first();
-		if (await group.isVisible()) await group.selectOption('plate');
+		await setGroupBy(page, 'plate');
 		const tires = row(page, TIRES);
 		await expect(tires).toBeVisible();
-		await chooseStatus(tires.getByTestId('part-status'), 'Printing');
+		await chooseStatus(await badgeOf(tires), 'Printing');
 		await tires.getByTestId('piece-pick-count').fill('12');
 		await tires.getByTestId('piece-pick-confirm').click();
 		await expect(tires).toHaveAttribute('data-s', 'Printing');
