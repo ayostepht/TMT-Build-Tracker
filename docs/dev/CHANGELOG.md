@@ -7,6 +7,14 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r96** (published `edge` 7516255, digest `sha256:b3c443ece707…18b7090b`, 2026-12-13 13:21 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261213-132107-7516255.db`, health ok): #265, design refresh part 3. The
+  Plan list is one ruled line per plate with a row menu on phones; helper text sits behind an
+  info button on the design, build settings, Finish, Files, integrations and printer form
+  screens; phone header facts show on the Overview only; a reported filament colour is
+  checked before use (a 3-digit Spoolman colour now reads as no colour). Not yet checked by
+  the maintainer.
 - **r95** (published `edge` 2750fa3, digest `sha256:0f090f8838bf…f616fe9d`, 2026-12-13 11:19 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261213-111948-2750fa3.db`, health ok): #263, design refresh part 2. The

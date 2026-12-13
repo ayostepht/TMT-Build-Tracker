@@ -191,12 +191,12 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
    and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
 
-2. **Test copy: r95 = `edge` 2750fa3** (2026-12-13 11:19 UTC, `deploy-test` hook, no
-   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-111948-2750fa3.db` and
-   pin the r94 digest `sha256:435584fae6a2…`). It holds #263 (design refresh part 2) on top of
-   r94's #261 (part 1). **The maintainer has checked neither r94 nor r95 yet**; they approved
-   the prototype, not the built screens. r93 (#256, #246) was checked ("r93 passes"). No merge
-   freeze. Nothing is waiting to be deployed.
+2. **Test copy: r96 = `edge` 7516255** (2026-12-13 13:21 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-132107-7516255.db` and
+   pin the r95 digest `sha256:0f090f8838bf…`). It holds the whole design refresh: #261 (part
+   1), #263 (part 2) and #265 (part 3). **The maintainer has not checked r94, r95 or r96
+   yet**; they approved the prototype, not the built screens. r93 (#256, #246) was checked
+   ("r93 passes"). No merge freeze. Nothing is waiting to be deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
    "Conventions"), with rendered prototypes before any large UI change is implemented.
@@ -214,13 +214,21 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
        printing" card with the run as a sentence, printer stats as icons (`PrinterStats`),
        ruled filament rows, the Printers page; `.prettierignore` / `.gitignore` entries for
        `.impeccable/hook.cache.json`.
-     - Part 3, started on a new branch from `edge` (no pull request yet): the Plan list, the
-       helper-text sweep on the remaining screens, dead `now-*` rules in `src/app.css`, the
-       landing `--f-head` and `PlanAgenda` weight defects, two phone header points (the
-       filament fact is only in the tip; the header facts now show on the Design tab), a
-       format check for the printer-reported filament colour, and one `DESIGN.md` refresh
-       (Impeccable `document`) as the last step. A screen the prototype did not show gets its
-       own rendered prototype for the maintainer first.
+     - Part 3, **merged: #265** (7516255, r96): the Plan list as ruled lines with a row
+       menu on phones, helper text behind `InfoTip` on the remaining screens, phone header
+       facts on the Overview only, reported colours checked before they reach a style
+       (`safe-color.ts`), the `--f-head` and weight defects, dead `now-*` rules removed, and
+       `DESIGN.md` / `.impeccable/design.json` refreshed. It also loosened the timing limit
+       in `stats/workspace.test.ts` (300 → 1000 ms), which had failed CI twice on runner
+       noise.
+     - **The approved scope is done; the facilitator is told to stop.** Left out, each
+       needing the maintainer's word for a part 4: the Design tab's per-visit hint, "Save a
+       copy", the admin kit pages (their helper text needs a new layout), `ConfirmPrintLog`'s
+       old look, the raised segment in `LogRunSheet`, unused rules in `src/app.css` (`.row`,
+       `.more`, `.pbtn`, `.group`, `.toolbar`, `.now-plate` and friends; listed in
+       `DESIGN.md` under known inconsistencies), and text glyph icons (`×`, `▾`) next to
+       `Icon.svelte`.
+     - The thread is settled when the maintainer has checked r96 or asks for a part 4.
      - Still open: anti-references for `PRODUCT.md` (none recorded).
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information

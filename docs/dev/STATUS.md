@@ -15,7 +15,7 @@ done. Keep it under ~150 lines.
    Migrations 0008 and 0009 (both additive); frozen fixture `fixtures/v0.11.0/` (journal 10).
    Contents since 0.10.1: the print planner (#232 with #222, #228, #231; #244 hardening; #249
    partly printed plates), #234, #235, #238 to #242. Not in it (on `edge` for the next
-   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259, #261, #263.
+   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259, #261, #263, #265.
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,
    Impeccable `init`: users, purpose, principles) and `DESIGN.md` with
    `.impeccable/design.json` (#259, Impeccable `document`: the visual system as built). Refresh
@@ -32,8 +32,14 @@ done. Keep it under ~150 lines.
    run sentence comes from `now-run-line.ts`; `PrinterStats` is shared by `PrinterLive` and
    `PrinterCard`; the Printers page is ruled. E2E helpers `openFilament` / `openTip` /
    `openRunFields`; the `InfoTip`'s 44 px target is a pseudo-element. `npm run lint` passes
-   locally again. Part 3 is in progress (HANDOFF).
-   `DESIGN.md` does not describe these yet; it is refreshed once, with the last part.
+   locally again.
+   **Part 3 (#265, r96):** the Plan list is a `.ds-rules` list with `PlanRowMenu` on phones;
+   helper text is behind `InfoTip` (beside, never inside, a heading) on the design, build
+   settings, Finish, Files, integrations and printer form screens; phone header facts on the
+   Overview only; reported colours go through `safeCssColor` / `colorOrToken`; the `--f-head`
+   and weight 800 defects are fixed. E2E reads tip text with `openTip` / `closeTip`; plan
+   menu items are scoped to their row. `DESIGN.md` is current as of #265. What was left out is
+   in HANDOFF.
    ****0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
    0dba506; release pull request #218); tag `v0.10.1`, created by the maintainer from the
    release form. `latest`, `0.10.1` and `0.10` share digest `sha256:6a65e6d1f793…` (amd64 and

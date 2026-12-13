@@ -13,6 +13,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Changed
 
+- **Plan list and helper text.** The Plan's list is one line per plate, with the row actions in a menu on phones. Explanations across the app sit behind a small info button, and the build header on phones shows its facts on the Overview only.
 - **Overview and Printers, tidied.** The build header is one line of facts; Now printing is one flat card where "Sent to printer" is a sentence with an Edit button; printer status (layer, time left, nozzle, bed, chamber) is a line of icons; filament is one row per colour that expands to its spools.
 - **Print tab: a denser Parts view.** Each plate is one block with its state and one action; guide pages, files and print settings for a part open in a "Guide and files" sheet; filters are in one Filter sheet. Switches across the app lose their boxed track.
 - **The plan no longer needs accepting.** A plate's planned printer now follows the live plan: the "→ printer" chip, the Print tab's Printer filter, "Next up" and "Next on" show what the plan currently picks, and the "Accept plan" button is gone. Only plates you pin or move by hand keep a saved printer; printers saved earlier with "Accept plan" are no longer used (pinned plates stay pinned). "Plan for printer…" in a plate's status menu now pins the plate to that printer. When you add printer times from a file sliced for another printer, the printer the file was sliced for is offered first.
