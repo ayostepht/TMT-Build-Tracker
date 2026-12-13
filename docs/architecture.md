@@ -55,6 +55,9 @@ Sections match the subagents in `.claude/agents/`:
   `PlanNextUp` is one line with an `InfoTip`; all filters are in the Filter sheet.
   **Overview "Now printing"** (#263): `NowCard` is a `.ds-rules` surface; the run sentence
   comes from `now-run-line.ts`; actions go through `PlateControl` head mode.
+  **Plan list** (#265): rows are `li[data-testid=plan-row] > div.ds-rules__row`; desktop
+  actions are `.plv-desk` (from 761 px), phones use the `PlanRowMenu` popover (up to
+  760 px); `PlanTimeline` takes a `lead` snippet; drag starts only on timeline blocks.
 - Design locks and slot removal (#34): `PartDef.defaultRole`, `PartDef.locked` (from
   `builds.design.lockedParts`), `FilamentRole.kit` (template slot, not removable).
   `server/builds/role-keys.ts` `remapRoleKey` moves role-keyed grams (plates, part profiles,
@@ -655,6 +658,9 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
 
 - `PrinterStats.svelte` (#263) is the single stats line (layer, time left, nozzle, bed,
   chamber as icons), used by `PrinterLive` and `PrinterCard`.
+- `src/lib/printers/safe-color.ts` (#265) is the only path from a printer- or
+  Spoolman-reported colour to an inline style: plain hex only, otherwise a token.
+  `toSpoolSummary` uses the strict `hexOf`.
 - Read-only adapters (Elegoo SDCP, Moonraker, OctoPrint, Bambu LAN) in
   `src/lib/server/printers/`. The only write: Elegoo SDCP Cmd 386 `{"Enable":1}` via
   `sdcpEnvelope` (`adapters/sdcp.ts`, `SDCP_ALLOWED_COMMANDS = [386]`). The second allowed write is the
