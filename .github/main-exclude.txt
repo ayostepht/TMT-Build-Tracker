@@ -6,8 +6,9 @@
 # working files stay on `edge`. Never list anything the build, the tests, CI or the Docker
 # image needs.
 
-# Instructions for Claude Code sessions and the maintainer's machine template
+# Instructions and product notes for Claude Code sessions and the maintainer's machine template
 CLAUDE.md
+PRODUCT.md
 CLAUDE.local.example.md
 .claude/
 
