@@ -13,6 +13,7 @@ mobility trainer) chairs: teams ("chapters") plan, print, assemble and hand off 
 | `docs/architecture.md` | Where code lives and how each area works | Subagents, for their section |
 | `docs/dev/dev-environments.md` | Machines, setup, e2e locking, deploy outline | Orchestrator on a new machine |
 | `PRODUCT.md` | Product truth for design work: users, purpose, constraints, principles (no visual rules; `edge` only) | Orchestrator and UI agents, before design work |
+| `DESIGN.md`, `.impeccable/design.json` | The visual system as built: tokens, type, layout, components, known inconsistencies (Impeccable `document`; `edge` only). Refresh it when `src/app.css` or a shared pattern changes | Orchestrator and UI agents, before design work |
 | `CLAUDE.local.md` (untracked) | This machine's private values: test copy, printer, deploy specifics | Orchestrator |
 | `docs/dev/CHANGELOG.md` | Deploy history | Append only |
 | `CHANGELOG.md` | Public release notes (user-visible changes go under Unreleased) | Makers; `release-pwa` |
