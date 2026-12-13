@@ -4,10 +4,19 @@ import {
 	joinViaInvite,
 	keepPrintedVisible,
 	ownerWithBuild,
+	plateBlock,
 	row,
+	setGroupBy,
 	uniqueEmail
 } from './helpers';
-import { chooseExtra, chooseStatus } from './status-helpers';
+import {
+	badgeOf,
+	chooseExtra,
+	chooseStatus,
+	closeSheets,
+	logSheet,
+	plateMenu
+} from './status-helpers';
 import type { Locator, Page } from '@playwright/test';
 
 /**
@@ -61,19 +70,17 @@ const ticks = (v: ViewJson, slug = TIRES) =>
 const write = (page: Page, method: 'post' | 'patch', url: string, data: unknown) =>
 	page.request[method](url, { data, headers: { origin: new URL(page.url()).origin } });
 
-const head = (page: Page, plate: number) =>
-	page.locator('.group-head').filter({
-		has: page.getByRole('heading', { level: 2, name: new RegExp(`^Plate ${plate}(?!\\d)`) })
-	});
+const head = (page: Page, plate: number) => plateBlock(page, plate);
 
-/** The plate heading's count line ("0/16 pieces · 2 printing"); no test id on it yet (wanted: `group-meta`). */
-const headMeta = (page: Page, plate: number) => head(page, plate).locator('h2 + .meta');
+/**
+ * The plate heading's facts line: the state word, then the count ("2/16 pieces") once something is
+ * done; no test id on it yet (wanted: `group-meta`), so its text is read from the heading element.
+ */
+const headMeta = (page: Page, plate: number) => head(page, plate).locator('header').first();
 
-/** On a phone the grouping control is behind the Filter button; the page already groups by plate. */
+/** The grouping control is behind the Filter button at every width. */
 async function groupByPlate(page: Page) {
-	const select = page.getByLabel('Group by');
-	if (await select.first().isVisible()) await select.first().selectOption('plate');
-	else await expect(page.getByText('by Plate', { exact: true })).toBeVisible();
+	await setGroupBy(page, 'plate');
 }
 
 /** Print tab grouped by plate, Printed parts kept visible; returns the plate's heading. */
@@ -91,7 +98,7 @@ const tag = (page: Page) => tires(page).getByTestId('part-pieces');
 
 /** Tires: the count sheet from the row's status menu ("Printing"). */
 async function openCount(page: Page) {
-	await chooseStatus(tires(page).getByTestId('part-status'), 'Printing');
+	await chooseStatus(await badgeOf(tires(page)), 'Printing');
 	const dlg = tires(page).getByTestId('piece-pick');
 	await expect(dlg).toBeVisible();
 	await expect(dlg.getByTestId('piece-pick-count')).toBeVisible();
@@ -105,7 +112,7 @@ async function enter(dlg: Locator, value: string) {
 
 /** Finish the printing tires from the row: Printed opens the Finish & log sheet. */
 async function finish(page: Page, result: 'Success' | 'Failed') {
-	await chooseStatus(tires(page).getByTestId('part-status'), 'Printed');
+	await chooseStatus(await badgeOf(tires(page)), 'Printed');
 	const sheet = page.getByRole('dialog', { name: /Finish & log|Log a print/ });
 	await expect(sheet).toBeVisible();
 	await sheet.getByRole('button', { name: result, exact: true }).click();
@@ -119,8 +126,10 @@ test.describe('Tires: how many pieces in this print', () => {
 		await openPrint(page, buildId, TIRE_PLATE);
 		await expect(tires(page)).toHaveAttribute('data-s', 'To print');
 		await expect(tag(page)).toHaveText(`0/${N} pieces`);
-		// the plate heading counts pieces too, not "0/1 printed" next to "Print twice"
-		await expect(headMeta(page, TIRE_PLATE)).toHaveText(`0/${N} pieces`);
+		// the plate heading counts pieces too, not "0/1 printed" next to "Print twice": a zero count
+		// is left out (the state word says To print), a count shows once something is done
+		await expect(headMeta(page, TIRE_PLATE)).not.toContainText('0/1 printed');
+		await expect(headMeta(page, TIRE_PLATE)).not.toContainText(`0/${N} pieces`);
 		const v0 = await view(page, buildId);
 		expect(v0.plates.find((p) => p.number === TIRE_PLATE)?.parts).toEqual([TIRES]);
 
@@ -153,12 +162,16 @@ test.describe('Tires: how many pieces in this print', () => {
 		await expect(dlg).toBeHidden();
 		await expect(tires(page)).toHaveAttribute('data-s', 'Printing');
 		await expect(tag(page)).toHaveText(`0/${N} pieces · 2 printing`);
-		await expect(headMeta(page, TIRE_PLATE)).toHaveText(`0/${N} pieces · 2 printing`);
+		await expect(head(page, TIRE_PLATE).getByTestId('plate-status')).toHaveAttribute(
+			'data-status',
+			'Printing'
+		);
 		let v = await view(page, buildId);
 		expect(v.state[TIRES].status).toBe('Printing');
 		expect(v.state[TIRES].printingComps).toEqual([0, 1]);
 
 		// Now printing on the Overview names the 2 of 16.
+		await closeSheets(page);
 		await page.getByRole('link', { name: 'Overview', exact: true }).click();
 		await expect(page).toHaveURL(new RegExp(`/builds/${buildId}$`));
 		const card = page.getByTestId('now-card');
@@ -167,13 +180,14 @@ test.describe('Tires: how many pieces in this print', () => {
 		await expect(card.getByTestId('now-subset')).toContainText(`2 of ${N} pieces`);
 
 		// Finish it as a Success: 2/16, back to To print, the next sheet has 14 left.
+		await closeSheets(page);
 		await page.getByRole('link', { name: 'Print', exact: true }).click();
 		await expect(page).toHaveURL(/\/print$/);
 		await groupByPlate(page);
 		await finish(page, 'Success');
 		await expect(tires(page)).toHaveAttribute('data-s', 'To print');
 		await expect(tag(page)).toHaveText(`2/${N} pieces`);
-		await expect(headMeta(page, TIRE_PLATE)).toHaveText(`2/${N} pieces`);
+		await expect(headMeta(page, TIRE_PLATE)).toContainText(`2/${N} pieces`);
 		v = await view(page, buildId);
 		expect(ticks(v)).toBe(2);
 		expect(v.state[TIRES].status).toBe('To print');
@@ -216,8 +230,8 @@ test.describe('Tires: how many pieces in this print', () => {
 		await expect(tires(page)).toHaveAttribute('data-s', 'Printing');
 		// all that are left are printing: no "n printing" suffix
 		await expect(tag(page)).toHaveText(`8/${N} pieces`);
-		await expect(headMeta(page, TIRE_PLATE)).toHaveText(`8/${N} pieces`);
-		await chooseStatus(tires(page).getByTestId('part-status'), 'Printed');
+		await expect(headMeta(page, TIRE_PLATE)).toContainText(`8/${N} pieces`);
+		await chooseStatus(await badgeOf(tires(page)), 'Printed');
 		// the solo plate's heading control renders a closed copy of this sheet too: take the open one
 		const ask = page.locator('dialog[open][data-testid="copies-pick-log"]');
 		await expect(ask).toBeVisible();
@@ -239,7 +253,7 @@ test.describe('Tires: how many pieces in this print', () => {
 	test('"Print some pieces…" opens the same count sheet', async ({ page }) => {
 		const { buildId } = await ownerWithBuild(page, 'tiremenu');
 		await openPrint(page, buildId, TIRE_PLATE);
-		await chooseExtra(tires(page).getByTestId('part-status'), 'part-print-some');
+		await chooseExtra(await badgeOf(tires(page)), 'part-print-some');
 		const dlg = tires(page).getByTestId('piece-pick');
 		await expect(dlg).toBeVisible();
 		await expect(dlg.getByTestId('piece-pick-count')).toBeVisible();
@@ -338,7 +352,7 @@ test.describe('Number of prints for a plate', () => {
 
 		await expect(h.getByTestId('plate-time')).toHaveText(/^~12 h$/);
 		await expect(h.getByTestId('plate-grams')).toContainText('300 g');
-		await chooseExtra(h.getByTestId('plate-status'), 'plate-runs-menu');
+		await chooseExtra(h.getByTestId('plate-more'), 'plate-runs-menu');
 		// Every plate has its own (closed) sheet in the page: take the open one.
 		const sheet = page.locator('dialog[open][data-testid="plate-runs-sheet"]');
 		await expect(sheet).toBeVisible();
@@ -372,6 +386,7 @@ test.describe('Number of prints for a plate', () => {
 		expect((plate(v).slicerGrams ?? 0) * 3).toBeCloseTo(totalG, 1);
 
 		// Activity: one line for the change.
+		await closeSheets(page);
 		await page.getByRole('link', { name: 'Activity', exact: true }).click();
 		await expect(page).toHaveURL(/\/activity$/);
 		const changed = page.locator('.activity li').filter({ hasText: /to 3 prints \(was 1\)/ });
@@ -384,8 +399,8 @@ test.describe('Number of prints for a plate', () => {
 		const h2 = head(page, PLATE);
 		await expect(h2.getByTestId('plate-runs')).toHaveText(runsText(3, 0));
 		const logPlate = async (n: number) => {
-			await h2.getByRole('button', { name: `Log a print on plate ${PLATE}`, exact: true }).click();
-			const log = page.getByRole('dialog');
+			await plateMenu(h2, 'plate-log');
+			const log = logSheet(page);
 			await expect(log).toBeVisible();
 			await log.getByRole('button', { name: 'Success', exact: true }).click();
 			await log.getByRole('button', { name: 'Save', exact: true }).click();

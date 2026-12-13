@@ -1,5 +1,11 @@
 import { newClientContext } from './fixtures';
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import {
+	expect,
+	type Browser,
+	type BrowserContext,
+	type Locator,
+	type Page
+} from '@playwright/test';
 
 export const PASSWORD = 'correct-horse-battery';
 
@@ -145,8 +151,57 @@ export async function keepPrintedVisible(page: Page, buildId: string) {
 	}, buildId);
 }
 
+/** A part's row wrapper on the Print tab (`data-id`, `data-s` = its status); holds its tick boxes and details sheet. */
 export function row(page: Page, slug: string) {
-	return page.locator(`.row[data-id="${slug}"]`);
+	return page.locator(`[data-id="${slug}"][data-s]`);
+}
+
+/** Every part row on the Print tab, optionally of one status (`data-s`). */
+export function rows(page: Page, status?: string) {
+	return page.locator(status ? `[data-id][data-s="${status}"]` : '[data-id][data-s]');
+}
+
+/** The part's name from its row button ("Details for X"). */
+export async function rowName(r: Locator): Promise<string> {
+	const label =
+		(await r.getByRole('button', { name: /^Details for / }).getAttribute('aria-label')) ?? '';
+	return label.replace(/^Details for /, '');
+}
+
+/** A plate's block on the Print tab (grouped by Plate): heading, parts, history. */
+export function plateBlock(page: Page, n: number | string) {
+	return page.locator(`section#plate-${n}`);
+}
+
+/** Print tab: open the Filter sheet (filament, Hide printed, Printer, Group by); returns it. */
+export async function openFilter(page: Page) {
+	await page.getByTestId('print-filter-open').click();
+	const sheet = page.getByRole('dialog', { name: 'Filter parts' });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
+/** Close the Filter sheet with Done. */
+export async function closeFilter(page: Page) {
+	await page
+		.getByRole('dialog', { name: 'Filter parts' })
+		.getByRole('button', { name: 'Done' })
+		.click();
+	await expect(page.getByRole('dialog', { name: 'Filter parts' })).toBeHidden();
+}
+
+/** Print tab: choose how the parts are grouped, through the Filter sheet. */
+export async function setGroupBy(page: Page, by: 'plate' | 'role' | 'section') {
+	const sheet = await openFilter(page);
+	await sheet.getByLabel('Group by').selectOption(by);
+	await closeFilter(page);
+}
+
+/** Print tab: set "Hide printed" through the Filter sheet. */
+export async function setHidePrinted(page: Page, on: boolean) {
+	const sheet = await openFilter(page);
+	await sheet.getByLabel('Hide printed').setChecked(on);
+	await closeFilter(page);
 }
 
 /** The site admin of the e2e server (`ADMIN_EMAILS` in playwright.config.ts). */
@@ -212,4 +267,19 @@ export async function openPlanSettings(
 export async function closePlanSettings(page: Page) {
 	await page.getByTestId('plan-settings-done').click();
 	await expect(page.getByTestId('plan-settings')).toBeHidden();
+}
+
+/** Print tab: assert the Group by choice (read in the Filter sheet, which is closed again). */
+export async function expectGroupBy(page: Page, by: 'plate' | 'role' | 'section') {
+	const sheet = await openFilter(page);
+	await expect(sheet.getByLabel('Group by')).toHaveValue(by);
+	await closeFilter(page);
+}
+
+/** Print tab: assert the Hide printed choice (read in the Filter sheet, which is closed again). */
+export async function expectHidePrinted(page: Page, on: boolean) {
+	const sheet = await openFilter(page);
+	if (on) await expect(sheet.getByLabel('Hide printed')).toBeChecked();
+	else await expect(sheet.getByLabel('Hide printed')).not.toBeChecked();
+	await closeFilter(page);
 }

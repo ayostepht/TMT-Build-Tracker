@@ -1,6 +1,7 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { ownerWithBuild } from './helpers';
+import { ownerWithBuild, rows } from './helpers';
+import { closeSheets, openSheetOf, partBadge } from './status-helpers';
 
 // r47 tracking UI: touch sizes on the Print tab (coarse pointer) and landing / Print tab shots with
 // and without a printer. Shots land in data/r47-shots-tracking/ (gitignored).
@@ -50,11 +51,16 @@ test('print tab touch targets are >= 44px and the start pair reads clearly', asy
 		// Touch sizes (coarse pointer) on the Print tab at 390.
 		await page.goto(`/builds/${buildId}/print`);
 		await page.waitForLoadState('networkidle');
-		const row = page.locator('.row').first();
+		const row = rows(page).first();
 		const heights = async () => ({
-			name: (await row.locator('.pbtn').boundingBox())!.height,
-			status: (await row.getByTestId('part-status').boundingBox())!.height,
-			more: (await row.locator('.more').boundingBox())!.height,
+			name: (await row.getByTestId('print-part-row').boundingBox())!.height,
+			more: (await page.getByTestId('plate-more').first().boundingBox())!.height,
+			status: await (async () => {
+				const sheet = await openSheetOf(row);
+				const h = (await partBadge(sheet).boundingBox())!.height;
+				await closeSheets(page);
+				return h;
+			})(),
 			// The details toggle only exists while something is printing, reprinting or due: skip it here.
 			details:
 				(await page.getByTestId('header-details').count()) > 0

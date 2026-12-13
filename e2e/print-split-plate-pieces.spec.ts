@@ -1,7 +1,15 @@
 import Database from 'better-sqlite3';
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, keepPrintedVisible, ownerWithBuild, uniqueEmail } from './helpers';
-import { chooseExtra, chooseStatus } from './status-helpers';
+import {
+	invite,
+	joinViaInvite,
+	keepPrintedVisible,
+	ownerWithBuild,
+	plateBlock,
+	row,
+	uniqueEmail
+} from './helpers';
+import { badgeOf, chooseExtra, chooseStatus, closeSheets, logSheet } from './status-helpers';
 import type { Locator, Page } from '@playwright/test';
 
 /**
@@ -84,15 +92,12 @@ async function openPrint(page: Page, buildId: string) {
 }
 
 const harnessRow = (page: Page, plate: number) =>
-	page
-		.locator('.group')
-		.filter({ has: page.locator('.group-head', { hasText: new RegExp(`Plate ${plate}(?!\\d)`) }) })
-		.locator(`.row[data-id="${SLUG}"]`);
+	plateBlock(page, plate).locator(`[data-id="${SLUG}"][data-s]`);
 
 /** Success is preselected in the log sheet: save it. */
 async function logSuccess(page: Page, row: Locator) {
-	await chooseStatus(row.getByTestId('part-status'), 'Printed');
-	const sheet = page.getByRole('dialog');
+	await chooseStatus(await badgeOf(row), 'Printed');
+	const sheet = logSheet(page);
 	await expect(sheet).toBeVisible();
 	await expect(sheet.getByRole('button', { name: 'Success' })).toHaveAttribute(
 		'aria-pressed',
@@ -100,6 +105,7 @@ async function logSuccess(page: Page, row: Locator) {
 	);
 	await sheet.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(sheet).toHaveCount(0);
+	await closeSheets(page);
 }
 
 test('the pieces sheet needs every piece on a plate, then each plate tracks its own', async ({
@@ -111,7 +117,7 @@ test('the pieces sheet needs every piece on a plate, then each plate tracks its 
 	await expect(b).toBeVisible();
 
 	// No assignment yet: the part reads as a whole on both plates (no per-plate pieces).
-	await chooseExtra(b.getByTestId('part-status'), 'part-plate-pieces');
+	await chooseExtra(await badgeOf(b), 'part-plate-pieces');
 	const sheet = page.locator('dialog[data-testid="plate-pieces-sheet"][open]');
 	await expect(sheet).toBeVisible();
 	const picks = sheet.getByTestId('plate-pieces-select');
@@ -144,12 +150,12 @@ test('the pieces sheet needs every piece on a plate, then each plate tracks its 
 	await expect(harnessRow(page, A).getByTestId('part-pieces')).toHaveText(`0 of 4 pieces`);
 	await expect(harnessRow(page, B).getByTestId('part-pieces')).toHaveText(`0 of 5 pieces`);
 	// A split plate does not offer "Not printing this plate" nor a skip of the whole part's pieces.
-	await harnessRow(page, A).getByTestId('part-status').click();
+	await (await badgeOf(harnessRow(page, A))).click();
 	await expect(page.getByTestId('status-menu').getByTestId('plate-skip')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 
 	// Clearing puts the whole part back on every plate.
-	await chooseExtra(harnessRow(page, B).getByTestId('part-status'), 'part-plate-pieces');
+	await chooseExtra(await badgeOf(harnessRow(page, B)), 'part-plate-pieces');
 	await expect(sheet).toBeVisible();
 	await sheet.getByTestId('plate-pieces-clear').click();
 	await expect(sheet).toHaveCount(0);
@@ -234,7 +240,7 @@ test('a viewer cannot change the assignment and has no sheet', async ({ page, br
 		const vp = joiner.page;
 		await vp.goto(`/builds/${buildId}/print`);
 		await vp.waitForLoadState('networkidle');
-		await expect(vp.locator(`.row[data-id="${SLUG}"]`).first()).toBeVisible();
+		await expect(row(vp, SLUG).first()).toBeVisible();
 		await expect(vp.getByTestId('part-plate-pieces')).toHaveCount(0);
 
 		const swapped = await vp.request.post(`/api/builds/${buildId}/plates/pieces`, {
@@ -258,7 +264,7 @@ test('a viewer cannot change the assignment and has no sheet', async ({ page, br
 test('"Not printing" names every plate a split part is on', async ({ page }) => {
 	const { buildId } = await splitBuild(page, 'ppskip');
 	const { b } = await openPrint(page, buildId);
-	await chooseExtra(b.getByTestId('part-status'), 'part-skip');
+	await chooseExtra(await badgeOf(b), 'part-skip');
 	await page.getByTestId('not-printing').locator('summary').click();
 	await expect(page.getByTestId('not-printing-row').filter({ hasText: 'Harness' })).toContainText(
 		`Plates ${A} and ${B}`
