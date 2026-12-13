@@ -106,6 +106,17 @@
 		);
 	});
 	const gramsShown = $derived(gramsTyped ? grams : gramsForCount);
+	// The hint on the grams: for a split, until both Kept and Lost were typed (and while neither is
+	// invalid); otherwise for a stopped job whose grams were estimated from its progress.
+	const splitHint = $derived(
+		splitMode &&
+			!keptInvalid &&
+			!lostInvalid &&
+			!!splitPre &&
+			(splitPre.keptGrams ?? splitPre.lostGrams) != null &&
+			(!keptEdited || !lostEdited)
+	);
+	const estimateHint = $derived(!splitMode && job.status !== 'done' && init.grams !== '');
 	let busy = $state(false);
 	let err = $state('');
 
@@ -166,9 +177,9 @@
 <section class="cpl" id="confirm-log-{job.id}" tabindex="-1" data-testid="confirm-print-log">
 	<header class="cpl-head">
 		<h3>Confirm print log</h3>
-		{#if ctx.canEdit && (splitMode || (job.status !== 'done' && init.grams !== ''))}
+		{#if ctx.canEdit && (splitHint || estimateHint)}
 			<InfoTip label="About these grams">
-				{#if splitMode}
+				{#if splitHint}
 					<p>
 						Kept is the ticked parts' full weight; Lost is the others' share at {Math.round(
 							progressNow

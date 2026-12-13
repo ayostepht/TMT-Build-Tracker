@@ -422,8 +422,9 @@ the bottom how much room the bar takes.
 **Sticky bars.** A bar that stays in view while content scrolls under it always has an opaque
 surface in the colour of what it sits on (`paper` on the page, `card` in a dialog) and a 1px
 `line` hairline on its scrolled edge, drawn as a border or as a `0 1px 0` line shadow, so the
-content ends cleanly instead of showing through. The build's tab row, the Design tab's tab
-strip and a dialog's footer are built this way. The surface belongs to whatever makes the bar
+content ends cleanly instead of showing through. The build's tab row, the Print toolbar
+(`.ptb` in `src/lib/components/PrintToolbar.svelte`), the Design tab's tab strip and a
+dialog's sticky head and footer are built this way. The surface belongs to whatever makes the bar
 sticky: a `.ds-seg` has no track of its own, so the wrapper that pins it gives it the surface,
 a little padding and the hairline (`.dw-tabs` in
 `src/lib/components/build/DesignWorkspace.svelte`).
@@ -434,7 +435,10 @@ a little padding and the hairline (`.dw-tabs` in
   of `.ds-seg`, menu items, status badges; a ruled line is 46px), and 40px at phone width for
   the remaining small controls. A control that keeps a small look gets its 44px hit area from
   a pseudo-element or padding with a negative margin (a compact `.pill-link`, the 20px "i" of
-  `InfoTip`, the inline text buttons of the plate heading and the Now printing card).
+  `InfoTip`, the inline text buttons of the plate heading and the Now printing card). For an
+  icon-only close or dismiss button the shared helper is `.ds-hit` (`src/app.css`): on a
+  coarse pointer it adds a centred `::after` box of at least 44px and leaves the look alone;
+  the caller keeps a gap of at least 8px to the neighbours.
 - A phone shows less, not smaller: the plate heading drops its filament and printer facts, a
   part line drops settings and weight, the build header's numbers show on Overview only, and
   a plan line's actions fold into one "⋯" menu. What is dropped stays one tap away (the
@@ -460,9 +464,6 @@ a little padding and the hairline (`.dw-tabs` in
   20 (design panel, bottom tab bar), 30, 40 (menus), 100, 1000 (drag ghost), 2000 (toasts),
   3000 (navigation progress line), 4000 (skip link). Dialogs, the status menu, tips and the
   plan line's menu avoid the question by using the browser's top layer.
-- Not every sticky bar has the hairline: the Print toolbar
-  (`src/lib/components/PrintToolbar.svelte`) and a dialog's sticky head have the opaque
-  surface but no line under them.
 
 ## Elevation & Depth
 
@@ -515,24 +516,35 @@ fills, full width under the build header and 56px wide next to a plate's "Printi
 
 Icons are few and drawn as lines: 24px viewBox, stroke 1.8, round caps and joins,
 `currentColor`. `src/lib/components/Icon.svelte` holds the shared set (`layers`, `clock`,
-`nozzle`, `bed`, `chamber`, `chevron`, `more`, `pin`, `camera`, `close`); a new glyph is added
-there as a path. An icon is decoration (`aria-hidden`) unless it is given a `label`. The
-phone tab bar and the menu button draw their own SVGs in the same style. Text glyphs remain
-for the button arrows (`→`, `←`) and the italic "i" of `InfoTip`. There is no icon library.
+`nozzle`, `bed`, `chamber`, `chevron`, `chevron-left`, `chevron-down`, `chevron-up`, `check`,
+`more`, `pin`, `camera`, `close`); a new glyph is added there as a path. An icon is
+decoration (`aria-hidden`) unless it is given a `label`. The phone tab bar and the menu
+button draw their own SVGs in the same style. There is no icon library.
+
+### Named Rules
+
+**The One Icon Method Rule.** An icon is a path in `Icon.svelte`, never a text character.
+Close and remove buttons, disclosure and menu chevrons, previous and next, and done ticks all
+use it. Characters that stay are not icons: the arrows of `.btn-arrow` (`→`, `←`), which are
+part of the button pattern, the italic "i" of `InfoTip`, `×` as a multiplication sign
+("220 × 220 mm", "×2"), and the browser's own markers on `<summary>` and `<select>`.
 
 ### As built, not uniform
 
 - Some components write radii as literals (1, 2, 3, 4, 5, 7, 8, 10 and 999px) or give a token
   a wrong fallback (`var(--r-md, 8px)` on the help page, though `--r-md` is 6px).
-- Two ways to draw an icon are in use: `Icon.svelte` on the refreshed screens, and text
-  glyphs elsewhere (`×` for close in 17 places, `▾` and `▸` for carets, `✓` for a done
-  mark), although `Icon.svelte` has `close` and `chevron`.
-- Notice boxes outside the refreshed screens still mark themselves with a 4px coloured
-  left edge (`src/lib/components/ConfirmPrintLog.svelte`,
-  `src/lib/components/UnloggedNotice.svelte`, `src/lib/components/PrinterJobs.svelte`,
-  `src/lib/components/PrinterForm.svelte`, `src/lib/components/PlanTimeline.svelte`,
-  `src/lib/components/PrinterPrefsEditor.svelte`), where the refreshed screens use a state
-  word.
+- One text glyph is still used as an icon: `↺` on the "use current filament color" button of
+  `src/lib/components/design/PalettePanel.svelte`, because the set has no such icon yet. The
+  "!" tag on a swatch that palettes never pick (`src/lib/components/design/SwatchPicker.svelte`)
+  is a character too. Two disclosures draw their caret as a rotated CSS border instead of the
+  `chevron` icon (`src/lib/components/PlanPrinters.svelte`,
+  `src/lib/components/PrinterPrefsEditor.svelte`).
+- Some notice boxes still mark themselves with a 4px coloured left edge
+  (`src/lib/components/UnloggedNotice.svelte`, `src/lib/components/PrinterForm.svelte`,
+  `src/lib/components/PlanTimeline.svelte`, `src/lib/components/PrinterPrefsEditor.svelte`),
+  where the refreshed screens use a state word. Two neutral left edges in `line` also remain:
+  5px on the action rows of `src/lib/components/kit/KitFilesImport.svelte` (kept from the old
+  part row) and 3px on the note of `src/lib/components/SpoolmanSlotLine.svelte`.
 
 ## Components
 
@@ -542,10 +554,10 @@ Seven shared primitives carry the `ds-` prefix in `src/app.css`: the segmented c
 (`.ds-modal`). They replace older per-component versions, and `src/app.css` says not to bring
 the old names back. Buttons, pill links, fields and tabs are older global classes without a
 prefix. Two small shared components sit beside them: `src/lib/components/InfoTip.svelte` and
-`src/lib/components/Icon.svelte`. Component styles use their own prefixed class names
-(`plv-`, `ph-`, `nc-`, `pr-`, `pds-`, `prm-`, `sb-`, `tb-`), because short global names such
-as `.bar`, `.head`, `.chip`, `.group`, `.dot`, `.more`, `.brand` and `.tabs` leak into
-components.
+`src/lib/components/Icon.svelte`, and one helper class, `.ds-hit`, gives an icon-only button
+its touch hit box (see Layout). Component styles use their own prefixed class names
+(`plv-`, `ph-`, `nc-`, `pr-`, `pds-`, `prm-`, `sb-`, `tb-`, `cpl-`, `pj-`), because short
+global names such as `.bar`, `.head`, `.dot`, `.brand` and `.tabs` leak into components.
 
 ### Buttons
 
@@ -668,8 +680,10 @@ the default when the click came from inside `.info-tip` (Part placement in
 
 ### Icons
 
-`src/lib/components/Icon.svelte`: see Shapes. 16px by default; 15px in the printer stats line,
-18 to 20px inside an icon-only button, which always has an `aria-label`.
+`src/lib/components/Icon.svelte`: see Shapes. 16px by default; 14px for a chevron or tick
+beside text (the top navigation's menu chevrons sit in a `.nav-caret` span), 15px in the
+printer stats line, 18 to 20px inside an icon-only button, which always has an `aria-label`.
+A close or dismiss button is the `close` icon in a small borderless button with `.ds-hit`.
 
 ### Cards
 
@@ -684,7 +698,7 @@ surface, not a column of cards.
 `.ds-modal` on a native `<dialog>` opened with `showModal()`, so the focus trap, Escape, the
 inert page and the top layer come from the browser. Card fill, 1px border, 14px radius, level
 3 shadow, 520px wide (or the viewport minus 32px), scrolls as a whole with a sticky
-`__head` and a sticky `__foot` (right-aligned buttons above a hairline). `--sheet` turns it
+`__head` (a hairline under it) and a sticky `__foot` (right-aligned buttons above a hairline). `--sheet` turns it
 into a bottom sheet at 760px and below: full width, rounded top corners only, the sheet
 shadow, footer padded for the home indicator. Most task dialogs in the app are sheets.
 `AskDialog` is the shared confirm / prompt.
@@ -780,6 +794,16 @@ they are in the tip, and the sync text is hidden behind its dot.
   (`src/lib/components/PlanRowMenu.svelte`: a 44px ghost icon button opening a native
   popover menu with 44px items) holding Move, Pin and Why here; the reason then shows in a
   `.ds-rules__sub`.
+- **Print-log blocks (`src/lib/components/ConfirmPrintLog.svelte`,
+  `src/lib/components/PrinterJobs.svelte`):** a finished printer job waiting to be confirmed
+  (`.cpl`) and a job not yet linked to a plate (`.pj`) are flat blocks, not boxes: a 1px
+  `line` hairline on top, no fill, no coloured edge. The sentence carries the state as a
+  state word ("finished" in ok, "failed" in bad, "was stopped" and "Not linked to a plate
+  yet." in warn) and the file name in mono. The confirmation has an 18px display-face
+  heading with an `InfoTip` for the note on estimated grams, and its fields are shared
+  `label.field`s in an auto-fit grid. The parts of a partly finished plate
+  (`src/lib/components/PartialParts.svelte`) are tick rows between hairlines (40px, 44px on
+  a coarse pointer), not a box per row.
 - **Activity list (`.activity`):** one bordered card with hairline-separated lines, text on
   the left and a muted time on the right.
 - **Disclosure:** native `<details>` / `<summary>` is the standard way to tuck away secondary
@@ -799,22 +823,21 @@ pictures on a fixed dark stage.
 ### As built, not uniform
 
 - **The refresh is partial.** The Print tab, the Overview's header and Now printing card, the
-  Printers page, the plan list and the kit admin pages use the ruled list, state word, facts
-  line and `InfoTip`.
-  Other screens keep the older look. Two examples:
-  `src/lib/components/ConfirmPrintLog.svelte` is its own bordered box (`.jobbox`) with a 4px
-  green left edge, its own field styles and short class names (`.cf`, `.file`, `.hint`,
-  `.acts`); `src/lib/components/NowPrinting.svelte` and
-  `src/lib/components/build/PlatesPanel.svelte` still use the old global `.now-*` classes.
+  Printers page, the plan list, the print-log blocks and the kit admin pages use the ruled
+  list, state word, facts line and `InfoTip`. Other screens keep the older look:
+  `src/lib/components/NowPrinting.svelte` and `src/lib/components/build/PlatesPanel.svelte`
+  still use old global classes (`.now-top`, `.now-cards`, `.now-parts`, `.now-part`,
+  `.group-head`), and the notice boxes listed under Shapes keep a coloured left edge.
 - **Helper paragraphs are still on the page** where an `InfoTip` is used elsewhere: the
-  opening paragraph of `src/lib/components/design/SaveDesign.svelte`. The Spoolman picker and
-  the setup steps also carry their explanation as paragraphs
+  Spoolman picker and the setup steps carry their explanation as paragraphs
   (`src/lib/components/SpoolmanFilamentPicker.svelte`,
   `src/routes/(app)/builds/[id]/setup/+page.svelte`). The Design tab's panels (colors, parts,
-  options, palettes, custom parts) and the kit admin pages have moved theirs behind tips.
-- **A raised segment survives.** `src/lib/components/LogRunSheet.svelte` gives the selected
-  option of its Result switch the level 1 shadow and a 3px underline (`.lrs-seg`), the look
-  the shared control dropped.
+  options, palettes, custom parts, save a copy) and the kit admin pages have moved theirs
+  behind tips.
+- **Captions above headings remain.** The `.kicker` label sits above the title on 19 pages
+  and panels (the auth pages, Builds, Designs, Studio, Help, About, Account, the setup page,
+  the chapter pages, the palette panel's "Your colors"); the Print tab, the Printers page and
+  the kit admin pages open with the heading alone.
 - **Two clickable pills.** `.pill-link` and `a.ds-badge` / `button.ds-badge` do the same job
   with slightly different padding; both are in current use (about 20 and 90 mentions).
 - **Two card names.** `.card` and `.ds-card` are one definition; markup mixes them, and
@@ -825,16 +848,15 @@ pictures on a fixed dark stage.
   `.nc-editbtn`, `.ph-plan`).
 - **Field styling is repeated.** The same border, radius and fill are written out for
   `label.field input`, `.form-grid`, `.fil-edit`, `.logform`, `.spools`, `.slicer-in`,
-  `.tog select`, `.chapter select`, `.detail select`, and in components (`.nc-edit`, `.cf`,
-  `.ptb-tog select`), with paddings from 4 to 10px and both paper and card fills. Textareas
-  are styled per component.
+  `.tog select`, `.chapter select`, `.detail select`, and in components (`.nc-edit`,
+  `.ptb-tog select`, and `.sel select` in `src/lib/components/JobLinkControl.svelte`), with
+  paddings from 4 to 10px and both paper and card fills. Textareas are styled per component.
 - **`.btn` is defined in three places** in `src/app.css` (base, states, touch sizes), so its
   full behaviour is not readable in one spot.
-- **Rules without markup.** After the refresh, several global rules in `src/app.css` have no
-  static `class` attribute that uses them: the old part row (`.row` with its 5px status edge,
-  `.more`, `.pbtn`), `.group`, `.toolbar`, and `.now-plate`, `.now-meta`, `.now-timer`,
-  `.now-elapsed`, `.now-form`. Section names in the file are historical ("build page", "now
-  printing").
+- **Historical section names.** The global rules that had lost their markup (the old part
+  row, `.toolbar`, `.group`, `.more`, `.pbtn` and five `.now-*` rules) are gone from
+  `src/app.css`; the section names in the file are still the old ones ("build page",
+  "groups", "now printing").
 - **One switch.** A single `role="switch"` exists (`FilamentOnHand`); elsewhere on/off is a
   checkbox, a toggle badge or a two-option segmented control.
 
@@ -867,8 +889,9 @@ incumbent system; they are not new decisions.
   or bookkeeping in a sheet.
 - **Do** give a sticky bar an opaque surface in the colour behind it and a 1px `line` hairline
   on its scrolled edge; when the bar is a `.ds-seg`, the rule that pins it adds both.
-- **Do** draw icons with `Icon.svelte` (add a path there for a new glyph), and give an
-  icon-only button an `aria-label`.
+- **Do** draw every icon with `Icon.svelte` (add a path there for a new glyph), never with a
+  text character; give an icon-only button an `aria-label`, and `.ds-hit` when it is smaller
+  than 44px on a coarse pointer.
 - **Do** pass a colour reported by a printer or Spoolman through `safeCssColor` or
   `colorOrToken` (`src/lib/printers/safe-color.ts`) before it reaches a `style` attribute.
 - **Do** open dialogs with `showModal()` on a native `<dialog>` and use `.ds-modal--sheet` for
@@ -885,8 +908,8 @@ incumbent system; they are not new decisions.
   `.set`, `.phase`, `.plate-card`, `.now-card`, `.now-run`, `.placeholder`, `.gbtn`,
   `.viewer`, `.vbox`, `.vhead`, `.vtabs`, `.vtab`) or add card-like rules to a component's
   styles.
-- **Don't** reuse the short global names (`.bar`, `.head`, `.chip`, `.group`, `.dot`, `.more`,
-  `.brand`, `.tabs`, `.seg button`) as component class names.
+- **Don't** reuse the short global names (`.bar`, `.head`, `.dot`, `.brand`, `.tabs`) as
+  component class names.
 - **Don't** set `display` on `.ds-modal` (it defeats the closed state) or give a dialog a
   `z-index` (it is in the top layer).
 - **Don't** use `line` as the only border of a control; that is what `field-line` is for.
