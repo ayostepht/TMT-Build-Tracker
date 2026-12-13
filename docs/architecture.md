@@ -372,7 +372,17 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   (`build_filaments.not_on_hand`, `back_on`); stock keys are `sm:<id>` for a Spoolman spool,
   otherwise `b:<build>:<role>`; a plate needing a colour not on hand waits (grouped by colour
   in Plan settings). Migration `0008_print_plan` holds the planned printer per plate
-  (`server/builds/plan.ts`, `plan/apply`, `plan/assign`). Per-printer plate times, typed or
+  (`server/builds/plan.ts`, `plan/assign`; the `plan/apply` route and the Accept step were
+  removed in #256). Since #256 the planned printer is computed live (`server/builds/plan-live.ts`,
+  attached by `attachPlan`; on failure it falls back to pinned plates only) and the cache is
+  cleared with `clearPlanUnitsCache` from `mutateBuild`, `mutateBuildSystem` and the printer,
+  schedule and plan routes. Manual moves: `domain/plan-move.ts`, `server/builds/plan-moves.ts`,
+  routes `plan/move`, `plan/swap`, `plan/unpin`; migration `0010_plan_manual_pins` adds
+  `pin_pos` and `pin_after` to `build_plate_plans`. Preferences: `domain/printer-prefs.ts`,
+  `PrinterSchedule.prefer`, route `printers/[id]/schedule/prefer`; `TpuSwitch.svelte` is the
+  three-state Prints TPU control. Drag: one controller (`components/plan-drag.svelte.ts`,
+  `PlanDragGhost`) for `PlanGantt` and `PlanAgenda`; it fixes the plate at pointer-down and
+  posts nothing before release and the confirm. Per-printer plate times, typed or
   from a sliced file: `server/builds/plan-figures.ts`. UI: `PlanView` (Gantt on desktop via
   `PlanGantt`/`plan-timeline.ts`, day rows on phones via `PlanAgenda`, `PlanBlockPop`),
   `PlanSettings` dialog (Hours, Printers, Builds, Filament, Not planned, How it works),

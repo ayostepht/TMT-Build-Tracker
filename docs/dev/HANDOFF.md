@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-_Updated 2026-12-10. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
+_Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
 `docs/dev/STATUS.md`._
 
 ## Rules in force right now
@@ -188,52 +188,43 @@ _Updated 2026-12-10. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Release 0.11.0 waits for the maintainer.** Release pull request **#252** (promote of
-   `edge` 5a2516b into `main`, branch `promote/5a2516b`, all checks green). The maintainer
-   merges it with a **merge commit**, then tags `v0.11.0` on `main` from the release form
-   (Target `main`). Then: check that `latest`, `0.11.0` and `0.11` share one digest, and
-   record it in STATUS item 0. 0.11.0 = the print planner and the fixes through #249
-   (migrations 0008 and 0009, additive; frozen fixture `fixtures/v0.11.0/`).
+1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
+   and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
 
-2. **Test copy: r92 = `edge` ea5926c** (2026-12-10 07:12 UTC, `deploy-test` hook, health ok,
-   no migration, journal 10; rollback: restore `tmt-backup-pre-20261210-071241-ea5926c.db` and
-   pin the r91 digest `sha256:57e50c3c9d08…`). r91 = 5a2516b (0.11.0 plus #249). New since r90:
-   - #249: the planner plans the rest of a plate that is partly on a printer (the maintainer's
-     tires: 2 of 8 sent, the Plan now shows the other 6 as a run after the current print);
-   - #248: Stats refresh at once after build create, Spoolman stock writes, user rename and
-     account deletion (`noteWorkspaceChange()` in `events.ts`);
-   - #250: streams release their subscription exactly once; the plan-units cache holds at most
-     30 entries per workspace inside its 200; the STEP worker is found next to the running
-     build first;
-   - #251: Help sections "Plan your prints" and "Pieces per plate";
-   - #253: e2e for the header's unweighed hint.
+2. **Test copy: r93 = `edge` 08cf939** (2026-12-13 02:30 UTC, `deploy-test` hook after a
+   healthy `rehearse-test`, migration `0010_plan_manual_pins`, journal 11; rollback: restore
+   `tmt-backup-pre-20261213-023046-08cf939.db` and pin the r92 digest `sha256:28dc1caa335d…`).
+   It holds #256 (planner manual moves, printer preferences, no Accept step) and #246
+   (Dependabot). The maintainer checked r92 ("Confirmed") and r93 ("r93 passes"). `edge` is
+   b19287b: #257 on top (`PRODUCT.md`, docs only, edge-only). No merge freeze. Nothing is
+   waiting to be deployed.
 
-   For the maintainer to check, signed in: the tires (or any partly printed plate) in the Plan;
-   the Help page sections; Stats right after creating a build. No merge freeze.
+3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
+   "Conventions"), with rendered prototypes before any large UI change is implemented. In
+   order:
+   - The thread "Impeccable: learn the current design patterns" (a facilitator, branch
+     `docs/design-md`) writes `DESIGN.md` from the UI as it is on `edge` and opens a docs pull
+     request; the coordinator merges it.
+   - After that the coordinator starts a second thread for the **design refresh**. The
+     maintainer's instruction: it starts from the current UI, not from the pilot; it produces
+     rendered prototypes for the maintainer first and implements only what they approve,
+     self-hosted first.
+   - **Draft #254** (`feat/ui-pilot`, the earlier audit and two prototype rounds) is
+     superseded and stays unmerged; closing it is the maintainer's call. The maintainer's
+     verdict on it: "a small step in the right direction but the UI still feels inefficient".
+     Their points, which describe what they want from the refresh: helper text behind an "i";
+     printer stats as icons, not a long line; "Sent to printer" less boxy; reference
+     information (file, notes, guide pages) out of the expanded part row into a pop-up, piece
+     tick boxes stay; segmented switches and tabs less boxy; the Plan's List view was clunky
+     (flattened in #256).
 
-3. **Overnight work (approved 2026-12-09), still open:**
-   - **Planner manual moves and printer preferences** (facilitator "planner manual moves and
-     printer preferences", branch `feat/planner-manual`): pin a plate and re-flow the rest,
-     desktop drag and drop, a phone sheet ("Print this next", "Move to…", "Swap with…" same
-     colour and similar time), soft printer preferences ("Prefer TPU"), and "Accept plan"
-     removed (the planned printer follows the live plan unless pinned). Still working; its pull
-     request waits for the maintainer's preview review before merging.
-   - **UI pilot, draft #254** (`feat/ui-pilot`): the UI/UX audit (`docs/design/ui-audit.md`,
-     before and after screenshots) and a "workshop tool" prototype of Now printing, the build
-     header, filament rows, Print → Parts and Printers. Verifier and security review passed.
-     Never merged without the maintainer; the audit ends with the decisions for them.
-   - **Hosted #103** (port of #238, #239 and #242, head 134f736, all checks green, security
-     review no findings): waits for the maintainer's review (it carries #242's visible changes).
+4. **Hosted:** the live site runs `main` c808d08 (twenty-first deploy, 2026-12-11, planner
+   live, migration 0005; the maintainer's signed-in checks passed). Nothing waits to be pulled.
+   Not ported there: #248, #250, #251, #253, #256 (features start self-hosted; ports on the
+   maintainer's word).
 
-4. **Hosted:** the live site runs `main` 12a5e00 (twentieth deploy). Hosted `main` is 2452025:
-   the planner port (#101, migration `0005_print_planner`) is merged but **not live**. Going
-   live needs the maintainer's word, a `pg_dump` and a tar of `/data`, and a rehearsal of 0005;
-   rollback image `sha-12a5e00`. The READY block goes to the Unraid session through the
-   maintainer.
-
-5. **Waiting for the maintainer's go:** Dependabot #246 (9 npm minor and patch updates, here)
-   and hosted Dependabot #102 (8 updates). Suggested after 0.11.0 is tagged. Open choices: the
-   planner's kept defaults (STATUS "Print planner"); show the unweighed hint on phones too.
+5. **Open choices for the maintainer:** the planner's kept defaults (STATUS "Print planner");
+   show the unweighed hint on phones too; close #254.
 
 6. Release 0.10.1 is out (2026-12-08): tag `v0.10.1` on `main` ee0087b; `latest`, `0.10.1`,
    `0.10` share digest `sha256:6a65e6d1f793…`. Native arm64 runner dropped.
@@ -308,6 +299,13 @@ _Updated 2026-12-10. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   were active in the same checkout, and passed in every clean run; no cause found. Keep
   `--trace retain-on-failure` on if either shows up again, and never let two agents run e2e
   or builds in one checkout at once without the lock.
+- `stats/workspace.test.ts` "handles 50 builds with 500 runs each" asserts under 300 ms and
+  measured 316 ms on a loaded CI runner (#256's first run; a rerun passed): loosen the limit
+  [build-state]. CI installs only Chromium, so the WebKit drag specs of #256 skip there
+  [release-pwa].
+- Delegated facilitators sometimes end a wake-up without output when one of their agents
+  finishes; the coordinator sends them a short message to continue (seen five times on
+  2026-12-11 and 2026-12-12).
 - From #248: the Stats generation counter is shared by all workspaces, so a change in one
   makes every workspace recompute (cheap today; per-workspace counters are an optional
   hardening). From #250: no e2e runs a real STEP conversion.

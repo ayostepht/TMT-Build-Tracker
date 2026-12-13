@@ -7,6 +7,13 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r93** (published `edge` 08cf939, digest `sha256:7cdb6926c344…b5793b8e`, 2026-12-13 02:30 UTC,
+  `deploy-test` hook after `rehearse-test`): #256 (planner: move plates by hand, swap, printer
+  preferences, three-state Prints TPU, no Accept step, drag in both timeline layouts, flat List
+  view) and #246 (Dependabot npm group). Migrations 10 → 11 (`0010_plan_manual_pins`,
+  additive), rehearsed on a copy first: health ok. Rollback: restore
+  `tmt-backup-pre-20261213-023046-08cf939.db` and pin the r92 digest `sha256:28dc1caa335d…`.
+  The maintainer checked it: "r93 passes".
 - **r92** (published `edge` ea5926c, digest `sha256:28dc1caa335d…7dd45df2d`, 2026-12-10 07:12 UTC,
   `deploy-test` hook, one batched deploy): #248 (Stats refresh at once after build create,
   Spoolman stock writes, user rename and account deletion), #250 (live and camera streams

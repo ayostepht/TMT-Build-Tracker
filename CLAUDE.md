@@ -454,6 +454,11 @@ Gotchas:
   update status from their phone at the printer. UI is checked with screenshots at 390 px
   (phone) and 1440, 1920 and 2560 px (desktop, also at 125/150% device scale), light and
   dark; checks up to 1280 px once missed a badly scaled desktop layout.
+- **Design work goes through the Impeccable skill** (maintainer, 2026-12-12): new UI design
+  and redesigns start from `PRODUCT.md` and `DESIGN.md` with `impeccable:impeccable`. A
+  large change (a new screen, a reworked layout or flow, a restyle across screens) is shown
+  to the maintainer as a rendered prototype first and implemented only after they approve
+  it; the owning agents still write the code.
 - Actions are buttons (`.btn`, `.btn.primary`, `.btn.go` + `.btn-arrow`, `.btn.back`,
   `.btn.ghost`) or clickable badges (`.pill-link`); text links only inside sentences.
 - Global class names in `src/app.css` (`.bar`, `.head`, `.chip`, `.group`, `.dot`, `.more`,
