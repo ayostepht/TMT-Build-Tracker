@@ -7,6 +7,12 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r94** (published `edge` 801f6eb, digest `sha256:435584fae6a2…fae41a45`, 2026-12-13 08:31 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261213-083155-801f6eb.db`, health ok): #261, design refresh part 1. The
+  Print → Parts view is one ruled block per plate with its state and one action; guide pages,
+  files and print settings open in a "Guide and files" sheet; all filters are in the Filter
+  sheet; segmented switches lose the boxed track. Not yet checked by the maintainer.
 - **r93** (published `edge` 08cf939, digest `sha256:7cdb6926c344…b5793b8e`, 2026-12-13 02:30 UTC,
   `deploy-test` hook after `rehearse-test`): #256 (planner: move plates by hand, swap, printer
   preferences, three-state Prints TPU, no Accept step, drag in both timeline layouts, flat List

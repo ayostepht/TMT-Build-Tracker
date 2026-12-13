@@ -191,25 +191,32 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
    and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
 
-2. **Test copy: r93 = `edge` 08cf939** (2026-12-13 02:30 UTC, `deploy-test` hook after a
-   healthy `rehearse-test`, migration `0010_plan_manual_pins`, journal 11; rollback: restore
-   `tmt-backup-pre-20261213-023046-08cf939.db` and pin the r92 digest `sha256:28dc1caa335d…`).
-   It holds #256 (planner manual moves, printer preferences, no Accept step) and #246
-   (Dependabot). The maintainer checked r92 ("Confirmed") and r93 ("r93 passes"). `edge` is
-   ae5ef93: #257, #258 and #259 on top (docs only). No merge freeze. Nothing is waiting to be
-   deployed.
+2. **Test copy: r94 = `edge` 801f6eb** (2026-12-13 08:31 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-083155-801f6eb.db` and
+   pin the r93 digest `sha256:7cdb6926c344…`). It holds #261 (design refresh part 1: the
+   denser Print → Parts view, quiet segmented switches). **The maintainer has not checked r94
+   yet**; they approved the prototype, not the built view. r93 (#256, #246) was checked ("r93
+   passes"). No merge freeze. Nothing is waiting to be deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
    "Conventions"), with rendered prototypes before any large UI change is implemented.
    - Done: `PRODUCT.md` (#257) and `DESIGN.md` with `.impeccable/design.json` (#259), both
      edge-only. `DESIGN.md` describes the UI as built; refresh it with Impeccable `document`
      when `src/app.css` or a shared pattern changes.
-   - **Running: the thread "Impeccable: design refresh"** (a facilitator, branch
-     `feat/design-refresh`, started 2026-12-12). It starts from the current UI on `edge`, not
-     from the pilot. Phase 1 is rendered prototypes only, shown to the maintainer in that
-     thread; nothing under `src/` changes before they approve a direction. Phase 2 is the
-     approved parts as pull requests into `edge`, self-hosted only, which the coordinator
-     merges. It also asks the maintainer for anti-references (`PRODUCT.md` has none).
+   - **Running: the thread "Impeccable: design refresh"** (a facilitator, started
+     2026-12-12). It started from the current UI on `edge`, not from the pilot. The maintainer
+     approved its rendered prototype ("Prototype approved", 2026-12-13): a ruled job sheet,
+     one surface per plate, reference material in a sheet. It lands in parts, each a pull
+     request into `edge`, self-hosted only, merged by the coordinator:
+     - Part 1, **merged: #261** (801f6eb, r94): shared styles (`.ds-seg` quiet look,
+       `.ds-state`, `.ds-rules`, `.ds-facts`, `InfoTip`, `Icon`) and the Print → Parts view.
+     - Part 2, in progress on `feat/design-refresh-overview` (no pull request yet): build
+       header, Overview "Now printing", printer status line with icons, the Printers page.
+       It also adds a `.prettierignore` entry for `.impeccable/hook.cache.json` (local
+       `npm run lint` fails on that git-ignored file).
+     - Later: "Sent to printer", the Plan list, the helper-text sweep on other screens, and
+       one `DESIGN.md` refresh (Impeccable `document`) with the last part.
+     - Still open: anti-references for `PRODUCT.md` (none recorded).
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information
      (file, notes, guide pages) out of the expanded part row into a pop-up, piece tick boxes
