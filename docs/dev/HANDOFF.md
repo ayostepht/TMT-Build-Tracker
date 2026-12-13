@@ -191,12 +191,12 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
    and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
 
-2. **Test copy: r97 = `edge` 6ddb36e** (2026-12-13 18:20 UTC, `deploy-test` hook, no
-   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-182057-6ddb36e.db` and
-   pin the r96 digest `sha256:b3c443ece707…`). It holds the design refresh parts 1 to 3
-   (#261, #263, #265) and part 4a (#268). The maintainer looked at r96 on a phone
-   (2026-12-13) and gave the feedback that became #268; they have not said that r94 to r97
-   pass. r93 (#256, #246) was checked
+2. **Test copy: r98 = `edge` 4b81a2f** (2026-12-13 18:50 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-185031-4b81a2f.db` and
+   pin the r97 digest `sha256:1f7b60411ba2…`). It holds the design refresh parts 1 to 3
+   (#261, #263, #265), part 4a (#268) and part 4c (#270). The maintainer looked at r96 on a
+   phone (2026-12-13) and gave the feedback that became #268; they have not said that r94
+   to r98 pass. r93 (#256, #246) was checked
    ("r93 passes"). No merge freeze. Nothing is waiting to be deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
@@ -238,11 +238,14 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
          unused rules in `src/app.css` (`.row`, `.more`, `.pbtn`, `.group`, `.toolbar`,
          `.now-plate` and friends), and the two sticky surfaces without a hairline (Print
          toolbar, dialog head).
-       - 4c, running, branch `feat/design-refresh-admin-kit`: the admin kit pages restyle.
-         The maintainer approved its rendered prototype (2026-12-13: "Admin kit prototype
-         approved"): kits as ruled lines, "MakeGood files" as three ruled lines, part
-         placement without a card in a card.
-     - **Task 5, after 4c, same thread, its own pull request: replacing parts in the 3D
+       - 4c, **merged: #270** (4b81a2f, r98): the admin kit pages on the ruled-surface
+         pattern, after the maintainer approved the rendered prototype (2026-12-13: "Admin
+         kit prototype approved"): kits as ruled lines, "MakeGood files" as three ruled
+         lines with state words and info tips, part placement as one flat editor. Differs
+         from the prototype: the checklist's own wording on the file lines, revision and
+         part count only on the kit page's facts line, X / Y / Z as rows with steppers on
+         phones, the list count reads "{n} shown".
+     - **Task 5, running, same thread, its own pull request: replacing parts in the 3D
        chair** (maintainer, 2026-12-13: "for parts that are set to replace another part (ie
        foaming bucket seat) can it be suggested that they just render in the same place as
        what is being replace and if they don't have a 3d model then it defaults to just
@@ -254,7 +257,7 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
        Save. Two questions are with the maintainer, built with the assumed answers: a
        replacing part marked "not printing" leaves a gap; the borrowed shape looks normal,
        with a line in the part sheet.
-     - The thread is settled when parts 4b, 4c and task 5 are merged with green checks.
+     - The thread is settled when part 4b and task 5 are merged with green checks.
      - Still open: anti-references for `PRODUCT.md` (none recorded).
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information

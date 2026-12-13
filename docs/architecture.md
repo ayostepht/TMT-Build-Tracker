@@ -1085,7 +1085,10 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   STEP's own frame; placements (`template_part_placements`, column-major 4x4 + instances)
   applied at runtime. Hardware GLB built offline (`scripts/step-to-glb.mjs`).
 - Kit admin (`/admin/templates/[id]`, site admins: first user or `ADMIN_EMAILS`): model
-  upload and nudge editor.
+  upload and nudge editor. Both pages use the
+  ruled-surface pattern (#270): `KitStatus` is a `.ds-rules` surface with an optional `head`
+  snippet and `KitCredit` as its foot; `PlacementEditor` is a view / side / edit grid.
+  `e2e/kit-admin-helpers.ts` holds the shared editor and tip checks.
 - Template copies: switching a build back to the built-in kit leaves the unused copy.
 
 - `templates/fork.ts`: kit copies (`forkTemplate`, `chooseBuildTemplate`, quota

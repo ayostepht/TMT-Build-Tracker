@@ -15,7 +15,7 @@ done. Keep it under ~150 lines.
    Migrations 0008 and 0009 (both additive); frozen fixture `fixtures/v0.11.0/` (journal 10).
    Contents since 0.10.1: the print planner (#232 with #222, #228, #231; #244 hardening; #249
    partly printed plates), #234, #235, #238 to #242. Not in it (on `edge` for the next
-   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259, #261, #263, #265, #268.
+   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259, #261, #263, #265, #268, #270.
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,
    Impeccable `init`: users, purpose, principles) and `DESIGN.md` with
    `.impeccable/design.json` (#259, Impeccable `document`: the visual system as built). Refresh
@@ -43,7 +43,13 @@ done. Keep it under ~150 lines.
    hairline; every explanatory sentence on the Design tab is behind an `InfoTip`, the option
    cards of `VariantChooser` included (so the wizard's options step too); "Prints: …" and the
    credits stay visible. `e2e/design-tabs-sticky.spec.ts` guards it (desktop scrolls `.panel`,
-   phones the window). `DESIGN.md` is current as of #268.
+   phones the window).
+   **Part 4c (#270, r98):** the kit admin pages are on the ruled-surface pattern; `KitStatus`
+   is a `.ds-rules` surface with an optional `head` snippet and `KitCredit` as its foot (its
+   compact mode, used only in Print settings, has flush rows); the placement editor is a
+   view / side / edit grid (side list 340 px, the scroller from 900 px). The e2e database
+   has no 3D model, so `kit-admin.spec.ts` covers layout and the "not installed yet" path
+   and `kit-import.spec.ts` the editor. `DESIGN.md` is current as of #270.
    ****0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
    0dba506; release pull request #218); tag `v0.10.1`, created by the maintainer from the
    release form. `latest`, `0.10.1` and `0.10` share digest `sha256:6a65e6d1f793…` (amd64 and
