@@ -1,5 +1,12 @@
 import { expect, test } from './fixtures';
-import { keepPrintedVisible, ownerWithBuild, plateBlock, row, setGroupBy } from './helpers';
+import {
+	keepPrintedVisible,
+	ownerWithBuild,
+	plateBlock,
+	row,
+	setGroupBy,
+	unknownWeightNotes
+} from './helpers';
 import { closePartSheet, logSheet, openPartSheet, plateMenu } from './status-helpers';
 import type { Page } from '@playwright/test';
 
@@ -13,10 +20,10 @@ async function openPrint(page: Page, buildId: string) {
 	await page.waitForLoadState('networkidle');
 }
 
-/** Parts still to print without a weight, summed over the filament tiles on Overview. */
+/** Parts still to print without a weight, summed over the filament rows on Overview (each is opened in turn). */
 const unweighed = async (page: Page) => {
-	const texts = await page.getByTestId('unknown-weights').allInnerTexts();
-	return texts.reduce((a, t) => a + Number(/^\s*(\d+) parts? without weight/.exec(t)![1]), 0);
+	const notes = await unknownWeightNotes(page);
+	return notes.reduce((a, n) => a + Number(/^\s*(\d+) parts? without weight/.exec(n.text)![1]), 0);
 };
 
 test('Add weight on a part with no weight flows into the part row, the plate log and Overview', async ({
@@ -28,7 +35,7 @@ test('Add weight on a part with no weight flows into the part row, the plate log
 	await page.getByRole('link', { name: 'Overview' }).click();
 	const before = await unweighed(page);
 	expect(before).toBeGreaterThan(0);
-	await expect(page.getByTestId('unknown-weights').first()).toContainText('not counted');
+	expect((await unknownWeightNotes(page))[0].text).toContain('not counted');
 	await expect(page.getByText(/≥ [\d,]+ g/).first()).toBeVisible();
 
 	await openPrint(page, buildId);

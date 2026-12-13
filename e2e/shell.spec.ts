@@ -1,6 +1,10 @@
 import { expect, test } from './fixtures';
 import {
+	closeTip,
 	createBuild,
+	filamentRow,
+	openFilament,
+	openTip,
 	invite,
 	joinViaInvite,
 	startBuild,
@@ -75,24 +79,29 @@ test.describe('phone', () => {
 		await page.screenshot({ path: `${SHOTS}/print-390-light.png` });
 	});
 
-	test('header details open on tap; menu panel reaches every nav item', async ({ page }) => {
+	test('"About this build" opens on tap; menu panel reaches every nav item', async ({ page }) => {
 		const { buildId } = await ownerWithBuild(page, 'shellmenu');
 		await page.goto(`/builds/${buildId}`);
 		await page.waitForLoadState('networkidle');
-		// Nothing printing, nothing to reprint: no details line and no toggle.
-		await expect(page.getByTestId('header-details')).toHaveCount(0);
+		// Nothing printing, nothing to reprint: the tip holds the facts but no printing / reprint line.
+		const idle = await openTip(page, 'About this build');
+		await expect(page.getByTestId('header-details-list')).not.toContainText('printing');
+		await expect(page.getByTestId('header-details-list')).not.toContainText('to reprint');
+		await closeTip(page, idle);
 		await page.goto(`/builds/${buildId}/print`);
 		await page.waitForLoadState('networkidle');
 		await page.getByTestId('plate-start').first().click();
 		await expect(page.locator('.toast').first()).toBeVisible();
 		await page.goto(`/builds/${buildId}`);
 		await page.waitForLoadState('networkidle');
-		await expect(page.locator('.overall')).toBeHidden();
-		await page.getByTestId('header-details').click();
-		await expect(page.locator('.overall')).toBeVisible();
+		await expect(page.getByTestId('header-details-list')).toBeHidden();
+		const tip = await openTip(page, 'About this build');
+		await expect(page.getByTestId('header-details-list')).toContainText('1 printing');
+		await expect(tip).toBeVisible();
 		await page.screenshot({ path: `${SHOTS}/overview-details-390-light.png` });
-		await page.getByTestId('header-details').click();
-		await expect(page.locator('.overall')).toBeHidden();
+		// A second tap on the button closes it again.
+		await page.getByRole('button', { name: 'About this build', exact: true }).click();
+		await expect(page.getByTestId('header-details-list')).toBeHidden();
 
 		await expect(page.getByTestId('nav-studio')).toBeHidden();
 		await openNav(page);
@@ -510,14 +519,16 @@ test.describe('footer and compact Overview (phone)', () => {
 		expect((await first.boundingBox())!.height, 'about two lines').toBeLessThanOrEqual(92);
 		const o = await overflow(page);
 		expect(o.scroll).toBeLessThanOrEqual(o.client);
-		const toggle = first.locator('.ft-head');
-		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect(filamentRow(first)).toHaveAttribute('aria-expanded', 'false');
+		// Phones keep the spool controls behind the row.
 		await expect(first.getByTestId('spool-add')).toHaveCount(0);
-		// A tap that lands before the page has hydrated is lost: retry until the row is open.
-		await expect(async () => {
-			if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-			await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 1500 });
-		}).toPass();
+		await expect(first.getByTestId('spool-total')).toHaveCount(0);
+		// A tap that lands before the page has hydrated is lost: openFilament retries until the row is open.
+		await openFilament(first);
+		await expect(first.getByTestId('spool-total')).toBeVisible();
+		await expect(first.getByTestId('spool-add')).toBeVisible();
+		const o1 = await overflow(page);
+		expect(o1.scroll, 'opened row fits').toBeLessThanOrEqual(o1.client);
 		const before = await first.getByTestId('spool-total').innerText();
 		await first.getByTestId('spool-add').click();
 		await expect(first.getByTestId('spool-form')).toBeVisible();
@@ -540,6 +551,11 @@ test('Overview on desktop shows the spools total and + in every filament row', a
 	expect(n).toBeGreaterThanOrEqual(2);
 	for (let i = 0; i < n - 1; i++) await expect(rows.nth(i).getByTestId('spool-add')).toBeVisible();
 	expect((await rows.first().boundingBox())!.height).toBeLessThanOrEqual(80);
+	// The total, stock and switch are in the expanded row, not on the compact one.
+	await expect(rows.first().getByTestId('spool-total')).toHaveCount(0);
+	await openFilament(rows.first());
+	await expect(rows.first().getByTestId('spool-total')).toBeVisible();
+	await expect(rows.first().getByTestId('filament-on-hand')).toBeVisible();
 });
 
 test('Help is a top-level item after Stats on phones, 44px tall, current on /help', async ({

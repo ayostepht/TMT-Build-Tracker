@@ -143,7 +143,8 @@ test('Retry after an unlogged cancelled print: logging the old print keeps the p
 		// The plate is still on the printer: in "Now printing", Printing, started when B started.
 		const card = page.getByTestId('now-card').filter({ hasText: `Plate ${plate.number}` });
 		await expect(card).toBeVisible();
-		await expect(card.getByTestId('plate-status')).toHaveAttribute('data-status', 'Printing');
+		// A printer job carries the state itself; the card still offers "Log result" (the parts are Printing).
+		await expect(card.getByTestId('plate-log-result')).toBeVisible();
 		// The Started field shows the start to the minute; it is B's, not A's and not "now".
 		await expect(card.getByLabel('Started')).toHaveValue(await localInput(page, jobB.startedAt!));
 		expect(await localInput(page, jobB.startedAt!)).not.toBe(

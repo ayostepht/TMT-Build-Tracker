@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, ownerWithBuild, uniqueEmail, row, rows } from './helpers';
+import { invite, joinViaInvite, openTip, ownerWithBuild, uniqueEmail, row, rows } from './helpers';
 import { chooseStatus, openPartSheet, partBadge } from './status-helpers';
 
 test('an editor change shows up on the owner page without a reload', async ({ page, browser }) => {
@@ -12,8 +12,10 @@ test('an editor change shows up on the owner page without a reload', async ({ pa
 	const editor = await joinViaInvite(browser, link, 'Eddie Editor', email);
 
 	await page.goto(`${buildUrl}/activity`);
-	const header = page.locator('.overall-top');
-	await expect(header).toHaveCount(0);
+	// Nothing printing yet: the "About this build" tip has no printing line. Keep it open to see it change.
+	const header = page.getByTestId('header-details-list');
+	await openTip(page, 'About this build');
+	await expect(header).not.toContainText('printing');
 	await expect(page.locator('.sync')).toContainText('Live');
 	// Tag the page so a reload would be noticed.
 	await page.evaluate(() => ((window as unknown as { __kept: boolean }).__kept = true));

@@ -1,5 +1,14 @@
 import { expect, test } from './fixtures';
-import { keepPrintedVisible, openFilter, ownerWithBuild, row, rowName, rows } from './helpers';
+import {
+	closeTip,
+	keepPrintedVisible,
+	openFilter,
+	openTip,
+	ownerWithBuild,
+	row,
+	rowName,
+	rows
+} from './helpers';
 import { chooseStatus, closePartSheet, logSheet, openPartSheet, partBadge } from './status-helpers';
 
 test('owner signs up, makes a chapter and build, and tracks a part to Printed', async ({
@@ -8,7 +17,6 @@ test('owner signs up, makes a chapter and build, and tracks a part to Printed', 
 	const { buildId } = await ownerWithBuild(page);
 	await keepPrintedVisible(page, buildId);
 
-	const header = page.locator('.overall-top');
 	await expect(page.getByTestId('header-kpi-parts')).toHaveAttribute(
 		'aria-label',
 		/Parts printed: 0 of 33/
@@ -31,12 +39,16 @@ test('owner signs up, makes a chapter and build, and tracks a part to Printed', 
 	await page.getByRole('link', { name: 'Overview' }).click();
 	await expect(page.getByRole('heading', { name: 'Now printing' })).toBeVisible();
 	await expect(page.getByTestId('now-card')).toContainText(name);
-	await expect(header).toContainText('1 printing');
+	const tip = await openTip(page, 'About this build');
+	await expect(page.getByTestId('header-details-list')).toContainText('1 printing');
+	await closeTip(page, tip);
 
 	// Finishing opens the sheet with Success preselected (Save enabled); nothing is logged until saved.
-	const plateNo = ((await page.locator('.now-plate').first().innerText()).match(/Plate (\d+)/i) ??
-		[])[1];
-	await chooseStatus(page.getByTestId('now-card').getByTestId('plate-status'), 'Printed');
+	const plateNo = ((
+		await page.getByTestId('now-card').first().getByRole('heading', { level: 3 }).innerText()
+	).match(/Plate (\d+)/i) ?? [])[1];
+	// The card's primary action finishes the plate (the "more" menu holds the other statuses).
+	await page.getByTestId('now-card').getByTestId('plate-log-result').click();
 	const sheet = logSheet(page);
 	const save = sheet.getByRole('button', { name: 'Save', exact: true });
 	await expect(sheet).toBeVisible();

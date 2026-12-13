@@ -91,7 +91,7 @@ test('stage 4b printers screenshots', async ({ page, browser }) => {
 				await shot('overview-camera-collapsed');
 				await page.getByTestId('camera-toggle').click();
 				await chooseStatus(
-					page.getByTestId('now-card').getByTestId('plate-status').first(),
+					page.getByTestId('now-card').getByTestId('plate-more').first(),
 					'To print'
 				);
 				await expect(page.getByTestId('link-plate')).toBeVisible({ timeout: 15_000 });

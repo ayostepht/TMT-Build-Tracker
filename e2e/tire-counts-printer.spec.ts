@@ -440,7 +440,7 @@ test('Without a printer: Change… on the card, and finishing an all-tires print
 	await shot(page, 'now-card-no-printer-5-of-16');
 
 	// A number was chosen: Printed goes straight to the log sheet, for exactly those 5.
-	await chooseStatus(card(page).getByTestId('plate-status'), 'Printed');
+	await card(page).getByTestId('plate-log-result').click();
 	const log = page.getByRole('dialog', { name: /Finish & log/ });
 	await expect(log).toBeVisible();
 	await expect(log).toContainText(`5 of ${N} pieces`);
@@ -456,7 +456,7 @@ test('Without a printer: Change… on the card, and finishing an all-tires print
 	await row(page, TIRES).getByTestId('piece-pick-confirm').click();
 	await page.goto(`/builds/${buildId}`);
 	await expect(card(page).getByTestId('now-pieces')).toContainText('11 of 16 pieces');
-	await chooseStatus(card(page).getByTestId('plate-status'), 'Printed');
+	await card(page).getByTestId('plate-log-result').click();
 	const ask = sheet(page, 'log');
 	await expect(ask).toBeVisible();
 	await expect(ask).toContainText('How many tires in this print?');

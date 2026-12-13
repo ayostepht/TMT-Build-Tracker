@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, ownerWithBuild, uniqueEmail } from './helpers';
+import { invite, joinViaInvite, openFilament, ownerWithBuild, uniqueEmail } from './helpers';
 
 /**
  * #59 part 3: "Create in Spoolman" in the link picker. No Spoolman filament matches, so the maker
@@ -22,9 +22,8 @@ async function openPicker(page: Page, buildId: string, role: string) {
 	await page.goto(`/builds/${buildId}`);
 	await page.waitForLoadState('networkidle');
 	const tile = page.locator(`[data-testid="filament-tile"][data-role="${role}"]`);
-	// Phones open a row to see its details.
-	if (!(await tile.getByTestId('spoolman-link').isVisible()))
-		await tile.locator('button[aria-expanded]').first().click();
+	// Spoolman's line is in the expanded row.
+	await openFilament(tile);
 	await tile.getByTestId('spoolman-link').click();
 	await expect(page.getByTestId('spoolman-picker')).toBeVisible();
 }
@@ -119,6 +118,7 @@ test('add a spool in Spoolman, remove it with archive or keep, viewers see neith
 	// Not linked yet: the app-only add, no Spoolman add.
 	await expect(tile.getByTestId('spool-add')).toBeVisible();
 	await expect(tile.getByTestId('spoolman-add')).toHaveCount(0);
+	await openFilament(tile);
 	await tile.getByTestId('spoolman-link').click();
 	await page
 		.getByTestId('spoolman-filament-option')
@@ -187,7 +187,7 @@ test('add a spool in Spoolman, remove it with archive or keep, viewers see neith
 			await page.emulateMedia({ colorScheme: scheme });
 			await page.goto(`/builds/${buildId}`);
 			await page.waitForLoadState('networkidle');
-			await tile.locator('button[aria-expanded]').first().click();
+			await openFilament(tile);
 			await tile.getByTestId('spoolman-add').click();
 			await tile.getByTestId('spool-kg').fill('0.75');
 			await tile.getByTestId('spool-note').fill('bought at the fair');
@@ -212,6 +212,7 @@ test('add a spool in Spoolman, remove it with archive or keep, viewers see neith
 	await vp.goto(`/builds/${buildId}`);
 	await vp.waitForLoadState('networkidle');
 	const vtile = vp.locator(`[data-testid="filament-tile"][data-role="${role}"]`);
+	await openFilament(vtile);
 	await vtile.getByTestId('spool-total').click();
 	await expect(vtile.getByTestId('spool-history')).toBeVisible();
 	await expect(vtile.getByTestId('spoolman-add')).toHaveCount(0);

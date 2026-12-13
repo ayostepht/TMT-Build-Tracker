@@ -261,9 +261,9 @@ test('Sequential: log the picked parts, then start and log the rest of the plate
 	await expect(page).toHaveURL(new RegExp(`/builds/${buildId}$`));
 	const card = page.getByTestId('now-card');
 	await expect(card).toHaveCount(1);
-	await expect(card.locator('.now-part')).toHaveCount(1);
+	await expect(card.getByTestId('now-part')).toHaveCount(1);
 	await expect(card.getByTestId('now-subset')).toContainText(`1 of ${plate.parts.length} parts`);
-	await chooseStatus(card.getByTestId('plate-status'), 'Printed');
+	await card.getByTestId('plate-log-result').click();
 	const fin = page.getByRole('dialog');
 	await expect(fin).toBeVisible();
 	await fin.getByRole('button', { name: 'Save', exact: true }).click();
@@ -303,11 +303,11 @@ test('Sequential with two parts left: the rest card lists exactly the rest', asy
 	await expectStatuses(page, [plate.parts[0]], 'Printed');
 	await page.getByRole('link', { name: 'Overview', exact: true }).click();
 	const card = page.getByTestId('now-card');
-	await expect(card.locator('.now-part')).toHaveCount(rest.length);
+	await expect(card.getByTestId('now-part')).toHaveCount(rest.length);
 	await expect(card.getByTestId('now-subset')).toContainText(
 		`${rest.length} of ${plate.parts.length} parts`
 	);
-	await chooseStatus(card.getByTestId('plate-status'), 'Printed');
+	await card.getByTestId('plate-log-result').click();
 	const fin = page.getByRole('dialog');
 	await fin.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(fin).toBeHidden();
