@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, ownerWithBuild, uniqueEmail } from './helpers';
+import { invite, joinViaInvite, openFilament, ownerWithBuild, uniqueEmail } from './helpers';
 
 /**
  * Per-printer "Spoolman is kept up to date by". Each printer can override the chapter setting: a
@@ -77,6 +77,7 @@ async function linkSlot(page: Page, buildId: string, role: string) {
 	await page.goto(`/builds/${buildId}`);
 	await page.waitForLoadState('networkidle');
 	const tile = page.locator(`[data-testid="filament-tile"][data-role="${role}"]`);
+	await openFilament(tile);
 	await tile.getByTestId('spoolman-link').click();
 	await page
 		.getByTestId('spoolman-filament-option')

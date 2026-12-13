@@ -454,7 +454,8 @@ test('a sliced 3MF in the kit drop zone is offered to the build plates', async (
 	await page.goto(`/builds/${buildId}`);
 	await page.waitForLoadState('networkidle');
 	await expect(page.locator('header.head')).not.toContainText('(estimate)');
-	await expect(page.locator('header.head')).toContainText('Printing time');
+	await expect(page.getByTestId('header-kpi-time')).toHaveAccessibleName(/^Printing time: /);
+	await expect(page.getByTestId('header-kpi-time')).toHaveText(/of ~[\d,.]+ h/);
 	if (shots) {
 		for (const [w, h] of [
 			[390, 844],
