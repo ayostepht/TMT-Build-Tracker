@@ -5,19 +5,19 @@ mobility trainer) chairs: teams ("chapters") plan, print, assemble and hand off 
 
 ## Docs map
 
-| File                            | What it holds                                                                                         | Who reads it                                   |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `CLAUDE.md` (this)              | Rules, stack gotchas, conventions, how work is done                                                   | Everyone                                       |
-| `docs/dev/HANDOFF.md`           | Baton between orchestrator sessions: work in flight, branches, open questions, next step              | Orchestrator, first thing every session        |
-| `docs/dev/STATUS.md`            | Current state, open items, decisions, next steps                                                      | Orchestrator, every session                    |
-| `docs/architecture.md`          | Where code lives and how each area works                                                              | Subagents, for their section                   |
-| `docs/dev/dev-environments.md`  | Machines, setup, e2e locking, deploy outline                                                          | Orchestrator on a new machine                  |
-| `PRODUCT.md`                    | Product truth for design work: users, purpose, constraints, principles (no visual rules; `edge` only) | Orchestrator and UI agents, before design work |
-| `CLAUDE.local.md` (untracked)   | This machine's private values: test copy, printer, deploy specifics                                   | Orchestrator                                   |
-| `docs/dev/CHANGELOG.md`         | Deploy history                                                                                        | Append only                                    |
-| `CHANGELOG.md`                  | Public release notes (user-visible changes go under Unreleased)                                       | Makers; `release-pwa`                          |
-| `README.md`, `docs/guides/*.md` | Install and operator guides (public-facing)                                                           | Makers; `release-pwa`                          |
-| `.claude/agents/*.md`           | Specialist subagents                                                                                  | Claude Code                                    |
+| File | What it holds | Who reads it |
+| --- | --- | --- |
+| `CLAUDE.md` (this) | Rules, stack gotchas, conventions, how work is done | Everyone |
+| `docs/dev/HANDOFF.md` | Baton between orchestrator sessions: work in flight, branches, open questions, next step | Orchestrator, first thing every session |
+| `docs/dev/STATUS.md` | Current state, open items, decisions, next steps | Orchestrator, every session |
+| `docs/architecture.md` | Where code lives and how each area works | Subagents, for their section |
+| `docs/dev/dev-environments.md` | Machines, setup, e2e locking, deploy outline | Orchestrator on a new machine |
+| `PRODUCT.md` | Product truth for design work: users, purpose, constraints, principles (no visual rules; `edge` only) | Orchestrator and UI agents, before design work |
+| `CLAUDE.local.md` (untracked) | This machine's private values: test copy, printer, deploy specifics | Orchestrator |
+| `docs/dev/CHANGELOG.md` | Deploy history | Append only |
+| `CHANGELOG.md` | Public release notes (user-visible changes go under Unreleased) | Makers; `release-pwa` |
+| `README.md`, `docs/guides/*.md` | Install and operator guides (public-facing) | Makers; `release-pwa` |
+| `.claude/agents/*.md` | Specialist subagents | Claude Code |
 
 ## Main session: you are the orchestrator
 
@@ -121,19 +121,19 @@ container, say in every brief that Node isn't installed and commands run in cont
 
 **Routing:**
 
-| Area                                                                                            | Agent               |
-| ----------------------------------------------------------------------------------------------- | ------------------- |
-| Part status, runs, undo, accounting, activity, SSE, drafts (server), import                     | `build-state`       |
-| Arranger, 3MF parse/export, plate matching, plate times, print template                         | `plates-3mf`        |
-| Printer adapters, supervisor, jobs, camera, Spoolman, printer store                             | `printers`          |
-| Design tab, 3D viewer, palettes, picker, designs gallery, Studio UI, `app.css`                  | `design-studio-ui`  |
-| Filament catalog data and scripts                                                               | `filaments-catalog` |
-| Schema, migrations, seed, startup, kit pack, STEP → GLB                                         | `kit-and-startup`   |
-| Auth, teams, invites, workspaces, onboarding, wizard, Overview/Finish, kit admin UI, layout/nav | `app-shell`         |
-| Dockerfile, CI, Unraid, README install docs, origin/proxy, PWA                                  | `release-pwa`       |
-| Writing or fixing Playwright specs                                                              | `e2e-playwright`    |
-| Final gate before commit (check, lint, unit, build, chosen e2e)                                 | `verifier`          |
-| Security review (auth, access, API, uploads, printers)                                          | `security-reviewer` |
+| Area | Agent |
+| --- | --- |
+| Part status, runs, undo, accounting, activity, SSE, drafts (server), import | `build-state` |
+| Arranger, 3MF parse/export, plate matching, plate times, print template | `plates-3mf` |
+| Printer adapters, supervisor, jobs, camera, Spoolman, printer store | `printers` |
+| Design tab, 3D viewer, palettes, picker, designs gallery, Studio UI, `app.css` | `design-studio-ui` |
+| Filament catalog data and scripts | `filaments-catalog` |
+| Schema, migrations, seed, startup, kit pack, STEP → GLB | `kit-and-startup` |
+| Auth, teams, invites, workspaces, onboarding, wizard, Overview/Finish, kit admin UI, layout/nav | `app-shell` |
+| Dockerfile, CI, Unraid, README install docs, origin/proxy, PWA | `release-pwa` |
+| Writing or fixing Playwright specs | `e2e-playwright` |
+| Final gate before commit (check, lint, unit, build, chosen e2e) | `verifier` |
+| Security review (auth, access, API, uploads, printers) | `security-reviewer` |
 
 Work that spans areas: split it so each agent owns distinct files, or run them in
 sequence. Never let two parallel agents edit the same file. Shared contracts first: if
@@ -143,7 +143,6 @@ Urgent fixes (e.g. a print in progress) ship on their own, built from a clean wo
 ahead of unfinished work.
 
 **Brief every dispatch with:**
-
 1. Goal and the user-visible result, in the maintainer's words where possible.
 2. Files/dirs the agent owns for this task, and files it must not touch.
 3. Decisions already made (link STATUS Decisions) and what is out of scope.
@@ -492,5 +491,4 @@ docker build -t tmt-build-tracker:dev .
 
 Done = `check`, `lint`, `test` and `build` pass (run by the agents and the `verifier`),
 the relevant e2e specs pass, and anything touching startup is verified with `docker build`
-
-- a run against an empty data directory.
++ a run against an empty data directory.
