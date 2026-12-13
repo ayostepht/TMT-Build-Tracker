@@ -7,6 +7,13 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r99** (published `edge` 42e8a07, digest `sha256:f17ab971a8c4…6a43fab0a`, 2026-12-13 20:11 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261213-201117-42e8a07.db`, health ok): #272, design refresh part 4b. One
+  set of line icons for close, remove, chevrons and ticks across the app and the top
+  navigation; the print-log confirmation and sent-to-printer blocks are flat; "Save a copy"
+  explains itself behind an info button; unused styles removed. Not yet checked by the
+  maintainer.
 - **r98** (published `edge` 4b81a2f, digest `sha256:093f7373d419…79cf9232d`, 2026-12-13 18:50 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261213-185031-4b81a2f.db`, health ok): #270, design refresh part 4c. The

@@ -465,8 +465,7 @@ Gotchas:
   it; the owning agents still write the code.
 - Actions are buttons (`.btn`, `.btn.primary`, `.btn.go` + `.btn-arrow`, `.btn.back`,
   `.btn.ghost`) or clickable badges (`.pill-link`); text links only inside sentences.
-- Global class names in `src/app.css` (`.bar`, `.head`, `.chip`, `.group`, `.dot`, `.more`,
-  `.brand`, `.tabs`, `.seg button`) leak into components: use distinct component class names.
+- Global class names in `src/app.css` (`.bar`, `.head`, `.dot`, `.brand`, `.tabs`) leak into components: use distinct component class names.
 - Form fields are 16 px on coarse pointers (iOS zooms on focus otherwise).
 - Permissions are checked on the server for every mutation (owner / editor / viewer;
   `src/lib/server/access.ts`). UI hiding is not access control.
