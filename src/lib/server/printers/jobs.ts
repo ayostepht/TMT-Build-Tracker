@@ -314,10 +314,13 @@ export function findPlateForFile(db: Db, printer: PrinterRow, fileName: string):
 		if (mine.length) hits = mine;
 	}
 	if (hits.length > 1) {
-		// Planner: a plate planned for this printer wins. Only narrows file-name matches.
-		const planned = hits.filter(
-			(c) => c.view.plates.find((p) => p.number === c.plate)?.plannedPrinterId === printer.id
-		);
+		// Planner: a plate planned for this printer wins (`plannedPrinterId` is a pin or the live plan's
+		// choice); a pinned plate beats a merely planned one. Only narrows file-name matches.
+		const plannedHere = (c: Candidate) =>
+			c.view.plates.find((p) => p.number === c.plate)?.plannedPrinterId === printer.id;
+		const pinnedHere = (c: Candidate) =>
+			plannedHere(c) && !!c.view.plates.find((p) => p.number === c.plate)?.plannedPinned;
+		const planned = hits.some(pinnedHere) ? hits.filter(pinnedHere) : hits.filter(plannedHere);
 		if (planned.length) hits = planned;
 	}
 	if (hits.length > 1) {
