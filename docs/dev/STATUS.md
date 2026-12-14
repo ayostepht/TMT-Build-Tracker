@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-13 (0.11.0 is the published release: tag `v0.11.0` on `main` 846c215; item 0 below describes it and the release routine; `edge` is the default branch; the test copy is on r93 = `edge` 08cf939)._
+_Last updated: 2026-12-14 (0.12.0 is the published release: tag `v0.12.0` on `main` 54c317e; item 0 below describes it and the release routine; `edge` is the default branch; the test copy is on r104 = `edge` e2f9efe)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -9,17 +9,17 @@ done. Keep it under ~150 lines.
 
 ## Pick up here
 
-0. **0.11.0 released (2026-12-11).** `main` 846c215 (merge commit of #252, promote of `edge`
-   5a2516b); tag `v0.11.0`, created by the maintainer from the release form. `latest`,
-   `0.11.0`, `0.11` and `sha-846c215` share digest `sha256:448073ba389f…` (amd64 and arm64).
-   Migrations 0008 and 0009 (both additive); frozen fixture `fixtures/v0.11.0/` (journal 10).
-   Contents since 0.10.1: the print planner (#232 with #222, #228, #231; #244 hardening; #249
-   partly printed plates), #234, #235, #238 to #242. **0.12.0 is prepared, not
-   published** (2026-12-14): release commit `edge` 692280f (#284), frozen fixture
-   `fixtures/v0.12.0/` (journal 0000 to 0010, with a manual pin on one plan row), promote
-   pull request #286 into `main`; it carries #246, #248, #250, #251, #253, #256 (migration
-   0010), #257, #259, #261, #263, #265, #268, #270, #272, #274, #277, #278, #280, #281 and
-   #283. On `edge` after it, for the release after: #285, #287, #288.
+0. **0.12.0 released (2026-12-14).** `main` 54c317e (merge commit of #286, promote of `edge`
+   692280f, release commit #284); release `v0.12.0` created by the coordinator on the
+   maintainer's word. `latest`, `0.12.0`, `0.12` and `sha-54c317e` share digest
+   `sha256:d4c2648bb078…` (amd64 and arm64). Migration 0010 (manual pins on plan rows);
+   frozen fixture `fixtures/v0.12.0/` (journal 0000 to 0010, with a manual pin on one plan
+   row). Contents since 0.11.0: #246, #248, #250, #251, #253, #256, #257, #259, #261, #263,
+   #265, #268, #270, #272, #274, #277, #278, #280, #281 and #283. On `edge` after it, for the
+   next release: #285, #287, #288. Known gap in 0.12.0: a custom piece that replaces kit
+   parts leaves their place empty in the 3D chair (fix in progress). The release before was
+   0.11.0 (2026-12-11, `main` 846c215, digest `sha256:448073ba389f…`, migrations 0008 and
+   0009, fixture `fixtures/v0.11.0/`).
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,
    Impeccable `init`: users, purpose, principles) and `DESIGN.md` with
    `.impeccable/design.json` (#259, Impeccable `document`: the visual system as built). Refresh
