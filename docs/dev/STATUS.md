@@ -14,8 +14,12 @@ done. Keep it under ~150 lines.
    `0.11.0`, `0.11` and `sha-846c215` share digest `sha256:448073ba389f…` (amd64 and arm64).
    Migrations 0008 and 0009 (both additive); frozen fixture `fixtures/v0.11.0/` (journal 10).
    Contents since 0.10.1: the print planner (#232 with #222, #228, #231; #244 hardening; #249
-   partly printed plates), #234, #235, #238 to #242. Not in it (on `edge` for the next
-   release): #246, #248, #250, #251, #253, #256 (migration 0010), #257, #259, #261, #263, #265, #268, #270, #272, #274.
+   partly printed plates), #234, #235, #238 to #242. **0.12.0 is prepared, not
+   published** (2026-12-14): release commit `edge` 692280f (#284), frozen fixture
+   `fixtures/v0.12.0/` (journal 0000 to 0010, with a manual pin on one plan row), promote
+   pull request #286 into `main`; it carries #246, #248, #250, #251, #253, #256 (migration
+   0010), #257, #259, #261, #263, #265, #268, #270, #272, #274, #277, #278, #280, #281 and
+   #283. On `edge` after it, for the release after: #285, #287, #288.
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,
    Impeccable `init`: users, purpose, principles) and `DESIGN.md` with
    `.impeccable/design.json` (#259, Impeccable `document`: the visual system as built). Refresh
@@ -107,7 +111,7 @@ done. Keep it under ~150 lines.
    Decided: Success on a live plate still prints the parts; keep-Printing needs a live
    printer job; the X1 / P1 / A1 implied bed uses the X1 keep-out and 4 AMS slots (revisit if
    A1 owners report problems; the maintainer has no X1). Open: the unlogged notice also shows
-   for auto-linked jobs (unanswered); two linked jobs on one plate can show it twice
+   for auto-linked jobs (unanswered); two linked jobs on one plate showed it twice (fixed in #288)
    [printers]; possible SSE gap after API edits (seen in log-plate, unconfirmed)
    [build-state]; vite's optional esbuild peer is invalid in `npm ls` (cosmetic); optional
    hardening: a protected `promote` Environment limited to `edge` (then add `environment:` to
@@ -333,9 +337,11 @@ Route each to the agent named in brackets.
 - **Shutdown** (#224, r85) [release-pwa]: `src/lib/server/shutdown.ts`. On SIGTERM/SIGINT
   a shutdown signal ends live-update and camera streams, the printer supervisor stops, the
   database closes after adapter-node reports the server closed (exit 0); hard exit at 8 s
-  (exit 1); the image sets `SHUTDOWN_TIMEOUT=5`. `getDb()` throws after `closeDb()`. Open:
-  the model-conversion queue has no stop hook (a running conversion is cut off and repaired
-  at the next start by `failStaleModelJobs`) [kit-and-startup]. #239 (r89): streams register
+  (exit 1); the image sets `SHUTDOWN_TIMEOUT=5`. `getDb()` throws after `closeDb()`. Since #285 the
+  model-conversion queue stops too: `stopModelQueue(db)` runs from `stopBackground`, takes
+  no further jobs, ends the converter child through an abort signal and marks the running
+  job failed with "Interrupted by a server restart" before `closeDb()`; queued jobs stay
+  queued. #239 (r89): streams register
   `onShutdown(fn)` and dispose it when they end (never `AbortSignal.any` with
   `shutdownSignal()`); `trackRequest()` in `handle` lets shutdown wait for in-flight requests
   before `closeDb()`, within the 8 s hard exit; the camera's first-frame wait answers 503 on
@@ -571,9 +577,10 @@ Route each to the agent named in brackets.
   role-keyed grams remapped). Locks live in `builds.design.lockedParts` (builds and drafts
   only, not saved designs); "Use this design" clears them. An added slot whose label matches
   a kit slot or another added slot shows " · added" / " · added N" (`roleLabel(key, f, all)`).
-  Follow-ups: a palette or single-filament change doesn't check that parts already on the
-  slot accept the new material (security-reviewer Low, pre-existing in `updateFilament`);
-  the palette Undo activity doesn't mention the auto-added lock slots it removes; the
+  Since #287 a palette or single-filament change is refused with a sentence when a part
+  on a colour whose material changes cannot take it, and the palette Undo activity records
+  the lock slots it removes. Follow-ups: a full apply of a saved design (`replaceColors`)
+  does not run that check; the
   designs gallery pages (`/designs`, `/designs/[slug]`) call `roleLabel` without the
   filament list, so a saved design with a clashing added slot still shows two equal labels.
 - **Share a picture** (#101, 76a65c0, closes #99) [design-studio-ui]: Design tab button;
@@ -649,10 +656,9 @@ Route each to the agent named in brackets.
 - **r45 live checks** (2026-11-12, copy of live data; shots in `data/r45-check/shots/` on
   Unraid): privacy/terms/login/signup, landing quick row, Next up build button, whole-card
   links, long names, About 0.9.0, guide link, Cancel-first dialog with focus return,
-  picker styling and Options placement all pass. Open: on the phone Print tab some
-  controls are under 44 px: part-name buttons `button.pbtn` 22 px, the status buttons
-  (To print / Printing / Printed / Reprint) 40 px, `button.more` "+" 40 px, `.bh-more`
-  40 px [plates-3mf, design-studio-ui]; desktop landing Next up "Start on <printer>" is 29
+  picker styling and Options placement all pass. Since #288 every Print tab
+  control offers 44 × 44 px on a phone (`e2e/print-touch-targets.spec.ts` guards size and
+  overlap). Open: desktop landing Next up "Start on <printer>" is 29
   px beside 38 px buttons [app-shell]; the picker's "All colors" select looks clipped at
   the right edge at 390 dark (not measured) [design-studio-ui]. Unchecked: Now printing
   card button (nothing printing) and remove-member dialog (no chapter with other members).

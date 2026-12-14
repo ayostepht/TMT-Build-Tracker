@@ -87,7 +87,12 @@ Sections match the subagents in `.claude/agents/`:
   from an option group which parts stand in for which (`standInMap(groups, choices,
 hasGeometry)` takes no skipped set since #278: a model-less replacing part keeps its
   stand-ins when it is not printing; `isMeshHidden` in `three/stand-in.ts` serves
-  `applyLook` and `bounds`). `ChairScene.setStandIns` aliases the
+  `applyLook` and `bounds`). Material rule (#287): `slotMaterialClashes` and
+  `slotMaterialClashMessage` in `domain/design.ts` are the one material-versus-colour rule,
+  called by `updateFilament` and at the end of `updateBuildDesign`; the `design.update`
+  payload carries `removeRoles`; Design tab refusals go through `design/local-act.ts` and
+  show once at their own place. Unlogged notice (#288): `unloggedNoticeOwners` in
+  `printers/status.ts` gives each unlogged print to the first linked job that sees it. `ChairScene.setStandIns` aliases the
   replaced meshes to the replacing part (colour, selection, picking, focus, bounds) when it
   has no model; `DesignWorkspace` computes the map; `three/stand-in.ts`
   `suggestTranslation` feeds `PlacementEditor`'s `pe-use-replaced` button (kit page load
@@ -1016,7 +1021,9 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   Sign-up and sign-in end in a single `goto(dest, { invalidateAll: true })` (#280).
   `safeRedirect` in `server/teams.ts` is the single validator for `?redirect=` on `/login`
   and `/signup`; the pages use only the validated `data.redirectTo` for `goto` and the
-  Better Auth callback URLs (#281).
+  Better Auth callback URLs (#281). Since #283 `safeRedirect` returns a normalised,
+  percent-encoded, header-safe path or `null`; callers use the returned value, not the raw
+  input.
 - In-app confirmations: `createAsk()` (`client/ask.svelte.ts`) + `AskDialog.svelte`, wrapping
   the shared `design/share/Dialog.svelte`. No browser `confirm()` remains. `Dialog` takes
   `danger` (initial focus on the first `[data-cancel]`; `createAsk().ask(msg, { danger })`
@@ -1133,6 +1140,10 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   geometry.
   new packs omit `orient` / `sil.poses`. `src/lib/server/dockerfile.test.ts` fails when a
   Dockerfile `COPY` names a file that is not in the repo.
+- Shutdown of the conversion queue (#285): `Converter` takes an optional `AbortSignal` and
+  `convertStepZip` kills its child on abort; `stopModelQueue` in `models/jobs.ts` sets a
+  stopped flag, aborts, and writes the same failed state as `failStaleModelJobs`;
+  `processJob` drops late writes once aborted (`models/jobs-stop.test.ts`).
 - Startup: migrate, seed, `failStaleModelJobs`, `sweepImportsDir` (`imports-sweep.ts`:
   temp uploads and scratch folders older than 1 h that no queued job needs). Schema:
   `site_admin`.
