@@ -32,6 +32,8 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 - On a phone, moving to a field or button with the keyboard, or jumping to a place on the page, no longer leaves it hidden under the bottom tab bar of a build.
 - On a phone, while a palette is being previewed on the Design tab, a palette or control you move to no longer ends up hidden under the Apply / Cancel bar.
 - The Stats tab updates right away after a new build, a deleted account, a Spoolman stock refresh or link, and a renamed member; before, these could take up to 5 seconds to show.
+- **Print tab on a phone: every control is a full touch target.** The "N parts without weight" link under a plate no longer shares its tap area with the Start button or the part row below it (plates that show it are slightly taller on touch screens), and the filament chips, "Hide printed" and "Group by" in the Filter sheet are 44 px high.
+- The "unlogged print" notice now appears once per plate, naming every unlogged print, instead of repeating when two printer jobs are linked to the same plate.
 
 ## [0.11.0] - 2026-12-09
 

@@ -8,7 +8,11 @@
 	import PrinterScheduleSheet from '#lib/components/PrinterScheduleSheet.svelte';
 	import UnloggedNotice from '#lib/components/UnloggedNotice.svelte';
 	import PrinterJobLink from '#lib/components/PrinterJobLink.svelte';
-	import { splitTeamJobs, type PrinterJobView } from '#lib/printers/status.ts';
+	import {
+		splitTeamJobs,
+		unloggedNoticeOwners,
+		type PrinterJobView
+	} from '#lib/printers/status.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -26,6 +30,13 @@
 	let schedOpen = $state(false);
 	const schedPrinter = $derived(store.printers.find((p) => p.id === schedFor) ?? null);
 	const split = $derived(splitTeamJobs(store.jobs));
+	/** One notice per plate, on the first running job linked to it. */
+	const unloggedOwners = $derived(
+		unloggedNoticeOwners(
+			split.shown.filter((j) => j.status === 'printing' || j.status === 'paused'),
+			store.jobs
+		)
+	);
 	const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '');
 </script>
 
@@ -99,16 +110,8 @@
 							>{Math.round(j.progress)}%</span
 						>{/if}<span>{when(j.startedAt)}</span></span
 				>
-				{#if j.buildId && j.plateNumber != null && data.canEdit && (j.status === 'printing' || j.status === 'paused')}
-					<UnloggedNotice
-						jobs={store.jobs}
-						buildId={j.buildId}
-						plateNumber={j.plateNumber}
-						partSlugs={j.partSlugs}
-						exceptJobId={j.id}
-						testid="linked-unlogged"
-						linked
-					/>
+				{#if data.canEdit && unloggedOwners.get(j.id)}
+					<UnloggedNotice unlogged={unloggedOwners.get(j.id)} testid="linked-unlogged" linked />
 				{/if}
 				{#if !(j.buildId && j.plateNumber != null) && canLink}
 					<PrinterJobLink

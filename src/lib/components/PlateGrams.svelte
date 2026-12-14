@@ -106,17 +106,14 @@
 		text-underline-offset: 2px;
 		cursor: pointer;
 	}
+	/* Coarse pointer: a real 44 px tall control, not an ::after band. The plate head's facts line sits
+	   between the Start button above and the part row below, so a band centred on an 19 px line would
+	   overlap both; the line itself grows instead (only on plates that show this flag). */
 	@media (pointer: coarse) {
 		.gflag-plain {
-			position: relative;
-		}
-		.gflag-plain::after {
-			content: '';
-			position: absolute;
-			inset-inline: 0;
-			top: 50%;
-			height: 44px;
-			transform: translateY(-50%);
+			display: inline-flex;
+			align-items: center;
+			min-height: 44px;
 		}
 	}
 	.gform {
