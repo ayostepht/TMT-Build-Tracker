@@ -1,7 +1,7 @@
 import { backfillBuildParts } from './builds/backfill';
 import { safeErrorText } from './api.ts';
 import { repairTwinPlates } from './builds/twin-repair';
-import { failStaleModelJobs, kickQueue } from './models/jobs';
+import { failStaleModelJobs, kickQueue, stopModelQueue } from './models/jobs';
 import { closeDb, getDb, runMigrations } from './db';
 import { templateSeeds } from './seed';
 import { seedTemplates } from './seed/run';
@@ -40,6 +40,12 @@ export function startup(): void {
 	// MakeGood's kit (CC0, one community part under CC BY-NC) from the baked-in or downloaded kit pack; in the background, never blocks start.
 	installKitPacks(db).catch((e) => console.error('[tmt] kit pack install error', safeErrorText(e)));
 	if (process.env.TMT_PRINTERS !== 'off') startSupervisor(db);
-	installShutdown({ stopBackground: () => getSupervisor()?.stop(), closeDb });
+	installShutdown({
+		stopBackground: () => {
+			stopModelQueue(db);
+			getSupervisor()?.stop();
+		},
+		closeDb
+	});
 	done = true;
 }
