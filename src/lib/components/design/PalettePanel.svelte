@@ -272,6 +272,13 @@
 	/** A started build asks first: this is the palette waiting for the answer. */
 	let asking = $state<PalettePreview | null>(null);
 
+	/**
+	 * The server's sentence for a refused apply, kept with the preview it belongs to: the preview stays
+	 * up (nothing was applied), the sentence shows in the Apply bar and goes when another preview opens.
+	 */
+	let refused = $state<{ id: string; text: string } | null>(null);
+	const refusal = $derived(refused && refused.id === preview?.id ? refused.text : null);
+
 	/** What applying the palette changes, for the started-build dialog (computed here, nothing to ask the server). */
 	function askPreview(next: PalettePreview): ApplyPreview {
 		const changes = view.filaments.filter(
@@ -303,7 +310,12 @@
 
 	async function chooseMode(next: PalettePreview, mode: ApplyMode) {
 		const ok = await commit(next, mode === 'full');
-		if (!ok) throw new Error(ctx.error ?? 'That did not save.');
+		if (!ok) {
+			// The dialog is open and speaks (role="alert"): the page banner would say it a second time.
+			const text = ctx.error ?? 'That did not save.';
+			ctx.error = null;
+			throw new Error(text);
+		}
 		asking = null;
 	}
 
@@ -331,6 +343,7 @@
 			])
 		);
 		busy = true;
+		refused = null;
 		onpreview(next); // keep showing it until the saved view arrives
 		const ok = await ctx.act(() =>
 			setBuildDesign(ctx.id, {
@@ -338,9 +351,14 @@
 				...(reset && started ? { confirm: true } : {})
 			})
 		);
-		onpreview(null);
 		busy = false;
-		if (!ok) return false;
+		if (!ok) {
+			// Refused: nothing changed, so the preview stays as it was before Apply. Shown in the bar when
+			// there is no dialog (a started build's dialog shows it); the page banner announces it.
+			if (!started) refused = { id: next.id, text: ctx.error ?? 'That did not save.' };
+			return false;
+		}
+		onpreview(null);
 		if (started) {
 			offerDesignUndo(`Applied ${label}`, ctx.id, snapshot, () => ctx.refresh());
 			return true;
@@ -350,7 +368,7 @@
 		toasts.push(`Applied ${label}`, {
 			label: 'Undo',
 			run: async () => {
-				await ctx.act(() =>
+				const undone = await ctx.act(() =>
 					setBuildDesign(ctx.id, {
 						palette: {
 							label: 'previous',
@@ -362,6 +380,11 @@
 						...(added.length ? { removeRoles: added } : {})
 					})
 				);
+				// A refused Undo is told where the maker just was (the toast), once: not also in the page banner.
+				if (!undone) {
+					toasts.push(ctx.error ?? 'Could not undo that.', undefined, 8000);
+					ctx.error = null;
+				}
 			}
 		});
 		return true;
@@ -720,6 +743,10 @@
 			aria-label="Palette preview"
 			data-testid="palette-bar"
 		>
+			{#if refusal}
+				<!-- The page banner (role="alert", build layout) announces it; this copy sits in the Apply bar, on its own row. -->
+				<p class="perr" aria-hidden="true" data-testid="palette-error">{refusal}</p>
+			{/if}
 			<div class="binfo">
 				<p class="bt" role="status">
 					<span class="muted small">Previewing</span>
@@ -728,7 +755,8 @@
 				{#if planNote}
 					<p class="muted small pnote" data-testid="palette-reset-note">{planNote}</p>
 				{/if}
-				<ul class="brows" aria-label="Filaments in this palette">
+				<!-- While a refusal is shown the list gives way to it, so the bar keeps its height. -->
+				<ul class="brows" class:gone={!!refusal} aria-label="Filaments in this palette">
 					{#each previewRows as row (row.slot)}
 						<li title="{SLOT_LABEL[row.slot]}: {row.name}">
 							<span
@@ -1251,6 +1279,14 @@
 	.pnote {
 		margin: 0;
 	}
+	.perr {
+		flex: 1 0 100%;
+		min-width: 0;
+		margin: 0;
+		font-size: var(--fs-sm);
+		color: var(--bad);
+		overflow-wrap: anywhere;
+	}
 	.bt {
 		margin: 0;
 		display: flex;
@@ -1284,6 +1320,9 @@
 		border-radius: 50%;
 		flex: none;
 		border: 1px solid var(--line);
+	}
+	.brows.gone {
+		display: none;
 	}
 	.bn {
 		display: -webkit-box;

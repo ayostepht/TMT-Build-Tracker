@@ -76,7 +76,14 @@
 		};
 		measure();
 		window.addEventListener('resize', measure);
-		return () => window.removeEventListener('resize', measure);
+		// A banner appearing above the workspace (a refusal's sentence) moves its top edge down: measure again,
+		// or the panes end below the viewport and the Apply bar is cut off.
+		const ro = new ResizeObserver(measure);
+		ro.observe(document.body);
+		return () => {
+			window.removeEventListener('resize', measure);
+			ro.disconnect();
+		};
 	});
 	/** Height of the build's sticky tab bar (0 in the wizard): the pinned stage sits right under it. */
 	let stick = $state(0);
@@ -325,6 +332,8 @@
 
 	/** The sentence of the newest refused pick, shown at the picker; null when the last pick saved. */
 	let pickError = $state<string | null>(null);
+	/** Height of the pinned sentence: the swatches keep that much clear below it when scrolled to. */
+	let pickErrH = $state(0);
 
 	/** Resolves to whether the save worked, so the picker can stop presenting a refused color. */
 	async function pickFilament(role: string, v: PickedFilament): Promise<boolean> {
@@ -476,10 +485,15 @@
 	<div class="panel" class:picking={picker !== null}>
 		<!-- Swatch picker (round 2): fills the panel while open, the rest of the panel is hidden (see .picking). -->
 		{#if picker?.mode === 'edit' && pickerSlot}
-			<div class="pickhost">
+			<div class="pickhost" style:--pickerr-h={pickError ? `${pickErrH}px` : '0px'}>
 				{#if pickError}
 					<!-- The page banner (role="alert", build layout) announces it; this copy stays pinned in view on a phone. -->
-					<p class="banner bad pickerr" aria-hidden="true" data-testid="picker-error">
+					<p
+						class="banner bad pickerr"
+						aria-hidden="true"
+						data-testid="picker-error"
+						bind:offsetHeight={pickErrH}
+					>
 						{pickError}
 					</p>
 				{/if}

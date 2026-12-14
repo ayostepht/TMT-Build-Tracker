@@ -219,6 +219,27 @@ describe('mutations', () => {
 		);
 	});
 
+	it('a material change that parts on the slot cannot take is refused; others pass', () => {
+		const id = mk();
+		const slot = () => loadBuildView(db, id, 'owner')!.filaments.find((f) => f.key === 'primary')!;
+		const n = db.select().from(activity).where(eq(activity.buildId, id)).all().length;
+		let err: unknown;
+		try {
+			updateFilament(db, id, 'editor', 'primary', { material: 'TPU 95A' });
+		} catch (e) {
+			err = e;
+		}
+		expect(err).toBeInstanceOf(ApiError);
+		expect((err as ApiError).status).toBe(400);
+		expect((err as ApiError).message).toMatch(/cannot take .* needs PETG/);
+		expect(slot().material).toBe('PETG');
+		expect(db.select().from(activity).where(eq(activity.buildId, id)).all()).toHaveLength(n);
+		// same material family, a name change and a hex change all pass
+		updateFilament(db, id, 'editor', 'primary', { material: 'PETG-CF', name: 'Carbon' });
+		updateFilament(db, id, 'editor', 'primary', { material: slot().material, hex: '#123456' });
+		expect(slot().material).toBe('PETG-CF');
+	});
+
 	it('printing start/stop round-trips', () => {
 		const id = mk();
 		const slug = loadBuildView(db, id, 'owner')!.parts[0].slug;

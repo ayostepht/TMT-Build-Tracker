@@ -29,6 +29,8 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Fixed
 
+- **A color's filament can no longer change to a material its parts cannot use.** Picking a new filament for a color, applying a palette or undoing one is refused when a part on that color needs another material (for example a rigid part on a color that would become TPU), with a sentence that names the parts and what they need. Before, only moving a single part was checked. On the Design tab a refused palette keeps its preview and shows the reason next to Apply; a refused swatch pick keeps the tapped swatch in view below the message and puts the detail row back as it was.
+- The activity entry for undoing a palette now says when it removed color slots that were added for locked parts.
 - On a phone, moving to a field or button with the keyboard, or jumping to a place on the page, no longer leaves it hidden under the bottom tab bar of a build.
 - On a phone, while a palette is being previewed on the Design tab, a palette or control you move to no longer ends up hidden under the Apply / Cancel bar.
 - The Stats tab updates right away after a new build, a deleted account, a Spoolman stock refresh or link, and a renamed member; before, these could take up to 5 seconds to show.

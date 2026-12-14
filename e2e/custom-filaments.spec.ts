@@ -80,3 +80,96 @@ test('custom filaments: add from the swatch picker, reuse on another build, edit
 	await page.goto(`/builds/${buildId}`);
 	await expect(page.getByRole('region', { name: 'Filament' })).toContainText('TestBrand Lime Zest');
 });
+
+const NEEDS =
+	/^Primary PETG \(TPU 95A\) cannot take .+: .+ needs PETG\. Move (it|them) to another color first$/;
+
+test('a filament change to a material the slot parts cannot take is refused by the server', async ({
+	page
+}) => {
+	const { buildId } = await ownerWithBuild(page, 'fil-refuse-api');
+	const view = async () => (await page.request.get(`/api/builds/${buildId}/view`)).json();
+	const before = await view();
+	const res = await page.request.patch(`/api/builds/${buildId}/filaments/primary`, {
+		data: { name: 'Squishy', material: 'TPU 95A', hex: '#112233' }
+	});
+	expect(res.status()).toBe(400);
+	expect((await res.json()).error).toMatch(NEEDS);
+	const after = await view();
+	expect(after.filaments).toEqual(before.filaments);
+	expect(after.activity).toEqual(before.activity);
+	// Same material family, other color: still fine.
+	const ok = await page.request.patch(`/api/builds/${buildId}/filaments/primary`, {
+		data: { name: 'Ocean', material: 'PETG', hex: '#0044cc' }
+	});
+	expect(ok.status()).toBe(200);
+});
+
+test('a refused My filaments pick shows the sentence once and keeps the saved color', async ({
+	page
+}) => {
+	const { buildId } = await ownerWithBuild(page, 'fil-refuse-ui');
+	const view = async () => (await page.request.get(`/api/builds/${buildId}/view`)).json();
+	const slotButton = (role: string) =>
+		page
+			.locator(`li.slot[data-role="${role}"]`)
+			.getByRole('button', { name: /^Change filament for/ })
+			.first();
+	await page.goto(`/builds/${buildId}/design`);
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('tab', { name: 'Colors' }).click();
+
+	// A TPU 95A filament of the team's own, added from the soft slot's picker (where it is allowed).
+	await slotButton('soft').click();
+	const picker = page.getByTestId('swatch-picker');
+	await expect(picker).toBeVisible();
+	await picker.getByTestId('add-filament').click();
+	const form = picker.getByTestId('custom-filament-form');
+	await form.getByLabel('Brand', { exact: true }).fill('RefuseBrand');
+	await form.getByLabel('Type', { exact: true }).selectOption('TPU 95A');
+	await form.getByLabel('Color name').fill('Squish Teal');
+	await form.getByLabel('Color hex').fill('#118899');
+	await form.getByRole('button', { name: 'Save and use' }).click();
+	await expect(page.locator('li.slot[data-role="soft"]')).toContainText('RefuseBrand Squish Teal');
+	await picker.getByRole('button', { name: 'Done' }).click();
+	await expect(picker).toHaveCount(0);
+
+	try {
+		// The primary slot: a catalog pick works, then the TPU one is refused.
+		await slotButton('primary').click();
+		await expect(picker).toBeVisible();
+		await picker.getByTestId('swatch').first().click();
+		await expect(picker.locator('button.sw[aria-pressed="true"]').first()).toBeVisible();
+		const saved = (await view()).filaments.find((f: { key: string }) => f.key === 'primary');
+		const activityBefore = (await view()).activity.length;
+		const detail = picker.getByTestId('swatch-detail');
+		const detailBefore = await detail.innerText();
+
+		await picker.getByRole('checkbox', { name: /Show all/ }).check();
+		const mine = picker.getByTestId('my-filaments');
+		await mine.getByRole('button', { name: /^Use RefuseBrand Squish Teal/ }).click();
+
+		const err = page.getByTestId('picker-error');
+		await expect(err).toHaveCount(1);
+		// The slot is named after the filament the catalog pick saved.
+		expect(await err.innerText()).toMatch(
+			new RegExp(
+				`^${saved.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(TPU 95A\\) cannot take .+: .+ needs PETG\\.`
+			)
+		);
+		await expect(err).toHaveText(/ Move (it|them) to another color first$/);
+		// The sentence is announced once (the page banner); the picker's copy is for sighted users.
+		await expect(page.getByRole('alert').filter({ hasText: /cannot take/ })).toHaveCount(1);
+		await expect(detail).toHaveText(detailBefore);
+		const now = await view();
+		expect(now.filaments.find((f: { key: string }) => f.key === 'primary')).toEqual(saved);
+		expect(now.activity.length).toBe(activityBefore);
+	} finally {
+		// The filament belongs to the chapter: remove it again.
+		if (!(await picker.isVisible())) await slotButton('soft').click();
+		await expect(picker).toBeVisible();
+		await picker.getByRole('button', { name: 'Delete RefuseBrand Squish Teal' }).click();
+		await picker.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(picker.getByTestId('my-filament')).toHaveCount(0);
+	}
+});
