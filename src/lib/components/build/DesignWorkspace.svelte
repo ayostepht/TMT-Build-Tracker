@@ -13,6 +13,7 @@
 	import { swatchColors } from '#lib/domain/share-picture.ts';
 	import { standInMap } from '#lib/domain/variants.ts';
 	import type { BuildView } from '#lib/domain/types.ts';
+	import { localAct } from '#lib/components/design/local-act.ts';
 	import { getArrangement, setBuildDesign, setVariant, updateFilament } from '#lib/client/api.ts';
 	import { createCoalescer } from '#lib/client/coalesce.ts';
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
@@ -76,7 +77,14 @@
 		};
 		measure();
 		window.addEventListener('resize', measure);
-		return () => window.removeEventListener('resize', measure);
+		// A banner appearing above the workspace (a refusal's sentence) moves its top edge down: measure again,
+		// or the panes end below the viewport and the Apply bar is cut off.
+		const ro = new ResizeObserver(measure);
+		ro.observe(document.body);
+		return () => {
+			window.removeEventListener('resize', measure);
+			ro.disconnect();
+		};
 	});
 	/** Height of the build's sticky tab bar (0 in the wizard): the pinned stage sits right under it. */
 	let stick = $state(0);
@@ -323,8 +331,10 @@
 	const pickTokens: Record<string, number> = {};
 	let pickSeq = 0;
 
-	/** The sentence of the newest refused pick, shown at the picker; null when the last pick saved. */
+	/** The sentence of the newest refused pick, shown (and announced) at the picker; null when the last pick saved. */
 	let pickError = $state<string | null>(null);
+	/** Height of the pinned sentence: the swatches keep that much clear below it when scrolled to. */
+	let pickErrH = $state(0);
 
 	/** Resolves to whether the save worked, so the picker can stop presenting a refused color. */
 	async function pickFilament(role: string, v: PickedFilament): Promise<boolean> {
@@ -342,9 +352,15 @@
 		// so by now the server's value is the truth: drop ours, unless a newer pick of this slot is in flight.
 		let ok: boolean;
 		try {
-			ok = await ctx.act(() => updateFilament(ctx.id, role, v));
+			// Not `ctx.act`: a refusal is told once, by the pinned line below, not also by the page banner.
+			const r = await localAct(ctx, () => updateFilament(ctx.id, role, v));
+			ok = r.ok;
 			// Only the newest pick of the slot may speak: a stale result must not overwrite a newer one.
-			if (pickTokens[role] === token && epoch === pickEpoch) pickError = ok ? null : ctx.error;
+			if (pickTokens[role] === token) {
+				if (epoch === pickEpoch) pickError = r.ok ? null : r.error;
+				// The picker was closed meanwhile: no line to show it in, so the page banner tells it.
+				else if (!r.ok) ctx.error = r.error;
+			}
 		} finally {
 			// Even if `act` throws, the optimistic color must not stay stuck over the saved one.
 			if (pickTokens[role] === token) {
@@ -476,10 +492,15 @@
 	<div class="panel" class:picking={picker !== null}>
 		<!-- Swatch picker (round 2): fills the panel while open, the rest of the panel is hidden (see .picking). -->
 		{#if picker?.mode === 'edit' && pickerSlot}
-			<div class="pickhost">
+			<div class="pickhost" style:--pickerr-h={pickError ? `${pickErrH}px` : '0px'}>
 				{#if pickError}
-					<!-- The page banner (role="alert", build layout) announces it; this copy stays pinned in view on a phone. -->
-					<p class="banner bad pickerr" aria-hidden="true" data-testid="picker-error">
+					<!-- The one place a refused pick is shown and announced (no page banner); pinned in view on a phone. -->
+					<p
+						class="banner bad pickerr"
+						role="alert"
+						data-testid="picker-error"
+						bind:offsetHeight={pickErrH}
+					>
 						{pickError}
 					</p>
 				{/if}

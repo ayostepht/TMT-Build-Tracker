@@ -10,6 +10,8 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 - **Print tab on a phone: every control is a full touch target.** The "N parts without weight" link under a plate no longer shares its tap area with the Start button or the part row below it (plates that show it are slightly taller on touch screens), and the filament chips, "Hide printed" and "Group by" in the Filter sheet are 44 px high.
 - The "unlogged print" notice now appears once per plate, naming every unlogged print, instead of repeating when two printer jobs are linked to the same plate.
+- **A color's filament can no longer change to a material its parts cannot use.** Picking a new filament for a color, applying a palette or undoing one is refused when a part on that color needs another material (for example a rigid part on a color that would become TPU), with a sentence that names the parts and what they need. Before, only moving a single part was checked. On the Design tab a refused palette keeps its preview and shows the reason next to Apply; a refused swatch pick keeps the tapped swatch in view below the message and puts the detail row back as it was.
+- The activity entry for undoing a palette now says when it removed color slots that were added for locked parts.
 
 ## [0.12.0] - 2026-12-14
 
