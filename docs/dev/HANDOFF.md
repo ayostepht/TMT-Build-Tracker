@@ -195,9 +195,8 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
    migration, journal 11; rollback: restore `tmt-backup-pre-20261213-212112-716fbf3.db` and
    pin the r99 digest `sha256:f17ab971a8c4…`). It holds the design refresh parts 1 to 3
    (#261, #263, #265), part 4 (#268, #270, #272) and the stand-in parts (#274). The
-   maintainer looked at r96 on a phone (2026-12-13) and gave the feedback that became #268;
-   they have not said that r94 to r100 pass. r93 (#256, #246) was checked
-   ("r93 passes"). No merge freeze. Nothing is waiting to be deployed.
+   maintainer checked it (2026-12-13: "Test copy looks good"), which covers r94 to r100.
+   No merge freeze. Nothing is waiting to be deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
    "Conventions"), with rendered prototypes before any large UI change is implemented.
@@ -255,13 +254,27 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
        (`domain/variants.ts`); the chair draws the replaced parts in the replacing part's
        colour when the replacing part has no model; the placement editor has a "Use the
        position of …" button that writes nothing until Save (only for a replacing part with
-       its own model). **Two questions are with the maintainer**, built with the assumed
-       answers, each a one-place change: a replacing part marked "not printing" leaves a
-       gap (`canOwnStandIn`); the borrowed shape looks normal, with the part-sheet line
-       "Preview uses the shape of …" (`PartSheet` `borrowedFrom`).
+       its own model). The maintainer answered the two open points (2026-12-13): a
+       replacing part without a model keeps showing the replaced shape, also when it is
+       marked "not printing" ("Keep showing the replaced shape in the chair if the part
+       replacing doesn't have a 3d rendering"; as built it leaves a gap, `canOwnStandIn`:
+       changed in the cleanup round below); the borrowed shape stays unmarked
+       ("Unmarked"), as built.
      - All of the thread's pull requests are merged with green checks; it is settled. A
        further round of the refresh is a new thread.
-     - Still open: anti-references for `PRODUCT.md` (none recorded).
+     - Anti-references for `PRODUCT.md`: none recorded; the maintainer is not concerned
+       about it for now (2026-12-13).
+   - **Running: the cleanup round** (maintainer, 2026-12-13: "Let's do the outstanding
+     cleanup and small things"), two facilitators, each one pull request into `edge`,
+     merged by the coordinator one at a time and deployed as one batch:
+     - Thread "Cleanup round: stand-ins, design left-overs", branch
+       `fix/design-cleanup-round`: the stand-in answer above; the part 4b left-overs
+       (`JobLinkControl` select, the `↺` glyph, the unused rules, the remaining `.kicker`
+       uses) through Impeccable; `scroll-padding-bottom` for the phone tab bar; the
+       `stats/workspace.test.ts` robustness.
+     - Thread "CI: WebKit for the drag specs", branch `ci/webkit-drag-specs`: WebKit in CI
+       for the drag specs of #256 without renaming the required checks, and the header
+       wording of `.github/main-exclude.txt`.
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information
      (file, notes, guide pages) out of the expanded part row into a pop-up, piece tick boxes
@@ -280,8 +293,10 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
    Not ported there: #248, #250, #251, #253, #256 (features start self-hosted; ports on the
    maintainer's word).
 
-5. **Open choices for the maintainer:** the planner's kept defaults (STATUS "Print planner");
-   show the unweighed hint on phones too.
+5. **Closed choices** (maintainer, 2026-12-13: "Whatever you and the designer think"): the
+   planner's kept defaults stay as they are; the unweighed hint stays off the phone header
+   (the phone header is one line since #263; the count remains in the title and the
+   accessible name).
 
 6. Release 0.10.1 is out (2026-12-08): tag `v0.10.1` on `main` ee0087b; `latest`, `0.10.1`,
    `0.10` share digest `sha256:6a65e6d1f793…`. Native arm64 runner dropped.
