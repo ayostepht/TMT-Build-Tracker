@@ -421,9 +421,11 @@ and, on the Print tab, a sticky toolbar under that. Phone: one row (brand, chapt
 menu button) with everything else in a panel; the build's tabs move to a fixed bottom bar
 (56px plus the safe area, icons over 12px labels). `--bottom-bar-h` tells anything fixed to
 the bottom how much room the bar takes. While that bar is present the root also sets
-`scroll-padding-bottom: calc(var(--bottom-bar-h) + var(--sp-3))` (phone only), so a focused
+`scroll-padding-bottom: calc(var(--bottom-bar-h) + var(--palette-bar-h, 0px) + var(--sp-3))`
+(phone only), so a focused
 field or a scrolled-to anchor stops above it. The palette panel's sticky Apply / Cancel bar
-is a second bottom layer that this padding does not count.
+is a second bottom layer: while it is shown, `PalettePanel` publishes its measured height as
+`--palette-bar-h` on the root, and the phone scroll padding adds it.
 
 **Sticky bars.** A bar that stays in view while content scrolls under it always has an opaque
 surface in the colour of what it sits on (`paper` on the page, `card` in a dialog) and a 1px
