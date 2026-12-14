@@ -1,6 +1,6 @@
 <script lang="ts">
 	import AppMark from '#lib/components/AppMark.svelte';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { authClient } from '#lib/auth-client.ts';
 	import type { PageProps } from './$types';
@@ -26,13 +26,14 @@
 			error = res.error.message ?? 'Sign in failed';
 			return;
 		}
-		// Read the target before invalidating: the reload re-runs this page's load, which
-		// redirects (signed in) and replaces `data`, so reading it afterwards gave undefined.
+		// One navigation: goto re-runs every load (`invalidateAll`), so the root layout reads the new
+		// session and the page never shows signed-out data. A separate invalidateAll() first would
+		// re-run this page's load, which redirects once signed in, and goto would then navigate a
+		// second time to the same place. The target is read from `data` before it can be replaced.
 		const dest = data.redirectTo ?? resolve('/(app)');
-		await invalidateAll();
 		// redirectTo is validated server-side (same-origin relative path only)
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		await goto(dest);
+		await goto(dest, { invalidateAll: true });
 	}
 
 	async function sso() {

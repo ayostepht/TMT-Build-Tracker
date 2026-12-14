@@ -403,6 +403,25 @@
 		setFocus(to);
 		cards[to].focus();
 	}
+
+	// The Apply / Cancel bar is a second fixed layer above the build's bottom tab bar on phones. Publish
+	// its real height as --palette-bar-h on the root so the phone scroll padding (app.css, "phone shell")
+	// keeps scrolled-to and focused targets above both bars. Follows wrapping, text size and safe area;
+	// removed when the bar goes away or the panel unmounts.
+	let barEl = $state<HTMLElement | null>(null);
+	$effect(() => {
+		const el = barEl;
+		if (!el) return;
+		const root = document.documentElement;
+		const publish = () => root.style.setProperty('--palette-bar-h', `${el.offsetHeight}px`);
+		publish();
+		const ro = new ResizeObserver(publish);
+		ro.observe(el);
+		return () => {
+			ro.disconnect();
+			root.style.removeProperty('--palette-bar-h');
+		};
+	});
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -694,7 +713,13 @@
 	{/if}
 
 	{#if preview}
-		<div class="pbar" role="region" aria-label="Palette preview" data-testid="palette-bar">
+		<div
+			class="pbar"
+			bind:this={barEl}
+			role="region"
+			aria-label="Palette preview"
+			data-testid="palette-bar"
+		>
 			<div class="binfo">
 				<p class="bt" role="status">
 					<span class="muted small">Previewing</span>

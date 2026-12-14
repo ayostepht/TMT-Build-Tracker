@@ -75,8 +75,9 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v <HOST_REPO>:/src
 ## Running e2e (all machines)
 
 - From the repo root, always `--reporter=line` (the html reporter hangs on failure).
-- One e2e run at a time per machine (shared port 4173, `build/`, `data/e2e`). Take the lock
-  on `node_modules/.e2e.lock` in the repo: on the Mac
+- One e2e run at a time per checkout (shared port 4173, `build/`, `data/e2e`). Take the lock
+  on `node_modules/.e2e.lock` in the repo (it is per worktree, so runs in different worktrees
+  need distinct `E2E_PORT` values or one machine-wide lock, see Worktrees): on the Mac
   `flock node_modules/.e2e.lock npx playwright test e2e/<spec>.spec.ts --reporter=line`;
   on Unraid as above. Without `flock`, the orchestrator must not run two e2e-running agents
   at once.
@@ -285,10 +286,11 @@ request.
   `npm run check`: `tsconfig.json` extends `$app/tsconfig`, which resolves through the
   symlink to the other checkout's `.svelte-kit` and gives hundreds of false `./$types`
   errors (seen 2026-11-13). Gate a worktree only with its own `npm ci`.
-- E2E: each worktree has its own `node_modules/.e2e.lock`, so use one machine-wide lock
-  file for Playwright and builds while several worktrees are active (for example
-  `flock /tmp/tmt-e2e.lock`), and give each worktree its own port from 5173-5199 if the
-  Playwright config allows it; otherwise run e2e one worktree at a time under that lock.
+- E2E: each worktree has its own `node_modules/.e2e.lock`, `build/` and `data/e2e`, so that
+  lock does not serialize runs in different worktrees. The only machine-wide resource is the
+  port (`E2E_PORT`, default 4173; the config never reuses a running server, so a second run on
+  the same port fails). Give each worktree running e2e at the same time its own `E2E_PORT`
+  (from 5173-5199), or take one machine-wide lock (for example `flock /tmp/tmt-e2e.lock`).
 - The preview (`npm run preview:demo`) builds the checkout it is started from: start it
   from the worktree under review.
 - Remove the worktree after its pull request is merged or closed:

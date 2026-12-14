@@ -1569,7 +1569,11 @@ label.field input[type='file'] {
    0 on desktop, on phones without a build bar and while the build tab bar is absent). Anything that
    is fixed or sticky to the bottom on a phone should sit at `bottom: var(--bottom-bar-h)`.
    The bar is `nav.tabs[data-bottom]` (TabBar.svelte), fixed at z-index 20: dialogs and overlays
-   (z-index 50+) cover it. */
+   (z-index 50+) cover it.
+   --palette-bar-h (set on the root by PalettePanel.svelte while its sticky Apply / Cancel bar is
+   shown, measured with a ResizeObserver, removed with the bar): the bar's real height. It is the
+   second bottom layer, sitting at `bottom: var(--bottom-bar-h)`, and only the phone scroll padding
+   below adds it, so desktop is unchanged. */
 :root {
 	--bottom-bar-h: 0px;
 }
@@ -1577,8 +1581,8 @@ label.field input[type='file'] {
 	:root:has(nav.tabs[data-bottom]) {
 		--bottom-bar-h: calc(56px + env(safe-area-inset-bottom, 0px));
 		/* Keep scrolled-to targets (scrollIntoView, #anchors, keyboard focus, find) above the bar.
-		   Only while the bar is present, so desktop and bar-less phone pages keep the default. */
-		scroll-padding-bottom: calc(var(--bottom-bar-h) + var(--sp-3));
+		   Also clears the palette Apply / Cancel bar while it is shown. Only while the bar is present, so desktop and bar-less phone pages keep the default. */
+		scroll-padding-bottom: calc(var(--bottom-bar-h) + var(--palette-bar-h, 0px) + var(--sp-3));
 	}
 }
 

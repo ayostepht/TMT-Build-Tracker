@@ -2,7 +2,6 @@ import { newClientContext } from './fixtures';
 import {
 	expect,
 	type Browser,
-	type Frame,
 	type BrowserContext,
 	type Locator,
 	type Page
@@ -27,28 +26,18 @@ export async function signUp(page: Page, name: string, email: string, redirect?:
 	await page.getByLabel('Name').fill(name);
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel(/^Password/).fill(PASSWORD);
-	// Without an invite redirect the signup page navigates twice: invalidateAll() re-runs its load, which
-	// redirects to the personal workspace (the URL matches /teams/ from then on), and its own goto('/')
-	// follows and lands on the same URL. A page.goto issued in between is interrupted by that second
-	// navigation in WebKit, so wait for both to commit before returning.
-	let workspaceNavigations = 0;
-	const bothNavigations = new Promise<void>((resolve) => {
-		const onNavigated = (frame: Frame) => {
-			if (frame !== page.mainFrame() || !/\/teams\//.test(frame.url())) return;
-			workspaceNavigations += 1;
-			if (workspaceNavigations === 2) {
-				page.off('framenavigated', onNavigated);
-				resolve();
-			}
-		};
-		if (!redirect) page.on('framenavigated', onNavigated);
-		else resolve();
-	});
+	// The page ends in one client-side navigation (goto with invalidateAll). Wait for it to arrive and
+	// for the app to go quiet, without counting navigations: a page.goto issued while the page is still
+	// finishing that navigation is interrupted in WebKit. A redirect target may be any page, so there
+	// the signed-in workspace page is not assumed.
 	await page.getByRole('button', { name: 'Create account' }).click();
-	if (!redirect) {
+	if (redirect) {
+		await expect(page).not.toHaveURL(/\/signup(\?|$)/);
+	} else {
 		await expect(page).toHaveURL(/\/teams\//);
-		await bothNavigations;
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	}
+	await settled(page);
 }
 
 /** Creates a chapter from the create-a-chapter page (reached from the account menu). */

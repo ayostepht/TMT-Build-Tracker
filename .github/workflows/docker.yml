@@ -24,10 +24,10 @@ name: docker
 # four `e2e-shard (N/4)` check runs and the `e2e-webkit` check run from GitHub Actions on that
 # head succeeded. In every other case (direct push, differing tree, missing or failed shards, API
 # error, any doubt, a pull request that ran before the WebKit job existed) the shards
-# run and `image` waits for them as on main. CI_FULL unset still means no e2e on pull requests
+# run and `image` waits for them and for the WebKit job as on main. CI_FULL unset still means no e2e on pull requests
 # and no edge image. Pushes to main, `v*` tags and manual runs with publish still need `test`
-# and every e2e shard green before `image` runs (the `e2e-webkit` job is gated by the `e2e`
-# summary, which is a required check on pull requests, not by `image`).
+# every e2e shard and the `e2e-webkit` job green before `image` runs (`image` checks their results
+# itself and does not rely on the `e2e` summary, which is a required check on pull requests).
 # Image tags: `latest`, `X.Y.Z` and `X.Y` only for a release tag `vX.Y.Z` (no `-` in it); a
 # pre-release tag (`vX.Y.Z-rc.1`) publishes only its full version; `edge` is the `edge` branch
 # (push to edge, or a manual run from edge); a push to main publishes `sha-<short>` only;
@@ -408,22 +408,23 @@ jobs:
           cache-from: type=gha
 
   image:
-    # Never on pull requests. Needs `test` green. Where e2e is due, every shard must be green: an
-    # explicit result check, because a skipped, failed or cancelled shard job must never let it
-    # run (and `!cancelled()` is needed so the job is evaluated at all when the shards are
-    # skipped). The one exception is a push to edge whose tree `changes` proved to have passed
-    # the shards on its pull request (edge_proven == 'true', which needs CI_FULL=true); if the
-    # proof fails the shards run and must succeed like everywhere else. CI_FULL unset keeps edge
-    # pushes at `test` only (no proof, shards skipped, no image). Tags, main and manual runs keep
-    # the gate: shards must have succeeded (so with CI_FULL unset a push to main skips it).
-    needs: [changes, test, e2e-shard]
+    # Never on pull requests. Needs `test` green. Where e2e is due, every shard and the
+    # `e2e-webkit` job must be green: an explicit result check, because a skipped, failed or
+    # cancelled job must never let it run (and `!cancelled()` is needed so the job is evaluated at
+    # all when they are skipped). The one exception is a push to edge whose tree `changes` proved
+    # to have passed the shards and the WebKit job on its pull request (edge_proven == 'true',
+    # which needs CI_FULL=true); there both are skipped. If the proof fails they run and must
+    # succeed like everywhere else. CI_FULL unset keeps edge pushes at `test` only (no proof,
+    # shards and WebKit skipped, no image). Tags, main and manual runs keep the gate: shards and
+    # WebKit must have succeeded (so with CI_FULL unset a push to main skips it).
+    needs: [changes, test, e2e-shard, e2e-webkit]
     if: >-
       ${{ !cancelled()
       && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
       && needs.changes.result == 'success'
       && needs.test.result == 'success'
-      && ((github.event_name == 'push' && github.ref == 'refs/heads/edge' && needs.changes.outputs.edge_proven == 'true' && needs.e2e-shard.result == 'skipped')
-      || needs.e2e-shard.result == 'success') }}
+      && ((github.event_name == 'push' && github.ref == 'refs/heads/edge' && needs.changes.outputs.edge_proven == 'true' && needs.e2e-shard.result == 'skipped' && needs.e2e-webkit.result == 'skipped')
+      || (needs.e2e-shard.result == 'success' && needs.e2e-webkit.result == 'success')) }}
     runs-on: ubuntu-latest
     # A normal build takes under 5 minutes. The arm64 half runs under QEMU and has hung until the
     # job was cancelled (hours); failing in 20 minutes lets "Re-run failed jobs" retry quickly.
