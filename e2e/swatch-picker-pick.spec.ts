@@ -87,9 +87,12 @@ test('phone: a failed save puts the slot back and says so', async ({ page }) => 
 	await target.scrollIntoViewIfNeeded();
 	expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
 	await target.tap();
-	await expect(page.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeAttached();
-	// Also next to the picker, in view without scrolling, and not covering the swatch just tapped.
+	// Shown and announced once, at the picker: it is the only alert and there is no page banner.
 	const err = page.getByTestId('picker-error');
+	await expect(err).toHaveAttribute('role', 'alert');
+	await expect(page.getByRole('alert')).toHaveCount(1);
+	await expect(page.locator('.banner.bad:not([data-testid="picker-error"])')).toHaveCount(0);
+	// In view without scrolling, and not covering the swatch just tapped.
 	await expect(err).toBeInViewport({ ratio: 1 });
 	await expect(err).toContainText('429');
 	const eb = (await err.boundingBox())!;
@@ -147,6 +150,9 @@ test('phone: a refused pick scrolls the tapped swatch below the pinned sentence'
 	await tapped.tap();
 	const err = page.getByTestId('picker-error');
 	await expect(err).toHaveText(sentence);
+	await expect(err).toHaveAttribute('role', 'alert');
+	await expect(page.getByRole('alert').filter({ hasText: sentence })).toHaveCount(1);
+	await expect(page.locator('.banner.bad:not([data-testid="picker-error"])')).toHaveCount(0);
 	await expect(err).toBeInViewport({ ratio: 1 });
 	await expect
 		.poll(async () => {

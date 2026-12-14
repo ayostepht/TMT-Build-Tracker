@@ -1242,7 +1242,7 @@ export function updateFilament(
 		if (set.material !== undefined && set.material !== current.material) {
 			const msg = slotMaterialClashMessage(
 				slotMaterialClashes(view.allParts, effectivePartRoles(view), [
-					{ ...current, material: set.material }
+					{ ...current, name: set.name ?? current.name, material: set.material }
 				])
 			);
 			if (msg) bad(msg);

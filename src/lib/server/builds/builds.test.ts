@@ -232,6 +232,19 @@ describe('mutations', () => {
 		expect(err).toBeInstanceOf(ApiError);
 		expect((err as ApiError).status).toBe(400);
 		expect((err as ApiError).message).toMatch(/cannot take .* needs PETG/);
+		// a material-only request names the slot's current filament
+		expect((err as ApiError).message.startsWith(`${slot().name} (TPU 95A) cannot take `)).toBe(
+			true
+		);
+		// a pick that also sends a name names the filament being picked
+		try {
+			updateFilament(db, id, 'editor', 'primary', { name: 'Bendy', material: 'TPU 95A' });
+			err = undefined;
+		} catch (e) {
+			err = e;
+		}
+		expect((err as ApiError).status).toBe(400);
+		expect((err as ApiError).message.startsWith('Bendy (TPU 95A) cannot take ')).toBe(true);
 		expect(slot().material).toBe('PETG');
 		expect(db.select().from(activity).where(eq(activity.buildId, id)).all()).toHaveLength(n);
 		// same material family, a name change and a hex change all pass

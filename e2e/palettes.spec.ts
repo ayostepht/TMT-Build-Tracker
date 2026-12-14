@@ -506,7 +506,10 @@ test('a refused palette apply keeps the preview and the Apply bar and says why i
 	await bar(page).getByRole('button', { name: 'Apply' }).click();
 	const err = bar(page).getByTestId('palette-error');
 	await expect(err).toHaveText(CLASH);
+	// Shown and announced once, in the bar: that element is the only alert and there is no page banner.
+	await expect(err).toHaveAttribute('role', 'alert');
 	await expect(page.getByRole('alert').filter({ hasText: CLASH })).toHaveCount(1);
+	await expect(page.locator('.banner.bad')).toHaveCount(0);
 	// Nothing was applied: the preview and the bar stay, no "Applied" toast, filaments as saved.
 	await expect(bar(page).getByRole('button', { name: 'Apply' })).toBeVisible();
 	await expect(page.getByTestId('preview-banner')).toContainText('Fire Truck');
@@ -517,6 +520,32 @@ test('a refused palette apply keeps the preview and the Apply bar and says why i
 	await bar(page).getByRole('button', { name: 'Cancel' }).click();
 	await expect(page.getByTestId('palette-error')).toHaveCount(0);
 	await expect(bar(page)).toHaveCount(0);
+});
+
+test('an unrelated failed save on the Design tab still raises the page banner', async ({
+	page
+}) => {
+	const { buildId } = await ownerWithBuild(page, 'palbanner');
+	await page.goto(`/builds/${buildId}/design`);
+	await page.waitForLoadState('networkidle');
+	await page.getByRole('tab', { name: 'Parts' }).click();
+	// A part move saves through the design PATCH; the server's own 400 answer is served here.
+	const SENTENCE = 'Only owners and editors can change the design.';
+	await page.route(`**/api/builds/${buildId}/design`, (route) =>
+		route.request().method() === 'PATCH'
+			? route.fulfill({
+					status: 400,
+					contentType: 'application/json',
+					body: JSON.stringify({ error: SENTENCE })
+				})
+			: route.continue()
+	);
+	await page.locator('[data-testid="part-row"][data-slug="wing-left"]').click();
+	await page.getByTestId('part-sheet').locator('button[data-role="primary"]').click();
+	const banner = page.locator('.banner.bad');
+	await expect(banner).toHaveText(SENTENCE);
+	await expect(banner).toHaveAttribute('role', 'alert');
+	await expect(page.getByRole('alert').filter({ hasText: SENTENCE })).toHaveCount(1);
 });
 
 test('a refused palette Undo says why in a toast, not again in the page banner', async ({
@@ -541,8 +570,10 @@ test('a refused palette Undo says why in a toast, not again in the page banner',
 			: route.continue()
 	);
 	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.locator('.toast').filter({ hasText: CLASH })).toBeVisible();
 	await expect(page.getByRole('status').filter({ hasText: CLASH })).toBeVisible();
-	await expect(page.getByRole('alert').filter({ hasText: CLASH })).toHaveCount(0);
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await expect(page.locator('.banner.bad')).toHaveCount(0);
 	expect(await savedFilaments(page, buildId)).toBe(applied);
 });
 
