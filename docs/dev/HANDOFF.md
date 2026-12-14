@@ -191,12 +191,12 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
    and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
 
-2. **Test copy: r101 = `edge` d8cb488** (2026-12-14 02:44 UTC, `deploy-test` hook, no
-   migration, journal 11; rollback: restore `tmt-backup-pre-20261214-024438-d8cb488.db` and
-   pin the r100 digest `sha256:bd08e7e4cb4e…`). One batched deploy of the cleanup round
-   (#277, #278). The maintainer checked r100 (2026-12-13: "Test copy looks good"), which
-   covers r94 to r100; r101 is not checked yet. No merge freeze. Nothing is waiting to be
-   deployed.
+2. **Test copy: r102 = `edge` 90d6bcc** (2026-12-14 05:35 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261214-053459-90d6bcc.db` and
+   pin the r101 digest `sha256:0f720e1b08e1…`). One batched deploy of the second cleanup
+   round (#280, #281). The maintainer checked r100 (2026-12-13: "Test copy looks good"),
+   which covers r94 to r100; r101 (#277, #278) and r102 are not checked yet. No merge
+   freeze. Nothing is waiting to be deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
    "Conventions"), with rendered prototypes before any large UI change is implemented.
@@ -281,16 +281,26 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
        shards run `--project=chromium`; the header of `.github/main-exclude.txt` matches
        what the promote workflow accepts. `signUp` in `e2e/helpers.ts` waits for both
        navigations of the sign-up page (WebKit interrupted a `goto` issued between them).
-     - Open from the round, not started: the sign-up page navigates twice to the
-       workspace, and `signUp` now expects exactly two navigations, so the page and the
-       helper change together [app-shell, e2e-playwright]; `image` does not wait for
-       `e2e-webkit` on a tag or manual run [release-pwa]; the palette panel's sticky
-       Apply / Cancel bar is a second bottom layer the scroll padding does not count
-       [design-studio-ui]; the Settings tab in `TabBar.svelte` draws its gear as a text
-       glyph [app-shell]; the Account page opens with the user's name alone, a visible
-       label is a choice for the maintainer; the e2e lock file is per worktree, so runs in
-       different worktrees need distinct `E2E_PORT` values (worth a line in
-       `dev-environments.md`).
+   - **Done: the second cleanup round** (maintainer, 2026-12-14: "Go ahead and complete the
+     remaining list"), two facilitator threads, both settled, on the test copy as r102:
+     - **#280** (64b81a7): sign-up and sign-in end in one
+       `goto(dest, { invalidateAll: true })`, and `signUp` in `e2e/helpers.ts` waits for
+       the destination, its heading and the settled signal, not for a number of
+       navigations; `image` also needs `e2e-webkit`; `PalettePanel` publishes
+       `--palette-bar-h` and the phone scroll padding adds it; the Settings tab draws a
+       `settings` icon on desktop and on the phone bar; `dev-environments.md` says that
+       parallel worktrees need their own `E2E_PORT`.
+     - **#281** (90d6bcc): `safeRedirect` in `server/teams.ts` uses the same rule as the
+       hosted edition (a same-origin relative path: one leading slash, no backslash, no
+       control character), with unit tests in `server/teams.test.ts`. It is not in a
+       release yet: a 0.11.1 is suggested to the maintainer.
+     - Open, not started: a small follow-up on redirect handling (three low-severity
+       hardening points from the security review; the details are with the coordinator
+       and the maintainer, not in the repository) [app-shell], to be mirrored in the hosted
+       edition on the maintainer's word; a visible label on the Account page is a choice
+       for the maintainer; `dev-environments.md` still says "one e2e run at a time per
+       machine" in a few sections; the gear path is written in both `Icon.svelte` and
+       `TabBar.svelte`'s `ICONS` map.
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information
      (file, notes, guide pages) out of the expanded part row into a pop-up, piece tick boxes

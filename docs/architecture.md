@@ -1011,7 +1011,12 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   same `arrangement.stale` flag Files uses (real builds, with a printer, editors).
   Anything fixed to the bottom on phones uses `bottom: var(--bottom-bar-h)`. The same
   block sets the root `scroll-padding-bottom` (#278), so another bottom layer must be added
-  there.
+  there: `PalettePanel` publishes its Apply / Cancel bar's height as `--palette-bar-h` on
+  the root (a `ResizeObserver`, removed with the bar) and the padding adds it (#280).
+  Sign-up and sign-in end in a single `goto(dest, { invalidateAll: true })` (#280).
+  `safeRedirect` in `server/teams.ts` is the single validator for `?redirect=` on `/login`
+  and `/signup`; the pages use only the validated `data.redirectTo` for `goto` and the
+  Better Auth callback URLs (#281).
 - In-app confirmations: `createAsk()` (`client/ask.svelte.ts`) + `AskDialog.svelte`, wrapping
   the shared `design/share/Dialog.svelte`. No browser `confirm()` remains. `Dialog` takes
   `danger` (initial focus on the first `[data-cancel]`; `createAsk().ask(msg, { danger })`

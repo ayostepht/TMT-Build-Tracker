@@ -7,6 +7,13 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r102** (published `edge` 90d6bcc, digest `sha256:89e67f242507…2b38fe1b53`, 2026-12-14 05:35 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261214-053459-90d6bcc.db`, health ok): #280 and #281, one batched
+  deploy. Sign-up and sign-in navigate once; the Settings tab gear is a line icon; a
+  palette scrolled into view on a phone stops above the Apply / Cancel bar; stricter
+  validation of the post-sign-in redirect path; CI: `image` also waits for the WebKit job.
+  Not yet checked by the maintainer.
 - **r101** (published `edge` d8cb488, digest `sha256:0f720e1b08e1…dbd743fda1`, 2026-12-14 02:44 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261214-024438-d8cb488.db`, health ok): #277 and #278, one batched

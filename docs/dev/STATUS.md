@@ -65,6 +65,11 @@ done. Keep it under ~150 lines.
    is present, the stats scale test without millisecond limits. CI: an `e2e-webkit` job
    runs the `webkit` project (7 tests of `plan-drag.spec.ts`); `e2e` summarises the four
    Chromium shards and WebKit.
+   **Cleanup round 2 (#280, #281, r102, not in a release):** sign-up and sign-in navigate
+   once; the `image` job also waits for `e2e-webkit`; the palette Apply / Cancel bar counts
+   in the phone scroll padding (`--palette-bar-h`); the Settings tab gear is an icon; the
+   post-sign-in redirect path accepts only a same-origin relative path, the same rule as
+   the hosted edition (unit tests in `src/lib/server/teams.test.ts`).
    ****0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
    0dba506; release pull request #218); tag `v0.10.1`, created by the maintainer from the
    release form. `latest`, `0.10.1` and `0.10` share digest `sha256:6a65e6d1f793…` (amd64 and
