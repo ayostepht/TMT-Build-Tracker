@@ -1,6 +1,6 @@
 # Orchestrator handoff
 
-_Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
+_Updated 2026-12-14. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable facts go to
 `docs/dev/STATUS.md`._
 
 ## Rules in force right now
@@ -188,15 +188,27 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
-   and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
+1. **Release 0.12.0 is prepared and waits for the maintainer** (asked for on 2026-12-14:
+   "prep 0.11.1"; the number was left to the coordinator, and it is 0.12.0 because it
+   carries migration 0010 and the design refresh). Release pull request #284 is merged
+   (`edge` 692280f: version, changelog section, frozen fixture `fixtures/v0.12.0/`). The
+   promote workflow ran for exactly that commit (branch `promote/692280f`) and its pull
+   request into `main` is **#286**, both required checks green on 78e2240. Left: the
+   maintainer checks r103, merges #286 with a merge commit and creates tag `v0.12.0` on
+   `main` (release form, Target `main`); then confirm that `latest`, `0.12.0` and `0.12`
+   share one digest and write the release into STATUS item 0. The published release is
+   still 0.11.0 (tag `v0.11.0` on `main` 846c215).
 
-2. **Test copy: r102 = `edge` 90d6bcc** (2026-12-14 05:35 UTC, `deploy-test` hook, no
-   migration, journal 11; rollback: restore `tmt-backup-pre-20261214-053459-90d6bcc.db` and
-   pin the r101 digest `sha256:0f720e1b08e1…`). One batched deploy of the second cleanup
-   round (#280, #281). The maintainer checked r100 (2026-12-13: "Test copy looks good"),
-   which covers r94 to r100; r101 (#277, #278) and r102 are not checked yet. No merge
-   freeze. Nothing is waiting to be deployed.
+2. **Test copy: r103 = `edge` 692280f, the 0.12.0 release commit** (2026-12-14 07:05 UTC,
+   `deploy-test` hook, no migration, journal 11; rollback: restore
+   `tmt-backup-pre-20261214-070515-692280f.db` and pin the r102 digest
+   `sha256:89e67f242507…`). Deployed on its own so the release can be checked as it will
+   ship. It holds #283 on top of r102. The maintainer checked r100 (2026-12-13: "Test copy
+   looks good"); r101 (#277, #278), r102 (#280, #281) and r103 are not checked yet.
+   **Waiting to be deployed, on purpose:** `edge` is ahead of the test copy by #285, #287
+   and #288 (the overnight work below, not part of 0.12.0). The maintainer agreed
+   (2026-12-14) that it merges after the release commit and stays off the test copy until
+   they have said that the release build passes; then deploy `edge` as one batch (r104).
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
    "Conventions"), with rendered prototypes before any large UI change is implemented.
@@ -294,13 +306,37 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
        hosted edition (a same-origin relative path: one leading slash, no backslash, no
        control character), with unit tests in `server/teams.test.ts`. It is not in a
        release yet: a 0.11.1 is suggested to the maintainer.
-     - Open, not started: a small follow-up on redirect handling (three low-severity
-       hardening points from the security review; the details are with the coordinator
-       and the maintainer, not in the repository) [app-shell], to be mirrored in the hosted
-       edition on the maintainer's word; a visible label on the Account page is a choice
-       for the maintainer; `dev-environments.md` still says "one e2e run at a time per
-       machine" in a few sections; the gear path is written in both `Icon.svelte` and
-       `TabBar.svelte`'s `ICONS` map.
+     - **#283** (f866ef6, r103): the redirect-handling follow-up (maintainer, 2026-12-14:
+       "address the low severity points"): `safeRedirect` returns a normalised,
+       percent-encoded path or `null`, and invite links encode the invitation id. The
+       Account page keeps no visible label (maintainer, 2026-12-14: "all good on no
+       label").
+   - **Done, not deployed: the overnight work** (maintainer, 2026-12-14: "Go ahead with all
+     but 7"; item 7, dependency updates, waits until 0.12.0 is tagged), three facilitator
+     threads, all settled:
+     - **#285** (11e3e71): `stopModelQueue` joins the shutdown sequence (a running STEP
+       conversion is ended and marked failed with "Interrupted by a server restart"); e2e
+       for drafts with pieces and for multi-piece parts on plates that print more than
+       once (`draft-pieces`, `multi-run-plate-pieces`); the e2e concurrency rule is written
+       once in `dev-environments.md`; the gear path lives only in `Icon.svelte`.
+     - **#288** (fdc95e7): every Print tab control offers 44 × 44 px on a phone, guarded by
+       `e2e/print-touch-targets.spec.ts` (a plate head that shows the "parts without
+       weight" flag is about 25 px taller on touch screens); two jobs linked to one plate
+       show the unlogged notice once (`unloggedNoticeOwners` in `printers/status.ts`).
+     - **#287** (e2f9efe): a palette or single-filament change is refused when a part on
+       that colour cannot take the new material (`slotMaterialClashes` in
+       `domain/design.ts`, called by `updateFilament` and at the end of
+       `updateBuildDesign`); the palette Undo activity records the lock slots it removes;
+       Design tab refusals are shown once at their own place (`design/local-act.ts`); the
+       two swatch picker follow-ups of #98. `DesignWorkspace` re-measures its desktop
+       height when the page body resizes: worth a look on the test copy.
+     - Open from the overnight work, not started: a full apply of a saved design
+       (`replaceColors`) can still leave a part on a colour it does not accept
+       [build-state]; the notice for a job not yet linked and the linked job's notice for
+       the same plate can show together [printers]; the `.ph-plan` hit band on coarse
+       pointers above 760 px [plates-3mf]; a two-printer e2e for the notice needs a second
+       simulated printer in the helpers [e2e-playwright]; the same weight flag on the Now
+       card was not measured.
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information
      (file, notes, guide pages) out of the expanded part row into a pop-up, piece tick boxes
@@ -312,10 +348,22 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
      used but undefined in `landing/LandingBoard.svelte` and `landing/NextUpCard.svelte`;
      `PlanAgenda` asks for font weight 800 without a font file; `--scrim-strong` is unused.
 
-4. **Hosted:** the live site runs `main` c808d08 (twenty-first deploy, 2026-12-11, planner
-   live, migration 0005; the maintainer's signed-in checks passed). Nothing waits to be pulled.
-   Not ported there: #248, #250, #251, #253, #256 (features start self-hosted; ports on the
-   maintainer's word).
+4. **Hosted:** the live site runs `main` c808d08 (twenty-first deploy, 2026-12-11).
+   **Ports are running** (maintainer, 2026-12-14: "identify and spin up appropriate threads
+   to work on any needed porting to hosted. They can merge but do not ping unraid to update
+   so I can verify first"): the coordinator merges them into hosted `main` and writes **no
+   READY block** until the maintainer asks. Each merge publishes `latest`, which the live
+   site would pick up at its next pull for any reason. Plan, in four pull requests there:
+   G1 server and planner follow-ups (#248 to #251, #253): **merged** as hosted #106; G3
+   stand-in parts (#274 and the stand-in part of #278): **merged** as hosted #107; G2
+   planner manual moves (#256, migration `0006`, two nullable columns): running in the
+   thread "Hosted port G2: move plates by hand in the planner"; G4 design refresh (#261 to
+   #272 and the rest of #278 and #280): starts after G2 merges. A fifth small port carries
+   #283 (the same three points apply there). Coordinator's decisions for the ports: G2
+   ignores the rows saved by "Accept plan" and never deletes them (hosted forbids deleting
+   user rows without a yes); G4 leaves the hosted-only screens as they are after a
+   removed-style check; no WebKit job in hosted CI. Hosted's own HANDOFF and STATUS are
+   updated when no hosted code pull request is in flight.
 
 5. **Closed choices** (maintainer, 2026-12-13: "Whatever you and the designer think"): the
    planner's kept defaults stay as they are; the unweighed hint stays off the phone header
@@ -378,11 +426,9 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Follow-ups
 
-- From #98: the pinned refusal line can cover the swatch just tapped when it sat directly
-  under the stage; a refused "My filaments" pick does not reset the detail row (STATUS,
-  design studio).
 - From #93: one piece print per part at a time; a "×5" piece counts as one piece for the
-  share; no e2e for drafts or multi-piece parts on multi-run plates. One test of
+  share (both untested; drafts and multi-piece parts on multi-run plates have e2e since
+  #285). One test of
   `print-some-pieces-printer.spec.ts` failed twice while two agents ran builds and e2e in
   the same checkout and passed in every clean run and in CI; no cause captured. In a cloud
   session container (2026-11-23) "A stopped job that is not logged…" failed every time, on

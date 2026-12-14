@@ -7,6 +7,11 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r103** (published `edge` 692280f, digest `sha256:aec500cc4dd0…5a56dbc64c`, 2026-12-14 07:05 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261214-070515-692280f.db`, health ok): the 0.12.0 release commit, deployed
+  on its own: #283 (the redirect path is normalised before use, invite links encode the id)
+  and #284 (version 0.12.0, changelog, frozen fixture). Not yet checked by the maintainer.
 - **r102** (published `edge` 90d6bcc, digest `sha256:89e67f242507…2b38fe1b53`, 2026-12-14 05:35 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261214-053459-90d6bcc.db`, health ok): #280 and #281, one batched
