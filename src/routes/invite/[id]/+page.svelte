@@ -5,7 +5,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const back = $derived(encodeURIComponent(`/invite/${data.invitation.id}`));
+	const back = $derived(encodeURIComponent(`/invite/${encodeURIComponent(data.invitation.id)}`));
 </script>
 
 <svelte:head><title>Join {data.invitation.team} · TMT Build Tracker</title></svelte:head>
