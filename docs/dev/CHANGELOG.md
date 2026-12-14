@@ -7,6 +7,14 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r104** (published `edge` e2f9efe, digest `sha256:9df01d5499bb…e12f8ac2f5`, 2026-12-14 16:55 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261214-165522-e2f9efe.db`, health ok): #285, #287 and #288, one batched
+  deploy after the maintainer said r103 passes. The model-conversion queue stops with the
+  server; every Print tab control is a full touch target on a phone and the unlogged-print
+  notice shows once per plate; a filament change that parts on the colour cannot use is
+  refused with one sentence. Checked by the maintainer the same day ("104 passes"), who
+  also confirmed r101 to r103. 0.12.0 was released the same day from r103's commit.
 - **r103** (published `edge` 692280f, digest `sha256:aec500cc4dd0…5a56dbc64c`, 2026-12-14 07:05 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261214-070515-692280f.db`, health ok): the 0.12.0 release commit, deployed
