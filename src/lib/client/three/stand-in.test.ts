@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreTranslation, effectiveSlug, sameStandIns } from './stand-in.ts';
+import { centreTranslation, effectiveSlug, isMeshHidden, sameStandIns } from './stand-in.ts';
 
 const box = (min: [number, number, number], max: [number, number, number]) => ({ min, max });
 
@@ -8,6 +8,15 @@ describe('stand-in helpers', () => {
 		const m = new Map([['cushion-base', 'bucket-seat']]);
 		expect(effectiveSlug(m, 'cushion-base')).toBe('bucket-seat');
 		expect(effectiveSlug(m, 'footrest')).toBe('footrest');
+	});
+	it('keeps a stand-in shape drawn when its owner is not printing, hides a plain hidden part', () => {
+		const m = new Map([['cushion-base', 'bucket-seat']]);
+		// "bucket-seat" is not printing, so it is in the hidden set; its borrowed shape still shows.
+		const hidden = new Set(['bucket-seat', 'cushion-base', 'sling']);
+		expect(isMeshHidden(m, hidden, 'cushion-base')).toBe(false);
+		expect(isMeshHidden(m, hidden, 'sling')).toBe(true);
+		expect(isMeshHidden(m, hidden, 'footrest')).toBe(false);
+		expect(isMeshHidden(new Map(), hidden, 'cushion-base')).toBe(true);
 	});
 	it('compares maps by content', () => {
 		expect(sameStandIns(new Map([['a', 'b']]), new Map([['a', 'b']]))).toBe(true);

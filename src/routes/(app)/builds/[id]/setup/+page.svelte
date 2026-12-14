@@ -177,10 +177,10 @@
 <section class="wizard stack" data-testid="setup-wizard">
 	<header class="wh">
 		<div>
-			<div class="kicker">
-				{isDone ? 'Setup' : `Setup · step ${step} of 5${isSpoolman ? ' · Spoolman' : ''}`}
-			</div>
 			<h1>{ctx.view.build.name}</h1>
+			<p class="muted">
+				{isDone ? 'Setup' : `Setup · step ${step} of 5${isSpoolman ? ' · Spoolman' : ''}`}
+			</p>
 		</div>
 		<button
 			type="button"

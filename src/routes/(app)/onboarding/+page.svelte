@@ -9,7 +9,6 @@
 <svelte:head><title>Chapters · TMT Build Tracker</title></svelte:head>
 
 <section class="stack narrow">
-	<div class="kicker">Chapters</div>
 	<h1>Build with others</h1>
 	<p class="muted">
 		A chapter is a group of makers who share builds, progress and filament. Your own builds stay in

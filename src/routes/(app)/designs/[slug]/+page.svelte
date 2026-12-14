@@ -169,10 +169,9 @@
 	>
 	<div class="top">
 		<div class="titles">
-			<div class="kicker">{d.templateName}</div>
 			<h1>{d.name}</h1>
 			<p class="muted">
-				{d.authorName ? `By ${d.authorName}` : 'Included with the kit'} · {d.isPublic
+				{d.templateName} · {d.authorName ? `By ${d.authorName}` : 'Included with the kit'} · {d.isPublic
 					? 'public'
 					: 'private'}
 			</p>
@@ -504,7 +503,6 @@
 			align-items: center;
 			border-bottom: 1px solid var(--line);
 		}
-		.top .kicker,
 		.top p {
 			display: none;
 		}

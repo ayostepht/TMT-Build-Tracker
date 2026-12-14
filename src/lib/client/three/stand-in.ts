@@ -9,6 +9,20 @@ export function effectiveSlug(standIns: ReadonlyMap<string, string>, slug: strin
 	return standIns.get(slug) ?? slug;
 }
 
+/**
+ * Whether the mesh of `slug` is hidden. A stand-in shape (a key of `standIns`) is never hidden by its
+ * owner's membership in `hidden`: that is how a replacing part the build marks as not printing (and so
+ * lists as hidden) still has the replaced shapes drawn, so the chair looks complete. The owner is a
+ * model-less part, so hiding it never hid a mesh of its own. Every other mesh follows its own slug.
+ */
+export function isMeshHidden(
+	standIns: ReadonlyMap<string, string>,
+	hidden: ReadonlySet<string>,
+	slug: string
+): boolean {
+	return standIns.has(slug) ? false : hidden.has(slug);
+}
+
 /** Same map content, regardless of key order (cheap change detection for the viewer prop). */
 export function sameStandIns(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>) {
 	if (a.size !== b.size) return false;

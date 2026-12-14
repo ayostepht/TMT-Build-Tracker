@@ -13,7 +13,8 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Changed
 
-- **3D chair.** An option part without a 3D model (such as the foaming bucket seat) is shown as the parts it replaces instead of a gap.
+- **3D chair.** An option part without a 3D model (such as the foaming bucket seat) is shown as the parts it replaces instead of a gap. The shape stays in the chair when you mark that part "Not printing"; tapping it still opens the part, with "Bring back".
+- **Headings and small controls, tidied.** Pages open with their heading alone: the small captions above headings are gone, and the chapter role, template name and setup step sit in the line under the heading. The sign-in and legal pages open with the app mark and name. The reset, edit and delete buttons in the color tools use the same line icons as the rest of the app, and the link-to-build and link-to-plate selects on the Printers page match the other form fields.
 - **Kit admin placement.** Place a replacing part where the parts it replaces sit with one button.
 - **Icons and flat blocks.** One set of line icons for close, remove, chevrons and ticks; the print-log confirmation and sent-to-printer blocks are flat.
 - **Kit admin.** Kits and their MakeGood files are shown as compact lines, and part placement is a single flat editor.
@@ -26,6 +27,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Fixed
 
+- On a phone, moving to a field or button with the keyboard, or jumping to a place on the page, no longer leaves it hidden under the bottom tab bar of a build.
 - The Stats tab updates right away after a new build, a deleted account, a Spoolman stock refresh or link, and a renamed member; before, these could take up to 5 seconds to show.
 
 ## [0.11.0] - 2026-12-09

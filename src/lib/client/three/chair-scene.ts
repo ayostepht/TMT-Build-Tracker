@@ -22,7 +22,7 @@ import { keepBodiesIndex, PART_CLIPS } from '#lib/domain/part-clips.ts';
 import { fitDistance, fitDistanceBox } from './fit.ts';
 import { isTap, resolvePick } from './picking.ts';
 import { buildBuckle, buildCaster, buildRibbon } from './standins.ts';
-import { centreTranslation, effectiveSlug, sameStandIns } from './stand-in.ts';
+import { centreTranslation, effectiveSlug, isMeshHidden, sameStandIns } from './stand-in.ts';
 
 export interface Libs {
 	THREE: typeof T;
@@ -435,7 +435,7 @@ export class ChairScene {
 		const pick: T.Mesh[] = [];
 		for (const [slug, list] of this.instances) {
 			const eff = effectiveSlug(this.standIns, slug);
-			const hidden = this.hidden.has(eff);
+			const hidden = isMeshHidden(this.standIns, this.hidden, slug);
 			const isSel = this.selected === eff;
 			const dimmed = this.dim && this.selected !== null && !isSel;
 			for (const inst of list) {
@@ -741,7 +741,7 @@ export class ChairScene {
 		for (const [s, list] of this.instances) {
 			const eff = effectiveSlug(this.standIns, s);
 			if (slug && eff !== slug) continue;
-			if (!slug && this.hidden.has(eff)) continue;
+			if (!slug && isMeshHidden(this.standIns, this.hidden, s)) continue;
 			for (const inst of list) for (const m of inst.meshes) box.expandByObject(m);
 		}
 		if (box.isEmpty() && !slug) box.setFromObject(this.hardware);

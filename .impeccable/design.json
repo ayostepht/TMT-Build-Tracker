@@ -313,7 +313,7 @@
 			},
 			"label": {
 				"displayName": "Label",
-				"purpose": ".kicker: small uppercase caption above a heading or group."
+				"purpose": ".sect-h: small uppercase heading of a group inside a panel. Pages open with the heading alone; sign-in and legal cards open with the .brand-lockup (app mark and name)."
 			},
 			"mono": {
 				"displayName": "Mono",

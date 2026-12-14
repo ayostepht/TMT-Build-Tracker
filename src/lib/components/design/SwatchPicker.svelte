@@ -709,14 +709,14 @@
 										class="ico"
 										aria-label="Edit {myNameOf(f)}"
 										title="Edit"
-										onclick={() => openForm(f)}>✎</button
+										onclick={() => openForm(f)}><Icon name="edit" size={18} /></button
 									>
 									<button
 										type="button"
 										class="ico"
 										aria-label="Delete {myNameOf(f)}"
 										title="Delete"
-										onclick={() => (confirmId = f.id)}>🗑</button
+										onclick={() => (confirmId = f.id)}><Icon name="trash" size={18} /></button
 									>
 								{/if}
 							</li>
@@ -1200,6 +1200,9 @@
 		height: 28px;
 	}
 	.ico {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		width: 44px;
 		height: 44px;
 		flex: none;

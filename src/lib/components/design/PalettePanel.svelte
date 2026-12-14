@@ -530,7 +530,6 @@
 			{#if variations}
 				<div class="genbody" data-testid="generator">
 					<div class="yours" role="group" aria-label="Your colors">
-						<span class="kicker">Your colors</span>
 						<div class="ptiles">
 							{#each FILL_ORDER as s (s)}
 								{@const hexv = locked[s]}
@@ -584,7 +583,8 @@
 											disabled={!cur || cur === hexv}
 											aria-label="Use current {SLOT_LABEL[s]} filament color"
 											title={cur ? `Lock to this build's ${cur}` : 'This build has no such slot'}
-											onclick={() => cur && lockSlot(s, cur)}>↺</button
+											onclick={() => cur && lockSlot(s, cur)}
+											><Icon name="reset" size={18} /></button
 										>
 										<button
 											type="button"
@@ -1049,9 +1049,6 @@
 	.yours {
 		display: grid;
 		gap: var(--sp-3);
-	}
-	.yours .kicker {
-		margin: 0;
 	}
 	.ptiles {
 		display: grid;

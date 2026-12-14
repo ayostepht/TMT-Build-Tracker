@@ -345,9 +345,12 @@ iOS zooms the page when a focused field is smaller.
 - **Body** (400, 15px, line-height 1.45): everything else. 14px (`--fs-md`) for buttons,
   hints (`.muted`), banners and list text; 13px (`--fs-sm`) for field labels, badges, metadata
   and small buttons.
-- **Label** (`.kicker`: 600, 12px, line-height 1, 0.08em, uppercase, muted): the small
-  caption above a heading or group. `.sect-h` is a second label style (15px display face,
-  uppercase, 0.05em, muted).
+- **Label** (`.sect-h`: 15px display face, uppercase, 0.05em, muted): the small heading of a
+  group inside a panel. There is no caption above a page or panel title: a page opens with its
+  heading, and what a caption used to carry (the chapter role, the template name, the step of
+  the setup) sits in the muted sub line under it. The sign-in, sign-up, invite, reset and legal
+  cards open with the brand lock-up instead (`.brand-lockup`: the app mark and the name, 18px
+  display face, 700, 0.02em, `ink`).
 - **Mono** (400, 13px, line-height 1.3): file names in a `code` chip on paper, and small
   technical values.
 - **State** (`.ds-state`: 600, 13px, line-height 1.3, in the status colour): the word of a
@@ -417,7 +420,10 @@ sticky tab row under it (Overview, Design, Print, Files, Finish, Activity, Stats
 and, on the Print tab, a sticky toolbar under that. Phone: one row (brand, chapter selector,
 menu button) with everything else in a panel; the build's tabs move to a fixed bottom bar
 (56px plus the safe area, icons over 12px labels). `--bottom-bar-h` tells anything fixed to
-the bottom how much room the bar takes.
+the bottom how much room the bar takes. While that bar is present the root also sets
+`scroll-padding-bottom: calc(var(--bottom-bar-h) + var(--sp-3))` (phone only), so a focused
+field or a scrolled-to anchor stops above it. The palette panel's sticky Apply / Cancel bar
+is a second bottom layer that this padding does not count.
 
 **Sticky bars.** A bar that stays in view while content scrolls under it always has an opaque
 surface in the colour of what it sits on (`paper` on the page, `card` in a dialog) and a 1px
@@ -517,7 +523,7 @@ fills, full width under the build header and 56px wide next to a plate's "Printi
 Icons are few and drawn as lines: 24px viewBox, stroke 1.8, round caps and joins,
 `currentColor`. `src/lib/components/Icon.svelte` holds the shared set (`layers`, `clock`,
 `nozzle`, `bed`, `chamber`, `chevron`, `chevron-left`, `chevron-down`, `chevron-up`, `check`,
-`more`, `pin`, `camera`, `close`); a new glyph is added there as a path. An icon is
+`more`, `pin`, `camera`, `close`, `reset`, `edit`, `trash`); a new glyph is added there as a path. An icon is
 decoration (`aria-hidden`) unless it is given a `label`. The phone tab bar and the menu
 button draw their own SVGs in the same style. There is no icon library.
 
@@ -533,10 +539,9 @@ part of the button pattern, the italic "i" of `InfoTip`, `×` as a multiplicatio
 
 - Some components write radii as literals (1, 2, 3, 4, 5, 7, 8, 10 and 999px) or give a token
   a wrong fallback (`var(--r-md, 8px)` on the help page, though `--r-md` is 6px).
-- One text glyph is still used as an icon: `↺` on the "use current filament color" button of
-  `src/lib/components/design/PalettePanel.svelte`, because the set has no such icon yet. The
-  "!" tag on a swatch that palettes never pick (`src/lib/components/design/SwatchPicker.svelte`)
-  is a character too. Two disclosures draw their caret as a rotated CSS border instead of the
+- Two text glyphs are still used as icons: the gear before "Settings" on the build tab bar
+  (`src/lib/components/TabBar.svelte`) and the "!" tag on a swatch that palettes never pick
+  (`src/lib/components/design/SwatchPicker.svelte`). Two disclosures draw their caret as a rotated CSS border instead of the
   `chevron` icon (`src/lib/components/PlanPrinters.svelte`,
   `src/lib/components/PrinterPrefsEditor.svelte`).
 - Some notice boxes still mark themselves with a 4px coloured left edge
@@ -834,10 +839,6 @@ pictures on a fixed dark stage.
   `src/routes/(app)/builds/[id]/setup/+page.svelte`). The Design tab's panels (colors, parts,
   options, palettes, custom parts, save a copy) and the kit admin pages have moved theirs
   behind tips.
-- **Captions above headings remain.** The `.kicker` label sits above the title on 19 pages
-  and panels (the auth pages, Builds, Designs, Studio, Help, About, Account, the setup page,
-  the chapter pages, the palette panel's "Your colors"); the Print tab, the Printers page and
-  the kit admin pages open with the heading alone.
 - **Two clickable pills.** `.pill-link` and `a.ds-badge` / `button.ds-badge` do the same job
   with slightly different padding; both are in current use (about 20 and 90 mentions).
 - **Two card names.** `.card` and `.ds-card` are one definition; markup mixes them, and
@@ -848,13 +849,15 @@ pictures on a fixed dark stage.
   `.nc-editbtn`, `.ph-plan`).
 - **Field styling is repeated.** The same border, radius and fill are written out for
   `label.field input`, `.form-grid`, `.fil-edit`, `.logform`, `.spools`, `.slicer-in`,
-  `.tog select`, `.chapter select`, `.detail select`, and in components (`.nc-edit`,
-  `.ptb-tog select`, and `.sel select` in `src/lib/components/JobLinkControl.svelte`), with
-  paddings from 4 to 10px and both paper and card fills. Textareas are styled per component.
+  `.chapter select`, `.detail select`, and in components (`.nc-edit`, `.ptb-tog select`, and
+  `.sel select` in `src/lib/components/PrinterJobLink.svelte`), with paddings from 4 to 10px
+  and both paper and card fills. The two selects of `src/lib/components/JobLinkControl.svelte`
+  use the shared `label.field` look. Textareas are styled per component.
 - **`.btn` is defined in three places** in `src/app.css` (base, states, touch sizes), so its
   full behaviour is not readable in one spot.
 - **Historical section names.** The global rules that had lost their markup (the old part
-  row, `.toolbar`, `.group`, `.more`, `.pbtn` and five `.now-*` rules) are gone from
+  row, `.toolbar`, `.group`, `.more`, `.pbtn`, five `.now-*` rules, `.rows`, `.tog`, `.psub`,
+  `.settings` and `.kicker`) are gone from
   `src/app.css`; the section names in the file are still the old ones ("build page",
   "groups", "now printing").
 - **One switch.** A single `role="switch"` exists (`FilamentOnHand`); elsewhere on/off is a
