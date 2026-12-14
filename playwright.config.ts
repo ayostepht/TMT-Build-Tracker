@@ -1,4 +1,5 @@
-import { defineConfig, devices } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { defineConfig, devices, webkit } from '@playwright/test';
 
 const PORT = Number(process.env.E2E_PORT ?? 4173);
 const DB_DIR = 'data/e2e';
@@ -11,6 +12,18 @@ const DB_DIR = 'data/e2e';
 const APP_DIR = `${DB_DIR}/app`;
 // E2E_BASE_URL points the suite at an already running instance (for example the Docker image).
 const EXTERNAL = process.env.E2E_BASE_URL;
+// WebKit runs only the real-mouse drag spec (plan-drag.spec.ts). The project exists only when the WebKit
+// browser is installed (`npx playwright install webkit`); without it the spec runs in Chromium alone, with
+// no failure. CI installs WebKit in its own job and runs `--project=webkit`; the Chromium shards run
+// `--project=chromium`. Naming a project that does not exist makes Playwright exit 1, so that job cannot
+// pass with zero tests.
+const HAS_WEBKIT = (() => {
+	try {
+		return existsSync(webkit.executablePath());
+	} catch {
+		return false;
+	}
+})();
 
 // The app runs in production mode against a fresh SQLite file per run, over plain
 // http on 127.0.0.1 with PUBLIC_URL unset, which is the "open it by LAN IP" case.
@@ -27,7 +40,18 @@ export default defineConfig({
 		baseURL: EXTERNAL ?? `http://127.0.0.1:${PORT}`,
 		trace: 'retain-on-failure'
 	},
-	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+	projects: [
+		{ name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+		...(HAS_WEBKIT
+			? [
+					{
+						name: 'webkit',
+						testMatch: /plan-drag\.spec\.ts/,
+						use: { ...devices['Desktop Safari'] }
+					}
+				]
+			: [])
+	],
 	webServer: EXTERNAL
 		? undefined
 		: {

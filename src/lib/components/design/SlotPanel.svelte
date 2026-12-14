@@ -7,6 +7,7 @@
 	import RemoveColorDialog from './RemoveColorDialog.svelte';
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
 	import SpoolmanSlotLine from '#lib/components/SpoolmanSlotLine.svelte';
+	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 
@@ -18,7 +19,8 @@
 		onfilter,
 		onedit,
 		onadd,
-		announce
+		announce,
+		help
 	}: {
 		view: BuildView;
 		stats: FilamentStat[];
@@ -31,6 +33,8 @@
 		onadd?: () => void;
 		/** Spoken confirmation for screen readers. */
 		announce?: (msg: string) => void;
+		/** Info tip beside the heading (the parent owns the wording). */
+		help?: Snippet;
 	} = $props();
 
 	const ctx = getBuildCtx();
@@ -86,7 +90,10 @@
 
 <section class="slots" aria-label="Filament slots">
 	<div class="slot-head">
-		<h2>Colors</h2>
+		<div class="slot-title">
+			<h2>Colors</h2>
+			{@render help?.()}
+		</div>
 		<span class="muted" data-testid="design-total">
 			{fmt(totalG)} g in {view.filaments.length} slots{shortCount ? `, ${shortCount} short` : ''}
 		</span>
@@ -201,6 +208,11 @@
 		align-items: baseline;
 		gap: var(--sp-4);
 		flex-wrap: wrap;
+	}
+	.slot-title {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-3);
 	}
 	h2 {
 		margin: 0;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	MAX_MEMO_ENTRIES,
+	MAX_MEMO_PER_WORKSPACE,
 	TtlMemo,
 	planUnitsCacheSize,
 	workspacePlanUnitsCached
@@ -58,6 +59,37 @@ describe('TtlMemo', () => {
 		m.clear();
 		expect(m.size).toBe(0);
 		expect(MAX_MEMO_ENTRIES).toBe(200);
+	});
+});
+
+describe('TtlMemo per-workspace cap', () => {
+	it('one workspace past its cap evicts only its own oldest entries', () => {
+		const m = new TtlMemo<number>(10_000, 100, 3);
+		m.set('o2\u0001a', 1, 1);
+		m.set('o2\u0001b', 2, 1);
+		for (let i = 0; i < 10; i++) m.set(`o1\u0001${i}`, i, 2 + i);
+		expect(m.get('o2\u0001a', 20)).toBe(1);
+		expect(m.get('o2\u0001b', 20)).toBe(2);
+		expect(m.get('o1\u00019', 20)).toBe(9);
+		expect(m.get('o1\u00018', 20)).toBe(8);
+		expect(m.get('o1\u00017', 20)).toBe(7);
+		expect(m.get('o1\u00016', 20)).toBeUndefined();
+		expect(m.size).toBe(5);
+	});
+
+	it('re-setting a key in a full workspace keeps the others, and the global cap still holds', () => {
+		const m = new TtlMemo<number>(10_000, 6, 3);
+		for (const k of ['a', 'b', 'c']) m.set(`o1\u0001${k}`, 1, 1);
+		m.set('o1\u0001a', 2, 2);
+		expect(m.size).toBe(3);
+		expect(m.get('o1\u0001b', 3)).toBe(1);
+		for (let o = 2; o < 6; o++) for (const k of ['a', 'b', 'c']) m.set(`o${o}\u0001${k}`, 1, 3 + o);
+		expect(m.size).toBeLessThanOrEqual(6);
+		expect(m.get('o5\u0001c', 20)).toBe(1);
+	});
+
+	it('the shared memo is capped per workspace below the global cap', () => {
+		expect(MAX_MEMO_PER_WORKSPACE).toBeLessThan(MAX_MEMO_ENTRIES);
 	});
 });
 

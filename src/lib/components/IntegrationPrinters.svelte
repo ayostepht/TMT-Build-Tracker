@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { removePrinter, updatePrinter } from '#lib/client/api.ts';
 	import { createAsk } from '#lib/client/ask.svelte.ts';
 	import type { PrinterStore } from '#lib/client/printer-store.svelte.ts';
@@ -13,6 +14,7 @@
 	import { ISSUES_URL } from '#lib/printers/setup-steps.ts';
 	import type { PrinterPublic } from '#lib/printers/status.ts';
 	import AskDialog from './AskDialog.svelte';
+	import InfoTip from './InfoTip.svelte';
 	import PrinterForm from './PrinterForm.svelte';
 
 	/**
@@ -101,7 +103,14 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <section class="ig-sec" data-testid="integrations-printers" aria-labelledby="ig-printers-h">
 	<div class="ig-head">
-		<h2 id="ig-printers-h">Printers</h2>
+		<div class="ig-title">
+			<h2 id="ig-printers-h">Printers</h2>
+			<InfoTip label="About printers">
+				Connect a printer to see its live progress next to your builds, or add one that is not
+				connected to note which printer a print used. Status is read-only: this app never starts,
+				stops or moves a printer.
+			</InfoTip>
+		</div>
 		{#if canEdit && mode.m === 'list'}
 			<button
 				class="btn primary"
@@ -111,11 +120,6 @@
 			>
 		{/if}
 	</div>
-	<p class="muted ig-lead">
-		Connect a printer to see its live progress next to your builds, or add one that is not connected
-		to note which printer a print used. Status is read-only: this app never starts, stops or moves a
-		printer.
-	</p>
 	{#if error}<div class="error ig-err" role="alert">{error}</div>{/if}
 	{#if store.error}<div class="error ig-err" role="alert">{store.error}</div>{/if}
 
@@ -154,7 +158,7 @@
 									{#if e.experimental}<span class="ig-tag" data-testid="experimental-tag"
 											>{EXPERIMENTAL_TAG}</span
 										>{/if}
-									<span class="ig-chev" aria-hidden="true">›</span>
+									<span class="ig-chev" aria-hidden="true"><Icon name="chevron" size={16} /></span>
 									{#if !e.available && e.unavailableReason}
 										<span class="ig-why" data-testid="option-unavailable"
 											>{e.unavailableReason}</span
@@ -265,8 +269,10 @@
 	.ig-head h3 {
 		margin: 0;
 	}
-	.ig-lead {
-		margin: 0;
+	.ig-title {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-2);
 	}
 	.ig-err {
 		white-space: normal;
@@ -350,8 +356,15 @@
 	.ig-chev {
 		grid-area: chev;
 		color: var(--muted);
-		font-size: 1.4em;
-		line-height: 1;
+		align-self: center;
+		/* As wide as the old text chevron (about 6px) so the description column keeps its width; the
+		   16px icon is centred on it and overflows into the row padding (its path is only 4px wide). */
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 6px;
+		height: 16px;
+		line-height: 0;
 	}
 	.ig-why {
 		grid-column: 1 / -1;

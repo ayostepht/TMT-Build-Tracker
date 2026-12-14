@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -176,10 +177,10 @@
 <section class="wizard stack" data-testid="setup-wizard">
 	<header class="wh">
 		<div>
-			<div class="kicker">
-				{isDone ? 'Setup' : `Setup · step ${step} of 5${isSpoolman ? ' · Spoolman' : ''}`}
-			</div>
 			<h1>{ctx.view.build.name}</h1>
+			<p class="muted">
+				{isDone ? 'Setup' : `Setup · step ${step} of 5${isSpoolman ? ' · Spoolman' : ''}`}
+			</p>
 		</div>
 		<button
 			type="button"
@@ -202,7 +203,9 @@
 					data-testid="setup-step-{s.n}"
 					onclick={() => go(s.n)}
 				>
-					<span class="no" aria-hidden="true">{state === 'done' ? '✓' : s.n}</span>
+					<span class="no" aria-hidden="true"
+						>{#if state === 'done'}<Icon name="check" size={14} />{:else}{s.n}{/if}</span
+					>
 					<span class="lb">{s.label}</span>
 				</button>
 			</li>

@@ -10,6 +10,7 @@ import { isObj } from '#lib/domain/guards.ts';
 import { isPreLinkRun } from '#lib/domain/spoolman.ts';
 import { ApiError, buildAccess } from '../access';
 import { mutateBuild } from '../builds/actions';
+import { noteWorkspaceChange } from '../events';
 import { loadBuildView } from '../builds/view';
 import type { Db } from '../db';
 import { buildFilaments, spoolmanCache } from '../db/schema';
@@ -426,9 +427,12 @@ export async function backfillFilamentIds(
 	const slot = (role: string) =>
 		and(eq(buildFilaments.buildId, buildId), eq(buildFilaments.roleKey, role));
 	const now = stampAt;
+	// Writes slot links without an activity row or build event, so tell the Stats cache.
 	for (const r of rows)
-		if (r.spoolmanFilamentId != null && r.spoolmanLinkedAt == null)
+		if (r.spoolmanFilamentId != null && r.spoolmanLinkedAt == null) {
 			db.update(buildFilaments).set({ spoolmanLinkedAt: now }).where(slot(r.roleKey)).run();
+			noteWorkspaceChange();
+		}
 	for (const r of rows) {
 		if (r.spoolmanSpoolId == null || r.spoolmanFilamentId != null) continue;
 		try {
@@ -438,6 +442,7 @@ export async function backfillFilamentIds(
 					.set({ spoolmanFilamentId: fid, spoolmanLinkedAt: now })
 					.where(slot(r.roleKey))
 					.run();
+			if (fid != null) noteWorkspaceChange();
 		} catch (e) {
 			return spoolmanError(e).message;
 		}

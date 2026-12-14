@@ -1,10 +1,12 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { getBuildCtx } from './build-context.svelte.ts';
 	import type { PlanLive } from './plan-live.svelte.ts';
 	import PlanBuildOrder from './PlanBuildOrder.svelte';
 	import PlanCalendar from './PlanCalendar.svelte';
 	import PlanNotPlanned from './PlanNotPlanned.svelte';
 	import PlanPrinters from './PlanPrinters.svelte';
+	import { prefOptions } from './plan-prefs.ts';
 	import PlanUsualHours from './PlanUsualHours.svelte';
 	import PlanWaiting from './PlanWaiting.svelte';
 	import { hoursSummary } from './plan-calendar.ts';
@@ -122,22 +124,18 @@
 		<p class="pst-counts" data-testid="plan-settings-counts">
 			{#if waitPlates}<button
 					type="button"
-					class="pst-count"
+					class="ds-badge ds-badge--sm ds-badge--warn"
 					data-testid="count-filament"
 					onclick={() => show('filament')}
 					>{waitPlates} {waitPlates === 1 ? 'plate' : 'plates'} waiting for filament</button
-				>{/if}{#if cantCount}{#if waitPlates}
-					·
-				{/if}<button
+				>{/if}{#if cantCount}<button
 					type="button"
-					class="pst-count"
+					class="ds-badge ds-badge--sm ds-badge--warn"
 					data-testid="count-cant"
 					onclick={() => show('notplanned')}>{cantCount} can't be planned</button
-				>{/if}{#if beyondCount}{#if waitPlates || cantCount}
-					·
-				{/if}<button
+				>{/if}{#if beyondCount}<button
 					type="button"
-					class="pst-count"
+					class="ds-badge ds-badge--sm ds-badge--warn"
 					data-testid="count-beyond"
 					onclick={() => show('notplanned')}>{beyondCount} too far out</button
 				>{/if}
@@ -156,17 +154,16 @@
 	{#if open}
 		<header class="ds-modal__head pst-head">
 			<h2 id="{uid}-t">Plan settings</h2>
-			<button class="pst-x" type="button" aria-label="Close" onclick={() => (open = false)}
-				>×</button
+			<button class="pst-x ds-hit" type="button" aria-label="Close" onclick={() => (open = false)}
+				><Icon name="close" size={22} /></button
 			>
 		</header>
 		<div class="ds-modal__body pst-body">
-			<div class="pst-tabs" role="tablist" aria-label="Plan settings">
+			<div class="pst-tabs ds-seg ds-seg--sm" role="tablist" aria-label="Plan settings">
 				{#each TABS as t (t.id)}
 					<button
 						type="button"
 						role="tab"
-						class="pst-tab"
 						id="{uid}-tab-{t.id}"
 						aria-selected={tab === t.id}
 						aria-controls="{uid}-panel"
@@ -193,17 +190,15 @@
 			>
 				{#if tab === 'hours'}
 					{#if canEdit}
-						<div class="pst-sub" role="group" aria-label="Hours">
+						<div class="pst-sub ds-seg ds-seg--sm" role="group" aria-label="Hours">
 							<button
 								type="button"
-								class="pst-subtab"
 								aria-pressed={sub === 'week'}
 								data-testid="ps-hours-week"
 								onclick={() => (sub = 'week')}>This week</button
 							>
 							<button
 								type="button"
-								class="pst-subtab"
 								aria-pressed={sub === 'usual'}
 								data-testid="ps-hours-usual"
 								onclick={() => (sub = 'usual')}>Usual hours</button
@@ -250,8 +245,25 @@
 							print that wastes the least time waiting for someone, and prefers the printer that
 							prints a plate fastest. When the workspace has other active builds they share the
 							printers: the first build goes first and the others fill the gaps. It does not know
-							about failed prints or spool swaps, or who is tending which printer. Pin a plate to a
-							printer to hold it there.
+							about failed prints or spool swaps, or who is tending which printer. There is nothing
+							to accept: the plan simply follows what is left to print and changes as prints finish
+							early or late.
+						</p>
+						<p>
+							You can change it by hand. Drag a plate on the timeline to another printer or another
+							place in a printer's queue (or open it and use "Print this next", "Move to…" or "Swap
+							with…", which also work on a phone). A plate you move is pinned there and the rest of
+							the plan flows around it; "Unpin" lets the plan decide again. A swap trades two plates
+							of the same filament color and about the same time, so the loaded filament stays. A
+							move that breaks a rule (a plate too big for the bed, TPU on a printer that does not
+							print it) is refused with the reason; one that only deserves a look asks you to
+							confirm.
+						</p>
+						<p>
+							Under Printers you can tell the plan what each printer prefers ("Prefer TPU on this
+							one"): materials, colors, color slots or parts. It is a preference, not a rule: the
+							plan favors that printer for a matching plate, but uses another one when it would
+							finish the plate more than four hours sooner, and the plate's details say why.
 						</p>
 						<p>
 							It does know about filament. As it places prints it keeps a running total of the grams
@@ -273,6 +285,7 @@
 						{canEdit}
 						viewerTz={tz}
 						{printersHref}
+						prefOptions={prefOptions(live.units, ctx.view)}
 						onsaved={reload}
 					/>
 				{/if}
@@ -329,6 +342,9 @@
 		font-size: var(--fs-xl);
 	}
 	.pst-x {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		border: 0;
 		background: transparent;
 		color: var(--muted);
@@ -343,14 +359,6 @@
 		min-width: 0;
 		align-content: start;
 	}
-	.pst-tabs {
-		overflow-x: auto;
-		scrollbar-width: thin;
-	}
-	.pst-tabs .pst-tab {
-		flex: 1 0 auto;
-		white-space: nowrap;
-	}
 	.pst-how {
 		display: grid;
 		gap: var(--sp-5);
@@ -362,57 +370,27 @@
 	}
 	.pst-counts {
 		flex: 1 0 100%;
-		margin: 0;
-		font-size: var(--fs-sm);
-		color: var(--muted);
-	}
-	.pst-count {
-		border: 0;
-		padding: var(--sp-2) 0;
-		background: none;
-		color: var(--ink);
-		font: inherit;
-		text-decoration: underline;
-		cursor: pointer;
-		min-height: 32px;
-	}
-	.pst-tabs,
-	.pst-sub {
 		display: flex;
-		gap: var(--sp-2);
-		padding: var(--sp-2);
-		border-radius: var(--r-md);
-		background: var(--accent-soft);
+		flex-wrap: wrap;
+		gap: var(--sp-2) var(--sp-3);
+		margin: 0;
+	}
+	.pst-tabs {
+		overflow-x: auto;
+		scrollbar-width: thin;
+		flex-wrap: nowrap;
+	}
+	.pst-tabs > button {
+		flex: none;
+		white-space: nowrap;
+	}
+	@media (pointer: coarse) {
+		.pst-counts :global(.ds-badge) {
+			min-height: 44px;
+		}
 	}
 	.pst-sub {
-		width: fit-content;
-		max-width: 100%;
 		margin-bottom: var(--sp-5);
-	}
-	.pst-tab,
-	.pst-subtab {
-		white-space: nowrap;
-		flex: 1 1 0;
-		min-height: 44px;
-		padding: 0 var(--sp-5);
-		border: 0;
-		border-radius: var(--r-md);
-		background: transparent;
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
-	}
-	.pst-tab[aria-selected='true'],
-	.pst-subtab[aria-pressed='true'] {
-		background: var(--card);
-		color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
-	}
-	.pst-tab:focus-visible,
-	.pst-subtab:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
 	}
 	.pst-panel {
 		min-width: 0;

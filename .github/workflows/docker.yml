@@ -10,18 +10,24 @@ name: docker
 # (not edge, see below), image on every push to main or edge. Delete the variable to go back.
 # End-to-end suite: the `e2e-shard` job runs it as 4 shards on 4 runners in parallel (each builds
 # and starts its own server on a fresh database, ~12 min each instead of ~40 min in one piece).
-# The job named `e2e` is only a summary of the shards and is the required status check; it
-# succeeds when every shard succeeded (or when no e2e was due), and fails when any shard failed or
-# was cancelled or when change detection failed. Keep that name.
+# The shards run the `chromium` Playwright project only (`--project=chromium`). The small
+# `e2e-webkit` job runs the `webkit` project (the real-mouse drag spec) on its own runner, with its
+# own browser cache key and the system libraries WebKit needs; the shards never install WebKit.
+# The job named `e2e` is only a summary of the shards and the WebKit job and is the required
+# status check; it succeeds when every shard and the WebKit job succeeded (or when no e2e was
+# due), and fails when any of them failed or was cancelled or when change detection failed. Keep
+# that name.
 # No second e2e on edge when it is not needed: the skip is decided per push, by checking the
 # merged pull request's shard results on the same tree (not by trusting branch protection). The
 # `changes` job treats a push to `edge` as already tested only if the commit is the merge commit
 # of a merged pull request into `edge`, that pull request's head has the identical tree, and all
-# four `e2e-shard (N/4)` check runs from GitHub Actions on that head succeeded. In every other
-# case (direct push, differing tree, missing or failed shards, API error, any doubt) the shards
-# run and `image` waits for them as on main. CI_FULL unset still means no e2e on pull requests
+# four `e2e-shard (N/4)` check runs and the `e2e-webkit` check run from GitHub Actions on that
+# head succeeded. In every other case (direct push, differing tree, missing or failed shards, API
+# error, any doubt, a pull request that ran before the WebKit job existed) the shards
+# run and `image` waits for them and for the WebKit job as on main. CI_FULL unset still means no e2e on pull requests
 # and no edge image. Pushes to main, `v*` tags and manual runs with publish still need `test`
-# and every e2e shard green before `image` runs.
+# every e2e shard and the `e2e-webkit` job green before `image` runs (`image` checks their results
+# itself and does not rely on the `e2e` summary, which is a required check on pull requests).
 # Image tags: `latest`, `X.Y.Z` and `X.Y` only for a release tag `vX.Y.Z` (no `-` in it); a
 # pre-release tag (`vX.Y.Z-rc.1`) publishes only its full version; `edge` is the `edge` branch
 # (push to edge, or a manual run from edge); a push to main publishes `sha-<short>` only;
@@ -109,11 +115,11 @@ jobs:
           # was up to date when merged, whatever the merge method), that head contains the edge tip
           # before the merge (pull request runs test the head merged with the base, so the tested
           # tree is only the pushed tree when nothing was missing from the head), and all four `e2e-shard (N/4)`
-          # check runs from GitHub Actions on that head ended in success (the latest run per
+          # check runs and the `e2e-webkit` check run from GitHub Actions on that head ended in success (the latest run per
           # name, and no run of that name still queued or in progress). Reads the API and compares tree ids only; never runs anything from the pull
           # request. Any failure or doubt returns non-zero (the caller then runs the shards).
-          # The shard job names are fixed by the `name:` of the `e2e-shard` job (shard number and /4); renaming
-          # the job breaks this proof (safely: the shards just run on every edge push).
+          # The check names are fixed by the `name:` of the `e2e-shard` job (shard number and /4) and the
+          # `e2e-webkit` job; renaming either breaks this proof (safely: the shards just run on every edge push).
           # `set -e` does not work inside a function called from `if`, so every step exits explicitly.
           edge_push_proven() (
             set -o pipefail
@@ -133,7 +139,8 @@ jobs:
             [ "$behind" = 0 ] || exit 1
             gh api --paginate "repos/${REPO}/commits/${head_sha}/check-runs?per_page=100" --jq '.check_runs[]' \
               | jq -es 'map(select(.app.slug == "github-actions")) as $runs
-                  | all(range(1; 5); . as $n | ($runs | map(select(.name == "e2e-shard (\($n)/4)")) | sort_by(.started_at) | last) as $r | $r != null and $r.conclusion == "success" and ($runs | map(select(.name == "e2e-shard (\($n)/4)" and .conclusion == null)) | length == 0))' \
+                  | ["e2e-shard (1/4)", "e2e-shard (2/4)", "e2e-shard (3/4)", "e2e-shard (4/4)", "e2e-webkit"]
+                  | all(.[]; . as $name | ($runs | map(select(.name == $name)) | sort_by(.started_at) | last) as $r | $r != null and $r.conclusion == "success" and ($runs | map(select(.name == $name and .conclusion == null)) | length == 0))' \
               | grep -qx true || exit 1
           )
           docs_only=false
@@ -175,7 +182,7 @@ jobs:
             if [ "$CI_FULL" != true ]; then
               :
             elif edge_push_proven; then
-              echo "The pull request that produced this commit passed all four e2e shards on the same tree."
+              echo "The pull request that produced this commit passed all four e2e shards and the WebKit job on the same tree."
               edge_proven=true
             else
               echo "Could not prove that this tree already passed e2e; running the shards."
@@ -283,7 +290,8 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - run: npx playwright install chromium
       # `npm run test:e2e` is `playwright test`; arguments after `--` go to it.
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      # Chromium only: the webkit project needs system libraries this job does not install.
+      - run: npm run test:e2e -- --project=chromium --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -293,33 +301,85 @@ jobs:
             test-results/
           retention-days: 7
 
+  # The WebKit drag spec (the `webkit` project in playwright.config.ts, which exists only when the
+  # WebKit binary is installed). Same trigger and same first step as the shards. `--with-deps`
+  # installs the system libraries WebKit needs (the runner does not carry them). Its browser cache
+  # has its own key: the shards' cache (`playwright-<os>-<version>`) must never hold WebKit, or the
+  # shards would find the binary and add the webkit project without its libraries (they also pass
+  # `--project=chromium`). No secrets, read-only permissions, nothing from a fork gains access.
+  e2e-webkit:
+    name: e2e-webkit
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.e2e_wanted != 'false' }}
+    env:
+      KITPACK_DOWNLOAD: 'off'
+    runs-on: ubuntu-latest
+    # One spec plus the build, the browser download and the apt step.
+    timeout-minutes: 20
+    steps:
+      - name: Fail if change detection did not succeed
+        if: ${{ needs.changes.result != 'success' }}
+        run: |
+          echo "::error::The changes job did not succeed (${{ needs.changes.result }}), so this run cannot tell docs-only from code changes."
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-webkit-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      # The apt step of --with-deps runs even when the browser is cached.
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:e2e -- --project=webkit
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-webkit
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   # The required status check (name `e2e`, branch protection on edge and main). Summarises the
-  # shards: green only when every shard succeeded, or when no e2e was due for this run (docs-only
-  # pull request, a push to main without CI_FULL, an edge push proven by its pull request). Red
-  # when `changes` failed, or when e2e was due and any shard failed, was cancelled or did not run.
-  # When the whole run is cancelled (a newer push), this job is cancelled too.
+  # shards and the WebKit job: green only when all of them succeeded, or when no e2e was due for
+  # this run (docs-only pull request, a push to main without CI_FULL, an edge push proven by its
+  # pull request). Red when `changes` failed, or when e2e was due and any shard or the WebKit job
+  # failed, was cancelled or did not run. When the whole run is cancelled (a newer push), this
+  # job is cancelled too.
   e2e:
-    needs: [changes, e2e-shard]
+    needs: [changes, e2e-shard, e2e-webkit]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Summarise the e2e shards
+      - name: Summarise the e2e shards and the WebKit job
         env:
           CHANGES: ${{ needs.changes.result }}
           WANTED: ${{ needs.changes.outputs.e2e_wanted }}
           SHARDS: ${{ needs.e2e-shard.result }}
+          WEBKIT: ${{ needs.e2e-webkit.result }}
         run: |
-          echo "changes=$CHANGES e2e_wanted=$WANTED e2e-shard=$SHARDS"
+          echo "changes=$CHANGES e2e_wanted=$WANTED e2e-shard=$SHARDS e2e-webkit=$WEBKIT"
           if [ "$CHANGES" != success ] || [ -z "$WANTED" ]; then
             echo "::error::The changes job did not succeed ($CHANGES), so this run cannot tell whether e2e was due."
             exit 1
           fi
           if [ "$WANTED" = true ]; then
             [ "$SHARDS" = success ] || { echo "::error::e2e was due and the shards ended as: $SHARDS."; exit 1; }
-            echo "All e2e shards passed."
+            [ "$WEBKIT" = success ] || { echo "::error::e2e was due and the WebKit job ended as: $WEBKIT."; exit 1; }
+            echo "All e2e shards and the WebKit job passed."
           else
             [ "$SHARDS" = skipped ] || { echo "::error::e2e was not due but the shards ended as: $SHARDS."; exit 1; }
+            [ "$WEBKIT" = skipped ] || { echo "::error::e2e was not due but the WebKit job ended as: $WEBKIT."; exit 1; }
             echo "e2e not run for this run (docs-only pull request, CI_FULL unset, or an edge push proven by its pull request)."
           fi
 
@@ -348,22 +408,23 @@ jobs:
           cache-from: type=gha
 
   image:
-    # Never on pull requests. Needs `test` green. Where e2e is due, every shard must be green: an
-    # explicit result check, because a skipped, failed or cancelled shard job must never let it
-    # run (and `!cancelled()` is needed so the job is evaluated at all when the shards are
-    # skipped). The one exception is a push to edge whose tree `changes` proved to have passed
-    # the shards on its pull request (edge_proven == 'true', which needs CI_FULL=true); if the
-    # proof fails the shards run and must succeed like everywhere else. CI_FULL unset keeps edge
-    # pushes at `test` only (no proof, shards skipped, no image). Tags, main and manual runs keep
-    # the gate: shards must have succeeded (so with CI_FULL unset a push to main skips it).
-    needs: [changes, test, e2e-shard]
+    # Never on pull requests. Needs `test` green. Where e2e is due, every shard and the
+    # `e2e-webkit` job must be green: an explicit result check, because a skipped, failed or
+    # cancelled job must never let it run (and `!cancelled()` is needed so the job is evaluated at
+    # all when they are skipped). The one exception is a push to edge whose tree `changes` proved
+    # to have passed the shards and the WebKit job on its pull request (edge_proven == 'true',
+    # which needs CI_FULL=true); there both are skipped. If the proof fails they run and must
+    # succeed like everywhere else. CI_FULL unset keeps edge pushes at `test` only (no proof,
+    # shards and WebKit skipped, no image). Tags, main and manual runs keep the gate: shards and
+    # WebKit must have succeeded (so with CI_FULL unset a push to main skips it).
+    needs: [changes, test, e2e-shard, e2e-webkit]
     if: >-
       ${{ !cancelled()
       && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
       && needs.changes.result == 'success'
       && needs.test.result == 'success'
-      && ((github.event_name == 'push' && github.ref == 'refs/heads/edge' && needs.changes.outputs.edge_proven == 'true' && needs.e2e-shard.result == 'skipped')
-      || needs.e2e-shard.result == 'success') }}
+      && ((github.event_name == 'push' && github.ref == 'refs/heads/edge' && needs.changes.outputs.edge_proven == 'true' && needs.e2e-shard.result == 'skipped' && needs.e2e-webkit.result == 'skipped')
+      || (needs.e2e-shard.result == 'success' && needs.e2e-webkit.result == 'success')) }}
     runs-on: ubuntu-latest
     # A normal build takes under 5 minutes. The arm64 half runs under QEMU and has hung until the
     # job was cancelled (hours); failing in 20 minutes lets "Re-run failed jobs" retry quickly.

@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, ownerWithBuild, uniqueEmail } from './helpers';
+import { invite, joinViaInvite, openFilament, ownerWithBuild, uniqueEmail } from './helpers';
 
 /**
  * #59: Spoolman filaments. A colour slot links to a Spoolman filament; Spare then follows
@@ -54,11 +54,12 @@ async function connect(page: Page, chapterUrl: string) {
 const tileOf = (page: Page, role: string) =>
 	page.locator(`[data-testid="filament-tile"][data-role="${role}"]`);
 
-/** Overview (desktop width, so the rows are open): link the slot to a mock filament by the picker. */
+/** Overview (the row is opened first: Spoolman's line is in the expanded area): link the slot to a mock filament by the picker. */
 async function linkOnOverview(page: Page, buildId: string, role: string, name: string) {
 	await page.goto(`/builds/${buildId}`);
 	await page.waitForLoadState('networkidle');
 	const tile = tileOf(page, role);
+	await openFilament(tile);
 	await tile.getByTestId('spoolman-link').click();
 	await expect(page.getByTestId('spoolman-picker')).toBeVisible();
 	await page.getByTestId('spoolman-filament-option').filter({ hasText: name }).first().click();
@@ -119,6 +120,7 @@ test.describe('Spoolman filaments (#59)', () => {
 		await page.goto(`/builds/${buildId}`);
 		await page.waitForLoadState('networkidle');
 		const tile = tileOf(page, role);
+		await openFilament(tile);
 		await expect(tile.getByTestId('spoolman-line')).toContainText('Not linked to Spoolman');
 		const appSpare = gramsIn(await tile.getByTestId('filament-spare').innerText());
 		await expect(tile.getByTestId('spool-add')).toBeVisible();
@@ -141,6 +143,7 @@ test.describe('Spoolman filaments (#59)', () => {
 		// It survives a reload (it is on the server, not in the page).
 		await page.reload();
 		await page.waitForLoadState('networkidle');
+		await openFilament(tile);
 		await expect(tile.getByTestId('spoolman-stock')).toHaveText('900 g left');
 		await expect(tile.getByTestId('spool-add')).toHaveCount(0);
 		const v = await viewOf(page, buildId);
@@ -170,6 +173,7 @@ test.describe('Spoolman filaments (#59)', () => {
 		mock.spools.get(1)!.used_weight = 300;
 		await page.reload();
 		await page.waitForLoadState('networkidle');
+		await openFilament(tile);
 		await expect(tile.getByTestId('spoolman-stock')).toHaveText('700 g left', { timeout: 5_000 });
 	});
 
@@ -268,6 +272,7 @@ test.describe('Spoolman filaments (#59)', () => {
 
 		await page.goto(`/builds/${buildId}`);
 		await page.waitForLoadState('networkidle');
+		await openFilament(tile);
 		await expect(tile.getByTestId('spoolman-line')).toContainText('Spool #2 in use');
 		await page.goto(`/builds/${buildId}/activity`);
 		await expect(
@@ -314,6 +319,7 @@ test.describe('Spoolman filaments (#59)', () => {
 		// Spare uses what Spoolman says, which the print did not touch.
 		await page.reload();
 		await page.waitForLoadState('networkidle');
+		await openFilament(tile);
 		await expect(tile.getByTestId('spoolman-stock')).toHaveText('750 g left');
 		// No pre-link subtraction is offered either.
 		await expect(tile.getByTestId('spoolman-prelink-note')).toHaveCount(0);
@@ -350,6 +356,7 @@ test.describe('Spoolman filaments (#59)', () => {
 			await v.goto(`/builds/${buildId}`);
 			await v.waitForLoadState('networkidle');
 			const vt = tileOf(v, role);
+			await openFilament(vt);
 			await expect(vt.getByTestId('spoolman-label')).toHaveText('Acme Cobalt Blue');
 			await expect(vt.getByTestId('spoolman-stock')).toHaveText('900 g left');
 			await expect(vt.getByTestId('spoolman-link')).toHaveCount(0);
@@ -441,6 +448,7 @@ test.describe('Spoolman filaments (#59)', () => {
 		// The same link shows on the Overview.
 		await page.goto(`/builds/${buildId}`);
 		await page.waitForLoadState('networkidle');
+		await openFilament(tileOf(page, role));
 		await expect(tileOf(page, role).getByTestId('spoolman-label')).toHaveText('Acme Cobalt Blue');
 	});
 });

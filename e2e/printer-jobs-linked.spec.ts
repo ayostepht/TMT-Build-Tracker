@@ -58,9 +58,16 @@ test('Recent prints lists plate-linked and running jobs; other unlinked prints s
 	const live = page.getByTestId('job-list').getByTestId('job-link');
 	await expect(live).toBeVisible({ timeout: 20_000 });
 	await live.getByTestId('link-plate').selectOption({ index: 1 });
-	await expect(page.getByTestId('job-list').getByRole('link', { name: /^Plate \d+/ })).toBeVisible({
-		timeout: 15_000
-	});
+	const plateLink = page.getByTestId('job-list').getByRole('link', { name: /^Plate \d+/ });
+	await expect(plateLink).toBeVisible({ timeout: 15_000 });
+	// A recent print is one ruled row: file, facts, then the plate as a small button-link and its note.
+	const jobRow = page
+		.getByTestId('job-list')
+		.locator('li')
+		.filter({ has: page.getByRole('link', { name: /^Plate \d+/ }) });
+	await expect(jobRow).toContainText('vase-test.gcode');
+	await expect(plateLink).toHaveClass(/\bbtn\b/);
+	await expect(jobRow.getByRole('button', { name: 'Unlink' })).toBeVisible();
 	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
 
 	// 3. A new running unlinked job beside the linked one.

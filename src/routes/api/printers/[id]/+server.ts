@@ -6,6 +6,7 @@ import {
 	setPrinterSchedule
 } from '#lib/server/org-settings.ts';
 import { getDb } from '#lib/server/db/index.ts';
+import { clearPlanUnitsCache } from '#lib/server/builds/plan-units.ts';
 import { deletePrinter, getPrinter, toPublic, updatePrinter } from '#lib/server/printers/store.ts';
 import { getSupervisor } from '#lib/server/printers/supervisor.ts';
 import { cameraChanged } from '#lib/server/printers/camera-access.ts';
@@ -24,6 +25,7 @@ export const PATCH: RequestHandler = (event) =>
 		const org = orgOf(event.params.id, requireUserId(event));
 		const row = updatePrinter(getDb(), event.params.id, org, await readJson(event));
 		getSupervisor()?.refresh(row.id);
+		clearPlanUnitsCache(org);
 		cameraChanged(row.id);
 		return {
 			printer: toPublic(row, true, getPrinterSchedules(getDb(), org)[row.id] ?? null)
@@ -37,6 +39,7 @@ export const DELETE: RequestHandler = (event) =>
 		deletePrinter(db, event.params.id, org);
 		setPrinterKeptBy(db, org, event.params.id, null); // drop its Spoolman choice
 		setPrinterSchedule(db, org, event.params.id, null); // and its planner schedule
+		clearPlanUnitsCache(org);
 		cameraChanged(event.params.id);
 		getSupervisor()?.remove(event.params.id);
 	});

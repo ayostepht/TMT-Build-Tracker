@@ -1,7 +1,7 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { ownerWithBuild } from './helpers';
-import { chooseStatus, confirmWhere } from './status-helpers';
+import { ownerWithBuild, plateBlock, setGroupBy } from './helpers';
+import { confirmWhere, plateNo as plateNoOf, toPrintPlates } from './status-helpers';
 import type { Page } from '@playwright/test';
 
 /**
@@ -143,7 +143,8 @@ test('Retry after an unlogged cancelled print: logging the old print keeps the p
 		// The plate is still on the printer: in "Now printing", Printing, started when B started.
 		const card = page.getByTestId('now-card').filter({ hasText: `Plate ${plate.number}` });
 		await expect(card).toBeVisible();
-		await expect(card.getByTestId('plate-status')).toHaveAttribute('data-status', 'Printing');
+		// A printer job carries the state itself; the card still offers "Log result" (the parts are Printing).
+		await expect(card.getByTestId('plate-log-result')).toBeVisible();
 		// The Started field shows the start to the minute; it is B's, not A's and not "now".
 		await expect(card.getByLabel('Started')).toHaveValue(await localInput(page, jobB.startedAt!));
 		expect(await localInput(page, jobB.startedAt!)).not.toBe(
@@ -185,16 +186,11 @@ test('Choosing Printing on a printer that already runs the print keeps the print
 		// The maker marks a plate Printing and says it is on that printer.
 		await page.goto(`/builds/${buildId}/print`);
 		await page.waitForLoadState('networkidle');
-		await page.getByLabel('Group by').selectOption('plate');
-		const startable = page
-			.locator('.group-head')
-			.locator('[data-testid="plate-status"][data-status="To print"]');
-		const badge = startable.first();
-		await expect(badge).toBeVisible();
-		const plateNo = Number(
-			/Plate (\d+) status/.exec((await badge.getAttribute('aria-label')) ?? '')![1]
-		);
-		await chooseStatus(badge, 'Printing');
+		await setGroupBy(page, 'plate');
+		const startable = toPrintPlates(page).first();
+		await expect(startable).toBeVisible();
+		const plateNo = Number(await plateNoOf(startable));
+		await plateBlock(page, plateNo).getByTestId('plate-start').click();
 		await confirmWhere(page, 'first');
 
 		// The job is linked and the plate's start is the printer's, not the moment of the click.

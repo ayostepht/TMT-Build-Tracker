@@ -1,13 +1,19 @@
 # Paths that live on the `edge` branch only and are removed when `edge` is promoted to `main`
-# (.github/workflows/promote.yml). One path or glob per line; a directory removes everything
-# under it. Blank lines and lines starting with # are ignored.
+# (.github/workflows/promote.yml). One plain path per line (a file, or a directory, which
+# removes everything under it); no globs. Blank lines and lines starting with # are ignored. The
+# workflow rejects a line that starts with `:`, `-` or `/`, contains `..`, `*`, `?` or `[`, or is
+# `.github`, `src`, `drizzle`, `static`, `scripts` or `e2e` (or a path under one of them), and
+# refuses an empty list.
 #
 # Rule: `main` holds what people who use or contribute to the app need. Agent and maintainer
 # working files stay on `edge`. Never list anything the build, the tests, CI or the Docker
 # image needs.
 
-# Instructions for Claude Code sessions and the maintainer's machine template
+# Instructions, product and design notes for Claude Code sessions and the maintainer's machine template
 CLAUDE.md
+PRODUCT.md
+DESIGN.md
+.impeccable/
 CLAUDE.local.example.md
 .claude/
 

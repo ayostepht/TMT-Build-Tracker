@@ -75,7 +75,7 @@ describe('plan.assign', () => {
 		assignPlanned(db, id, 'owner', { plates: [first], printerId: 'p2' });
 		expect(view(id).plates.find((p) => p.number === first)?.plannedPrinterId).toBe('p2');
 		assignPlanned(db, id, 'owner', { plates: [first], printerId: null });
-		expect(view(id).plates.find((p) => p.number === first)?.plannedPrinterId).toBeUndefined();
+		// no saved pin any more (the plate still shows where the live plan puts it)
 		expect(db.select().from(buildPlatePlans).all()).toHaveLength(0);
 		const kinds = db
 			.select({ k: activity.kind })
@@ -122,11 +122,9 @@ describe('plan.assign', () => {
 		db.insert(buildPlatePlans)
 			.values({ buildId: id, plateSig: 'nope', plateNumber: 1, printerId: 'px' })
 			.run();
-		expect(
-			view(id)
-				.plates.filter((p) => p.plannedPrinterId)
-				.map((p) => p.number)
-		).toEqual([n]);
+		const planned = view(id).plates;
+		expect(planned.find((p) => p.number === n)?.plannedPrinterId).toBe('p1');
+		expect(planned.some((p) => p.plannedPrinterId === 'px')).toBe(false);
 		// the next write prunes both stale rows
 		assignPlanned(db, id, 'owner', { plates: [n], printerId: 'p2' });
 		expect(db.select().from(buildPlatePlans).all()).toHaveLength(1);

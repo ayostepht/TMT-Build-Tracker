@@ -22,3 +22,6 @@ src/lib/server/filaments/catalog.json
 
 # Agent worktrees
 /.claude/worktrees/
+
+# Impeccable design tool local cache
+/.impeccable/hook.cache.json
