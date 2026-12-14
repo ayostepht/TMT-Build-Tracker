@@ -81,6 +81,11 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v <HOST_REPO>:/src
   on Unraid as above. Without `flock`, the orchestrator must not run two e2e-running agents
   at once.
 - Full suite only when asked or before a release.
+- WebKit (the real-mouse drag spec `plan-drag.spec.ts`): `npx playwright install webkit` once,
+  then `flock node_modules/.e2e.lock npm run test:e2e -- --project=webkit --reporter=line`. The
+  `webkit` project exists only when the binary is installed. CI runs the Chromium project in
+  the four `e2e-shard` jobs (`--project=chromium`) and the WebKit project in the `e2e-webkit`
+  job; the `e2e` check summarises all five.
 
 ## Real-file tests (optional, skip when unset)
 
