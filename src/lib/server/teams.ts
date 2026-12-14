@@ -144,15 +144,29 @@ export function pendingInvitationCount(db: Db, email: string): number {
 		.filter((i) => i.email.toLowerCase() === email.toLowerCase()).length;
 }
 
+/** Stand-in origin used only to parse and normalise a redirect path; never a real host. */
+const REDIRECT_BASE = new URL('https://redirect-base.invalid');
+
 /**
- * Accepts a same-origin relative path as a post-login redirect: one leading slash, no
- * backslash, no control character (U+0000-U+001F, U+007F). Anything else returns null.
+ * Accepts a path inside the app as a post-login redirect: one leading slash, no backslash,
+ * no control character (U+0000-U+001F, U+007F). The value is then parsed and returned in its
+ * normalised, percent-encoded form (path, query and hash), which is always plain printable
+ * ASCII and so safe in a Location header. Any other value returns null (the caller falls back
+ * to the default destination).
  */
 export function safeRedirect(v: string | null | undefined): string | null {
 	// eslint-disable-next-line no-control-regex
-	return v && v.startsWith('/') && !v.startsWith('//') && !/[\\\u0000-\u001f\u007f]/.test(v)
-		? v
-		: null;
+	if (!v || !v.startsWith('/') || v.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(v))
+		return null;
+	let url: URL;
+	try {
+		url = new URL(v, REDIRECT_BASE);
+	} catch {
+		return null;
+	}
+	if (url.origin !== REDIRECT_BASE.origin) return null;
+	const out = url.pathname + url.search + url.hash;
+	return /^\/(?!\/)[\x21-\x7e]*$/.test(out) ? out : null;
 }
 
 export function slugify(name: string): string {
