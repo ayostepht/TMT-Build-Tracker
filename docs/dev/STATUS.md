@@ -56,8 +56,15 @@ done. Keep it under ~150 lines.
    **Stand-in parts (#274, r100):** a chosen option part without a 3D model (the foaming
    bucket seat) is drawn as the parts it replaces, in its own colour; display only, nothing
    persisted, nothing server-side reads the map. The kit admin placement editor has "Use the
-   position of …" for a replacing part with its own model. Open: the maintainer's two
-   answers (not printing: gap or shape; mark the borrowed shape or not).
+   position of …" for a replacing part with its own model. The maintainer's answers
+   (2026-12-13): a model-less replacing part keeps its stand-ins when marked "not
+   printing" (#278, r101); the borrowed shape stays unmarked.
+   **Cleanup round (#277, #278, r101, not in a release):** job-link selects on the current
+   field look, `reset` / `edit` / `trash` icons, `.kicker` removed (`.brand-lockup` on the
+   auth and legal cards), root `scroll-padding-bottom` on phones while the bottom tab bar
+   is present, the stats scale test without millisecond limits. CI: an `e2e-webkit` job
+   runs the `webkit` project (7 tests of `plan-drag.spec.ts`); `e2e` summarises the four
+   Chromium shards and WebKit.
    ****0.10.1 released (2026-12-08).** `main` ee0087b (merge commit of #219, promote of `edge`
    0dba506; release pull request #218); tag `v0.10.1`, created by the maintainer from the
    release form. `latest`, `0.10.1` and `0.10` share digest `sha256:6a65e6d1f793…` (amd64 and
@@ -358,7 +365,7 @@ Route each to the agent named in brackets.
   clears the workspace plan cache (a cooldown could follow); Spoolman stock changes and
   supervisor job rows wait for the 5 s cache; a workspace with more than 10 active builds
   shows no planned printer past the cap; the day cards flash briefly on desktop load; WebKit
-  drag e2e does not run in CI (only Chromium is installed); `plan-multi` and
+  drag e2e runs in CI since #277 (`e2e-webkit`); `plan-multi` and
   `plan-partial-plate` specs select the List view by class. Design notes stay in
   `docs/dev/plans/print-planner.md`. Hosted edition: the planner (#232) is live there since
   its twenty-first deploy; #248 to #256 are not ported (on the maintainer's word).
