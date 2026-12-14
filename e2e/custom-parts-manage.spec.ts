@@ -8,7 +8,9 @@ import {
 	ownerWithBuild,
 	signUp,
 	startBuild,
-	uniqueEmail
+	uniqueEmail,
+	plateBlock,
+	setGroupBy
 } from './helpers';
 import { makeProjectThreeMf } from '../src/lib/server/threemf/fixtures';
 import { randomBytes } from 'node:crypto';
@@ -347,10 +349,8 @@ test('Build sheet: name first, unsliced note, typed time and grams, sliced prefi
 	await keepPrintedVisible(page, buildId);
 	await page.goto(`/builds/${buildId}/print`);
 	await page.waitForLoadState('networkidle');
-	await page.getByLabel('Group by').selectOption('plate');
-	await expect(
-		page.locator('.group-head', { has: page.getByText(new RegExp(`^Plate ${plate.number} ·`)) })
-	).toContainText('Activity desk');
+	await setGroupBy(page, 'plate');
+	await expect(plateBlock(page, plate.number)).toContainText('Activity desk');
 	await page.getByRole('link', { name: 'Activity', exact: true }).click();
 	await expect(page.locator('.activity')).toContainText(
 		'renamed the custom part "Activity table" to "Activity desk"'

@@ -1,12 +1,18 @@
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { chooseStatus } from './status-helpers';
+import { badgeOf, chooseStatus } from './status-helpers';
 import { gotoIntegrations, openElegooForm } from './integrations-helpers';
+import type { Locator, Page } from '@playwright/test';
 import {
+	closeTip,
 	createBuild,
+	openFilament,
+	openTip,
 	openNav,
 	ownerWithBuild,
+	row,
+	rows,
 	signUp,
 	startBuild,
 	toSetupStep,
@@ -71,6 +77,8 @@ test('printer: add, test connection, live status, job links to a plate, finish, 
 	await expect(card.getByTestId('printer-state')).toHaveText('Printing', { timeout: 15_000 });
 	await expect(card.getByTestId('printer-progress')).toContainText('12%');
 	await expect(card.getByTestId('printer-file')).toHaveText(FILE);
+	// Elapsed time sits on the same line as the file name now.
+	await expect(card).toContainText(/elapsed/);
 	await page.screenshot({ path: `${SHOTS}/printers-390-light.png`, fullPage: true });
 
 	// Build page: the job linked itself to plate 1 (file name) and shows live progress.
@@ -78,7 +86,10 @@ test('printer: add, test connection, live status, job links to a plate, finish, 
 	const live = page.getByTestId('printer-live');
 	await expect(live).toBeVisible({ timeout: 15_000 });
 	await expect(live.getByTestId('live-pct')).toHaveText('12%');
-	await expect(live.getByTestId('live-layer')).toContainText('Layer 48 / 400');
+	// The pair shows "48/400" and is named "Layer 48 of 400" (hidden text and title).
+	await expect(live.getByTestId('live-layer')).toContainText('48/400');
+	await expect(live.getByTestId('live-layer')).toContainText('Layer 48 of 400');
+	await expect(live.getByTestId('live-layer')).toHaveAttribute('title', 'Layer 48 of 400');
 	mock.printing(FILE, 55);
 	await expect(live.getByTestId('live-pct')).toHaveText('55%', { timeout: 15_000 });
 	await expect(live.getByTestId('live-left')).toContainText('min left');
@@ -217,8 +228,11 @@ test('spoolman: link a spool to a filament, see it on the tiles, grams deducted 
 	await page.goto(`/builds/${buildId}`);
 	// The shared fake gives its filaments ids, so opening the Overview upgrades this spool-only
 	// link to a filament link (#59): the tile shows the Spoolman line, not the legacy figure.
+	// (it sits in the expanded filament row).
+	const firstTile = page.getByTestId('filament-tile').first();
+	await openFilament(firstTile);
 	await expect(
-		page.getByTestId('spool-remaining').or(page.getByTestId('spoolman-stock')).first()
+		firstTile.getByTestId('spool-remaining').or(firstTile.getByTestId('spoolman-stock')).first()
 	).toContainText('900 g left');
 	await page.screenshot({ path: `${SHOTS}/spoolman-tiles-1440-light.png`, fullPage: true });
 
@@ -646,6 +660,93 @@ test('Now printing shows the live printer box and camera tile at 390 and 1440, a
 	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
 });
 
+/**
+ * A printer's stats line (`printer-stats`): five icon + value pairs, each with an accessible name (hidden
+ * text), all on one row (one top offset) and inside the page.
+ */
+async function expectStatsLine(page: Page, stats: Locator, where: string) {
+	await expect(stats, where).toBeVisible();
+	const pairs = stats.locator(':scope > span');
+	await expect(pairs, `${where}: five pairs`).toHaveCount(5);
+	const names = [
+		/Layer 48 of 400/,
+		/\bleft$/,
+		/Nozzle \d+ degrees/,
+		/Bed \d+ degrees/,
+		/Chamber \d+ degrees/
+	];
+	const texts = await pairs.allTextContents();
+	names.forEach((n, i) => expect(texts[i], `${where}: pair ${i + 1} is named`).toMatch(n));
+	const tops = new Set<number>();
+	for (let i = 0; i < 5; i++) tops.add(Math.round((await pairs.nth(i).boundingBox())!.y));
+	expect(tops.size, `${where}: one row, tops ${[...tops].join(',')}`).toBe(1);
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+		),
+		`${where}: no sideways scroll`
+	).toBe(true);
+}
+
+test.describe('printer stats on a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+	test('layer, time left, nozzle, bed and chamber: each named, one row on the Now card and the printer card; the Printers tip says it is read-only', async ({
+		page
+	}) => {
+		test.setTimeout(150_000);
+		const { buildId, chapterUrl } = await ownerWithBuild(page, 'pstats');
+		const org = (
+			(await (await page.request.get(`/api/builds/${buildId}/printer-jobs`)).json()) as {
+				organizationId: string;
+			}
+		).organizationId;
+		const created = await page.request.post('/api/printers', {
+			data: {
+				organizationId: org,
+				name: 'Stats Centauri',
+				kind: 'elegoo-sdcp',
+				host: '127.0.0.1',
+				port: mock.port,
+				secrets: { mainboardId: 'ABCDEF' }
+			}
+		});
+		expect(created.ok()).toBe(true);
+		try {
+			mock.printing(FILE, 12);
+			await expect
+				.poll(
+					async () =>
+						(await (await page.request.get(`/api/builds/${buildId}/view`)).json()).state[
+							'handle-left'
+						].status,
+					{ timeout: 20_000 }
+				)
+				.toBe('Printing');
+
+			// The Now printing card on the build Overview.
+			await page.goto(`/builds/${buildId}`);
+			const live = page.getByTestId('printer-live');
+			await expect(live).toBeVisible({ timeout: 20_000 });
+			await expectStatsLine(page, live.getByTestId('printer-stats'), 'Now card');
+
+			// The printer card on the chapter's Printers page (same line, shared component).
+			await page.goto(`${chapterUrl}/printers`);
+			const card = page.getByTestId('printer-card').first();
+			await expect(card.getByTestId('printer-state')).toHaveText('Printing', { timeout: 20_000 });
+			await expectStatsLine(page, card.getByTestId('printer-stats'), 'Printer card');
+
+			// The page's intro is an info tip now; it keeps the read-only promise in the same words.
+			const tip = await openTip(page, 'About printers');
+			await expect(tip).toContainText('never starts, stops or moves a printer');
+			await expect(tip).toContainText('Integrations page');
+			await closeTip(page, tip);
+		} finally {
+			mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
+		}
+	});
+});
+
 test('unlinked print: chooser; "Start on <printer>" before the print starts turns it into a confirm; Take off printer brings the chooser back', async ({
 	page
 }) => {
@@ -690,7 +791,7 @@ test('unlinked print: chooser; "Start on <printer>" before the print starts turn
 		(r) => /\/api\/printers\/[^/]+\/expect$/.test(r.url()) && r.request().method() === 'POST'
 	);
 	// With a printer connected, choosing Printing asks where; the first printer is preselected.
-	const badge = page.locator('.group-head').getByTestId('plate-status').first();
+	const badge = page.locator('section[id^="plate-"]').getByTestId('plate-more').first();
 	await expect(page.getByTestId('start-on-printer')).toHaveCount(0);
 	await chooseStatus(badge, 'Printing');
 	const dlg = page.getByTestId('where-printing');
@@ -719,7 +820,7 @@ test('unlinked print: chooser; "Start on <printer>" before the print starts turn
 	await expect(ask).toBeHidden();
 
 	// 3. Take off printer: the running job is unlinked and the chooser is back, no navigation.
-	await chooseStatus(page.getByTestId('now-card').getByTestId('plate-status').first(), 'To print');
+	await chooseStatus(page.getByTestId('now-card').getByTestId('plate-more').first(), 'To print');
 	await expect(page.getByTestId('link-plate')).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByTestId('printer-live')).toHaveCount(0);
 	await expect(page.getByTestId('expected-confirm')).toHaveCount(0);
@@ -759,7 +860,7 @@ test('"Where is it printing?" with a print already running links it to the plate
 	await expect(page.getByTestId('link-plate')).toBeVisible({ timeout: 20_000 });
 	await page.goto(`/builds/${buildId}/print`);
 	await page.waitForLoadState('networkidle');
-	const badge = page.locator('.group-head').getByTestId('plate-status').first();
+	const badge = page.locator('section[id^="plate-"]').getByTestId('plate-more').first();
 	await chooseStatus(badge, 'Printing');
 	const dlg = page.getByTestId('where-printing');
 	await expect(dlg).toBeVisible();
@@ -837,7 +938,10 @@ test('"Where is it printing?" with a long file name does not scroll sideways on 
 	).toBeVisible({ timeout: 20_000 });
 	await page.goto(`/builds/${buildId}/print`);
 	await page.waitForLoadState('networkidle');
-	await chooseStatus(page.locator('.group-head').getByTestId('plate-status').first(), 'Printing');
+	await chooseStatus(
+		page.locator('section[id^="plate-"]').getByTestId('plate-more').first(),
+		'Printing'
+	);
 	const dlg = page.getByTestId('where-printing');
 	await expect(dlg).toBeVisible();
 	const job = dlg.getByTestId(`where-job-${printerId}`);
@@ -961,7 +1065,9 @@ test('status badge: Printing asks where (printer links, "Not on a connected prin
 	).organizationId;
 	await page.goto(`/builds/${buildId}/print`);
 	await page.waitForLoadState('networkidle');
-	const heads = page.locator('.group-head').getByTestId('plate-status');
+	// The state words, and the "more" buttons that carry the statuses.
+	const heads = page.locator('section[id^="plate-"]').getByTestId('plate-status');
+	const mores = page.locator('section[id^="plate-"]').getByTestId('plate-more');
 	const expects: string[] = [];
 	page.on('request', (r) => {
 		if (/\/api\/printers\/[^/]+\/expect$/.test(r.url()) && r.method() === 'POST')
@@ -969,11 +1075,11 @@ test('status badge: Printing asks where (printer links, "Not on a connected prin
 	});
 
 	// No enabled printer: no dialog, marked directly.
-	await chooseStatus(heads.first(), 'Printing');
+	await chooseStatus(mores.first(), 'Printing');
 	await expect(heads.first()).toHaveAttribute('data-status', 'Printing');
 	await expect(page.getByTestId('where-printing')).toHaveCount(0);
 	// Back to To print through the menu (take off).
-	await chooseStatus(heads.first(), 'To print');
+	await chooseStatus(mores.first(), 'To print');
 	await expect(heads.first()).toHaveAttribute('data-status', 'To print');
 
 	const created = await page.request.post('/api/printers', {
@@ -992,7 +1098,7 @@ test('status badge: Printing asks where (printer links, "Not on a connected prin
 	await page.waitForLoadState('networkidle');
 
 	// Not on a connected printer: marked printing, nothing linked.
-	await heads.first().click();
+	await mores.first().click();
 	await page.getByTestId('status-option-Printing').click();
 	const dlg = page.getByTestId('where-printing');
 	await expect(dlg).toBeVisible();
@@ -1004,25 +1110,25 @@ test('status badge: Printing asks where (printer links, "Not on a connected prin
 	await expect(heads.first()).toHaveAttribute('data-status', 'Printing');
 	expect(expects).toHaveLength(0);
 	// Focus is back on the badge that opened the dialog.
-	await expect(heads.first()).toBeFocused();
+	await expect(mores.first()).toBeFocused();
 
 	// Cancel changes nothing.
 	const second = heads.nth(1);
-	await second.click();
+	await mores.nth(1).click();
 	await page.getByTestId('status-option-Printing').click();
 	await page.getByTestId('where-printing').getByRole('button', { name: 'Cancel' }).click();
 	await expect(page.getByTestId('where-printing')).toBeHidden();
 	await expect(second).toHaveAttribute('data-status', 'To print');
 
 	// A part badge: Printing asks too; confirming with the printer links it.
-	const todo = page.locator('.row[data-s="To print"]').first();
+	const todo = rows(page, 'To print').first();
 	const slug = (await todo.getAttribute('data-id')) as string;
 	const sent = page.waitForResponse(
 		(r) => /\/api\/printers\/[^/]+\/expect$/.test(r.url()) && r.request().method() === 'POST'
 	);
-	await chooseStatus(todo.getByTestId('part-status'), 'Printing');
+	await chooseStatus(await badgeOf(todo), 'Printing');
 	await expect(page.getByTestId('where-printing')).toBeVisible();
 	await page.getByTestId('where-confirm').click();
 	expect((await sent).ok()).toBe(true);
-	await expect(page.locator(`.row[data-id="${slug}"]`)).toHaveAttribute('data-s', 'Printing');
+	await expect(row(page, slug)).toHaveAttribute('data-s', 'Printing');
 });

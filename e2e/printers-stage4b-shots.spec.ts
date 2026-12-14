@@ -71,10 +71,7 @@ test('stage 4b printers screenshots', async ({ page, browser }) => {
 				const sent = page.waitForResponse(
 					(r) => /\/api\/printers\/[^/]+\/expect$/.test(r.url()) && r.request().method() === 'POST'
 				);
-				await chooseStatus(
-					page.locator('.group-head').getByTestId('plate-status').first(),
-					'Printing'
-				);
+				await chooseStatus(page.getByTestId('plate-more').first(), 'Printing');
 				await page.getByTestId('where-confirm').click();
 				expect((await sent).ok()).toBe(true);
 				await page.goto(`/builds/${id}`);
@@ -94,7 +91,7 @@ test('stage 4b printers screenshots', async ({ page, browser }) => {
 				await shot('overview-camera-collapsed');
 				await page.getByTestId('camera-toggle').click();
 				await chooseStatus(
-					page.getByTestId('now-card').getByTestId('plate-status').first(),
+					page.getByTestId('now-card').getByTestId('plate-more').first(),
 					'To print'
 				);
 				await expect(page.getByTestId('link-plate')).toBeVisible({ timeout: 15_000 });

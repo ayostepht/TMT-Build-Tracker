@@ -1,7 +1,15 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, ownerWithBuild, uniqueEmail } from './helpers';
-import { chooseStatus } from './status-helpers';
+import {
+	invite,
+	joinViaInvite,
+	ownerWithBuild,
+	plateBlock,
+	rows,
+	setGroupBy,
+	uniqueEmail
+} from './helpers';
+import { chooseStatus, plateMenu, toPrintPlates } from './status-helpers';
 import type { Page } from '@playwright/test';
 
 // r49 tracking: a "Not connected" printer in "Where is it printing?", the Printer select in the log
@@ -25,18 +33,16 @@ async function addManual(page: Page, org: string, name: string) {
 }
 // The first plate still to print, and the first plate that is printing (its status menu opens
 // the log sheet through "Printed").
-const plateBadge = (page: Page) =>
+const plateBadge = (page: Page) => toPrintPlates(page).first().getByTestId('plate-more');
+const printingPlate = (page: Page) =>
 	page
-		.locator('.group-head')
-		.locator('[data-testid="plate-status"][data-status="To print"]')
+		.locator('section[id^="plate-"]')
+		.filter({ has: page.locator('[data-testid="plate-status"][data-status="Printing"]') })
 		.first();
-const printingBadge = (page: Page) =>
-	page
-		.locator('.group-head')
-		.locator('[data-testid="plate-status"][data-status="Printing"]')
-		.first();
+const printingBadge = (page: Page) => printingPlate(page).getByTestId('plate-more');
 async function openLog(page: Page) {
-	await chooseStatus(printingBadge(page), 'Printed');
+	// "Log result" is the heading's primary action while a plate is on the printer.
+	await printingPlate(page).getByTestId('plate-log-result').click();
 }
 
 test('with no printer there is no dialog, and the hint links to Integrations and can be dismissed', async ({
@@ -46,7 +52,7 @@ test('with no printer there is no dialog, and the hint links to Integrations and
 	test.setTimeout(150_000);
 	const { buildId, chapterUrl } = await ownerWithBuild(page, 'hint');
 	await page.goto(`/builds/${buildId}/print`);
-	await page.getByLabel('Group by').selectOption('plate');
+	await setGroupBy(page, 'plate');
 	const hint = page.getByTestId('printer-hint');
 	await expect(hint).toBeVisible();
 	await expect(hint).toContainText('Connect a printer to follow prints automatically');
@@ -58,7 +64,7 @@ test('with no printer there is no dialog, and the hint links to Integrations and
 	// No printer at all: Printing starts the plate directly.
 	await chooseStatus(plateBadge(page), 'Printing');
 	await expect(page.getByTestId('where-printing')).toHaveCount(0);
-	await expect(page.locator('.row[data-s="Printing"]').first()).toBeVisible();
+	await expect(rows(page, 'Printing').first()).toBeVisible();
 
 	await page.goto(`/builds/${buildId}/files`);
 	await expect(hint).toBeVisible();
@@ -102,10 +108,14 @@ test('a not-connected printer: dialog, no confirm prompt, prefilled log, saved n
 	await addManual(page, org, 'Garage printer');
 
 	await page.goto(`/builds/${buildId}/print`);
-	await page.getByLabel('Group by').selectOption('plate');
+	await setGroupBy(page, 'plate');
 	// The hint is for workspaces with no printer at all.
 	await expect(page.getByTestId('printer-hint')).toHaveCount(0);
 
+	const firstPlate = ((await toPrintPlates(page).first().getAttribute('id')) as string).replace(
+		'plate-',
+		''
+	);
 	await chooseStatus(plateBadge(page), 'Printing');
 	const dlg = page.getByTestId('where-printing');
 	await expect(dlg).toBeVisible();
@@ -115,7 +125,7 @@ test('a not-connected printer: dialog, no confirm prompt, prefilled log, saved n
 	await expect(dlg).toContainText('Somewhere else');
 	await dlg.getByTestId('where-confirm').click();
 	await expect(dlg).toBeHidden();
-	await expect(page.locator('.row[data-s="Printing"]').first()).toBeVisible();
+	await expect(rows(page, 'Printing').first()).toBeVisible();
 	// A manual printer never reports a job: no follow-up question and no live block.
 	await expect(page.getByTestId('expected-confirm')).toHaveCount(0);
 	await expect(page.getByTestId('printer-hint')).toHaveCount(0);
@@ -127,8 +137,8 @@ test('a not-connected printer: dialog, no confirm prompt, prefilled log, saved n
 	await sheet.getByRole('button', { name: 'Success', exact: true }).click();
 	await sheet.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(sheet).toBeHidden();
-	await page.getByTestId('plate-history-toggle').first().click();
-	const table = page.locator('table.log').first();
+	await plateMenu(plateBlock(page, firstPlate), 'plate-history-toggle');
+	const table = page.getByTestId(`plate-history-${firstPlate}`).locator('table').first();
 	await expect(table).toContainText('Garage printer');
 
 	// The activity sentences name the printer too.
@@ -137,7 +147,7 @@ test('a not-connected printer: dialog, no confirm prompt, prefilled log, saved n
 
 	// "Somewhere else" starts plainly; the log sheet offers the printer but is not prefilled.
 	await page.goto(`/builds/${buildId}/print`);
-	await page.getByLabel('Group by').selectOption('plate');
+	await setGroupBy(page, 'plate');
 	await chooseStatus(plateBadge(page), 'Printing');
 	await expect(dlg).toBeVisible();
 	await dlg.getByTestId('where-none').check();

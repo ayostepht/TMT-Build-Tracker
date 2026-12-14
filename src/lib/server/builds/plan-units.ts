@@ -1,13 +1,14 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { inputPrinters } from '#lib/components/plan-view.ts';
 import { planInputs, stockEntries, type PlanJob, type StockEntry } from '#lib/domain/plan-input.ts';
-import type { PlanUnit } from '#lib/domain/planner.ts';
+import type { PlanUnit, PlannerPrinter } from '#lib/domain/planner.ts';
 import type { Db } from '../db';
 import { buildParts, builds, printRuns, printerJobs } from '../db/schema';
 import { getPlannerBuildOrder } from '../org-settings';
 import { listPublic } from '../printers/store';
 import { buildRows, type BuildRow } from './list';
 import { loadBuildView } from './view';
+import { clearLivePlan } from './plan-live';
 
 /**
  * One shared plan per workspace: what the plan of one build needs to know about the workspace's OTHER
@@ -116,6 +117,19 @@ export function workspacePlanUnits(
 	excludeId: string | null,
 	now: number
 ): WorkspacePlanUnits {
+	const { printers: _p, ...out } = collectPlan(db, orgId, userId, excludeId, now);
+	void _p;
+	return out;
+}
+
+/** `workspacePlanUnits` plus the planner's printers (busy until, schedule, preferences), for the live plan. */
+export function collectPlan(
+	db: Db,
+	orgId: string,
+	userId: string,
+	excludeId: string | null,
+	now: number
+): WorkspacePlanUnits & { printers: PlannerPrinter[] } {
 	// Active: not a draft (buildRows leaves drafts out), not finished. The caller's own build always counts.
 	const rows = buildRows(db, [orgId]).filter((r) => !r.finished || r.id === excludeId);
 	const printers = listPublic(db, orgId, false);
@@ -123,6 +137,7 @@ export function workspacePlanUnits(
 	const sec = new Map(printers.map((p) => [p.id, p.status?.remainingSec]));
 
 	const units: PlanUnit[] = [];
+	const lanePrinters = new Map<string, PlannerPrinter>();
 	const order: PlanOrderEntry[] = [];
 	const stock: StockEntry[] = [];
 	let selfPriority: number | null = null;
@@ -163,7 +178,13 @@ export function workspacePlanUnits(
 					remainingSec: typeof rem === 'number' && Number.isFinite(rem) ? rem : null
 				};
 			});
-		const mine = planInputs(view, planPrinters, { now, jobs }).units;
+		const made = planInputs(view, planPrinters, { now, jobs });
+		const mine = made.units;
+		for (const p of made.printers) {
+			const cur = lanePrinters.get(p.id);
+			if (!cur) lanePrinters.set(p.id, { ...p });
+			else if (p.busyUntil != null) cur.busyUntil = Math.max(cur.busyUntil ?? 0, p.busyUntil);
+		}
 		if (!mine.length) continue; // nothing left to print: not part of the plan
 		if (units.length + mine.length > MAX_PLAN_UNITS) {
 			truncated = true;
@@ -183,22 +204,42 @@ export function workspacePlanUnits(
 		const self = rows.find((r) => r.id === excludeId);
 		if (self) order.push({ id: self.id, name: self.name, self: true });
 	}
-	return { units, selfPriority: selfPriority ?? order.length, order, truncated, stock };
+	return {
+		units,
+		selfPriority: selfPriority ?? order.length,
+		order,
+		truncated,
+		stock,
+		printers: [...lanePrinters.values()]
+	};
 }
 
 /** Most entries the plan-units memo holds. */
 export const MAX_MEMO_ENTRIES = 200;
+/**
+ * Most entries one workspace holds: its builds each add a key (plus the no-exclude one), so a workspace
+ * with many builds could otherwise push every other workspace out. 30 covers a large workspace's builds
+ * while leaving room for several others under the global cap.
+ */
+export const MAX_MEMO_PER_WORKSPACE = 30;
+
+function groupOf(key: string): string {
+	const i = key.indexOf('\u0001');
+	return i < 0 ? key : key.slice(0, i);
+}
 
 /**
  * A small bounded memo with a time to live. When it is full, a `set` first drops the expired entries and
  * then the OLDEST ones one by one (insertion order; setting a key again moves it to the newest end), so
- * one burst of keys never empties everybody else's entries.
+ * one burst of keys never empties everybody else's entries. Keys are `<group>\u0001<rest>`; with a
+ * `perGroup` limit, a group over its limit first drops its own oldest entries.
  */
 export class TtlMemo<V> {
 	private map = new Map<string, { at: number; value: V }>();
 	constructor(
 		private ttl: number,
-		private max: number
+		private max: number,
+		private perGroup = Infinity
 	) {}
 	get size(): number {
 		return this.map.size;
@@ -209,6 +250,18 @@ export class TtlMemo<V> {
 	}
 	set(key: string, value: V, now: number): void {
 		this.map.delete(key);
+		const group = groupOf(key);
+		const mine: string[] = [];
+		for (const [k, v] of this.map) {
+			if (now - v.at >= this.ttl || now < v.at) this.map.delete(k);
+			else if (groupOf(k) === group) mine.push(k);
+		}
+		// Oldest first (insertion order): make room for the new entry inside the group's limit.
+		for (const k of mine) {
+			if (mine.length < this.perGroup) break;
+			this.map.delete(k);
+			mine.shift();
+		}
 		if (this.map.size >= this.max) {
 			for (const [k, v] of this.map) if (now - v.at >= this.ttl || now < v.at) this.map.delete(k);
 			for (const k of this.map.keys()) {
@@ -232,10 +285,14 @@ export class TtlMemo<V> {
  * clears the workspace's entries at once. Access is checked by the route before it gets here, and every
  * member sees the same answer. The excluded build is part of the key only when it is a real build of the
  * workspace; anything else (made-up or another workspace's id) shares the no-exclude entry, so a member
- * cannot mint keys. The memo holds at most MAX_MEMO_ENTRIES and evicts the oldest (see `TtlMemo`).
+ * cannot mint keys. The memo holds at most MAX_MEMO_ENTRIES, and one workspace at most MAX_MEMO_PER_WORKSPACE, and evicts the oldest (see `TtlMemo`).
  */
 export const PLAN_UNITS_TTL_MS = 5000;
-const memo = new TtlMemo<WorkspacePlanUnits>(PLAN_UNITS_TTL_MS, MAX_MEMO_ENTRIES);
+const memo = new TtlMemo<WorkspacePlanUnits>(
+	PLAN_UNITS_TTL_MS,
+	MAX_MEMO_ENTRIES,
+	MAX_MEMO_PER_WORKSPACE
+);
 
 /** Test hook: how many entries the memo holds. */
 export function planUnitsCacheSize(): number {
@@ -244,6 +301,7 @@ export function planUnitsCacheSize(): number {
 
 export function clearPlanUnitsCache(orgId?: string): void {
 	memo.clear(orgId ? `${orgId}\u0001` : undefined);
+	clearLivePlan(orgId);
 }
 
 export function workspacePlanUnitsCached(

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { putPrinterSchedule } from '#lib/client/api.ts';
 	import { DAY_ORDER, DAY_SHORT } from '#lib/domain/schedule-summary.ts';
 	import {
@@ -9,6 +10,9 @@
 		type ScheduleWindow
 	} from '#lib/domain/schedule-windows.ts';
 	import type { PrinterPlannerDefaults } from '#lib/printers/planner-defaults.ts';
+	import PrinterPrefsEditor from './PrinterPrefsEditor.svelte';
+	import TpuSwitch, { tpuChoiceOf, tpuValueOf, type TpuChoice } from './TpuSwitch.svelte';
+	import { COMMON_MATERIALS, type PrefOptions } from './plan-prefs.ts';
 
 	/**
 	 * "When can someone be here?": a printer's weekly windows, time zone and planner properties, in a
@@ -31,13 +35,25 @@
 	} = $props();
 
 	const uid = $props.id();
+	/** Outside a build only materials and the kit's color slots can be offered; the Plan settings add the build's colors. */
+	const prefOptions: PrefOptions = {
+		materials: COMMON_MATERIALS,
+		colors: [],
+		roles: [
+			{ key: 'primary', label: 'Primary', hex: null },
+			{ key: 'accent', label: 'Accent', hex: null },
+			{ key: 'soft', label: 'Soft', hex: null },
+			{ key: 'tire', label: 'Tire', hex: null }
+		],
+		parts: []
+	};
 	let dlg = $state<HTMLDialogElement>();
 	let trigger: HTMLElement | null = null;
 
 	let windows = $state<ScheduleWindow[]>([]);
 	let tz = $state('');
 	let slots = $state('1');
-	let tpu = $state(false);
+	let tpu = $state<TpuChoice>('unset');
 	let changeover = $state(String(DEFAULT_CHANGEOVER_MIN));
 	let saving = $state(false);
 	let error = $state<string | null>(null);
@@ -54,7 +70,7 @@
 		windows = (schedule?.windows ?? []).map((w) => ({ ...w, days: [...w.days] }));
 		tz = schedule?.tz ?? phoneZone();
 		slots = String(schedule?.slots ?? defaults.slots);
-		tpu = schedule?.tpu ?? defaults.tpuDefault ?? false;
+		tpu = tpuChoiceOf(schedule?.tpu);
 		changeover = String(schedule?.changeoverMin ?? DEFAULT_CHANGEOVER_MIN);
 		error = null;
 	}
@@ -88,7 +104,7 @@
 			tz: tz.trim(),
 			windows,
 			slots: slots.trim() === '' ? undefined : sl,
-			tpu,
+			tpu: tpuValueOf(tpu),
 			changeoverMin: changeover.trim() === '' ? undefined : co
 		});
 	});
@@ -137,8 +153,11 @@
 		<div class="psh">
 			<header class="ds-modal__head psh-head">
 				<h2 id="{uid}-t">When can someone be here?</h2>
-				<button class="psh-x" type="button" aria-label="Cancel" onclick={() => (open = false)}
-					>×</button
+				<button
+					class="psh-x ds-hit"
+					type="button"
+					aria-label="Cancel"
+					onclick={() => (open = false)}><Icon name="close" size={22} /></button
 				>
 			</header>
 			<div class="ds-modal__body psh-body">
@@ -235,12 +254,25 @@
 						/>
 					</label>
 				</div>
-				<label class="psh-check">
-					<input type="checkbox" data-testid="schedule-tpu" bind:checked={tpu} />
-					<span>Prints TPU{defaults.tpuDefault ? ' (this model usually can)' : ''}</span>
-				</label>
+				<TpuSwitch
+					value={tpu}
+					modelDefaultYes={defaults.tpuDefault === true}
+					onchange={(v) => (tpu = v)}
+				/>
 
 				{#if error}<p class="psh-bad" role="alert" data-testid="schedule-error">{error}</p>{/if}
+
+				<h3 class="psh-h3">Prefers</h3>
+				<PrinterPrefsEditor
+					{printerId}
+					{printerName}
+					prefer={schedule?.prefer}
+					options={prefOptions}
+					tz={tz.trim() || undefined}
+					tpu={tpu === 'no' ? false : tpu === 'yes' ? true : null}
+					canEdit
+					{onsaved}
+				/>
 			</div>
 			<footer class="ds-modal__foot psh-foot">
 				<button
@@ -266,6 +298,11 @@
 </dialog>
 
 <style>
+	.psh-h3 {
+		margin: var(--sp-6) 0 0;
+		font-family: var(--f-display);
+		font-size: var(--fs-lg);
+	}
 	.psh-head {
 		display: flex;
 		align-items: center;
@@ -278,6 +315,9 @@
 		font-size: var(--fs-xl);
 	}
 	.psh-x {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		border: 0;
 		background: transparent;
 		color: var(--muted);
@@ -377,19 +417,6 @@
 		input[type='text'] {
 			font-size: 16px;
 		}
-	}
-	.psh-check {
-		display: flex;
-		align-items: center;
-		gap: var(--sp-4);
-		min-height: 44px;
-		font-weight: 600;
-	}
-	.psh-check input {
-		width: 20px;
-		height: 20px;
-		margin: 0;
-		accent-color: var(--accent);
 	}
 	.psh-bad {
 		margin: 0;

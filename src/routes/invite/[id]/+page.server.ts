@@ -7,6 +7,11 @@ import { getDb } from '#lib/server/db/index.ts';
 import { invitation, organization, user } from '#lib/server/db/schema.ts';
 import type { Actions, PageServerLoad } from './$types';
 
+/** Sign-in URL that returns to this invitation; the id is encoded so it stays one parameter. */
+function loginUrl(id: string): string {
+	return `/login?redirect=${encodeURIComponent(`/invite/${encodeURIComponent(id)}`)}`;
+}
+
 function policyAllows(u: { emailVerified?: boolean | null }) {
 	return mayUseInvitations({ publicMode: appMode() === 'public', signup: signupMode() }, u);
 }
@@ -59,7 +64,7 @@ export const load: PageServerLoad = ({ params, locals }) => {
 
 export const actions: Actions = {
 	accept: async ({ params, request, locals }) => {
-		if (!locals.user) redirect(303, `/login?redirect=/invite/${params.id}`);
+		if (!locals.user) redirect(303, loginUrl(params.id));
 		const inv = find(params.id);
 		if (!inv) error(404, 'Invitation not found');
 		if (!policyAllows(locals.user))
@@ -75,7 +80,7 @@ export const actions: Actions = {
 		redirect(303, `/teams/${inv.slug}`);
 	},
 	decline: async ({ params, request, locals }) => {
-		if (!locals.user) redirect(303, `/login?redirect=/invite/${params.id}`);
+		if (!locals.user) redirect(303, loginUrl(params.id));
 		try {
 			await getAuth().api.rejectInvitation({
 				body: { invitationId: params.id },

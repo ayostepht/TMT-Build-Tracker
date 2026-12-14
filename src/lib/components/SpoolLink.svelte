@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { colorOrToken } from '#lib/printers/safe-color.ts';
 	import { buildSpoolman, linkFilamentSpool, type SpoolDto } from '#lib/client/api.ts';
 	import { fmt } from '#lib/domain/index.ts';
 	import { getBuildCtx, filLabel } from './build-context.svelte.ts';
@@ -65,7 +66,7 @@
 					{#if f.spoolmanSpoolId == null}
 						<span class="muted">No spool linked</span>
 					{:else if cur}
-						<span class="sp-dot" style="background:{cur.colorHex ?? 'var(--line)'}"></span>
+						<span class="sp-dot" style="background:{colorOrToken(cur.colorHex)}"></span>
 						<span>{cur.vendor ? `${cur.vendor} ` : ''}{cur.name}</span>
 						<span class="muted num"
 							>{cur.remainingG != null ? `${fmt(cur.remainingG)} g left` : ''}</span
@@ -110,7 +111,7 @@
 										data-testid="spool-option"
 										onclick={() => choose(f.key, s)}
 									>
-										<span class="sp-dot" style="background:{s.colorHex ?? 'var(--line)'}"></span>
+										<span class="sp-dot" style="background:{colorOrToken(s.colorHex)}"></span>
 										<span class="nm"
 											>{s.vendor ? `${s.vendor} ` : ''}{s.name}{s.material
 												? ` · ${s.material}`

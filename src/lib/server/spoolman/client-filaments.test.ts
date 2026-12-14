@@ -4,7 +4,8 @@ import {
 	parseFilament,
 	parseSpoolStock,
 	SpoolmanClient,
-	toCacheData
+	toCacheData,
+	toSpoolSummary
 } from './client';
 import { startMockSpoolman, type MockSpoolman } from './mock-spoolman';
 import { readSpoolmanStock } from '#lib/domain/spoolman.ts';
@@ -76,5 +77,22 @@ describe('response validation', () => {
 		expect(readSpoolmanStock(data, row, null).remainingG).toBe(600); // open spools only
 		expect(readSpoolmanStock(data, row, 1)).toMatchObject({ remainingG: 600, initialG: 1000 });
 		expect(fromCacheData({ nonsense: true })).toBeNull();
+	});
+});
+
+describe('toSpoolSummary colour', () => {
+	const colorOf = (color_hex: unknown) =>
+		toSpoolSummary({ id: 1, filament: { name: 'x', color_hex } })?.colorHex;
+
+	it('normalises a valid hex, with or without #', () => {
+		expect(colorOf('2B3F9E')).toBe('#2b3f9e');
+		expect(colorOf('#2B3F9E')).toBe('#2b3f9e');
+		expect(colorOf('2B3F9E80')).toBe('#2b3f9e');
+	});
+
+	it('gives no colour for a value that is not hex', () => {
+		for (const bad of ['zzz', 'red', '#12', '2B3F9', 'url(x)', '#fff;background:red', 42, '', null])
+			expect(colorOf(bad)).toBeNull();
+		expect(toSpoolSummary({ id: 2 })?.colorHex).toBeNull();
 	});
 });

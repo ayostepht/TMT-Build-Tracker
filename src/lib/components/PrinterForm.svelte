@@ -25,6 +25,7 @@
 		type PrinterStatus
 	} from '#lib/printers/status.ts';
 	import PrinterCard from './PrinterCard.svelte';
+	import InfoTip from './InfoTip.svelte';
 
 	/**
 	 * Add or edit a printer. Secret fields are write-only: blank keeps the stored value.
@@ -524,17 +525,27 @@
 
 	{#if !isManual}
 		<fieldset class="cam" data-testid="pf-camera">
-			<legend>Camera</legend>
+			<legend
+				>Camera
+				{#if camSupported}
+					<InfoTip label="About the camera">
+						{#if viaLink}
+							<span data-testid="pf-camera-via-link"
+								>The camera comes through the OctoEverywhere link too.</span
+							>
+						{:else}
+							Leave the camera address empty to use the automatic address. A custom address must be
+							on the same address as the printer (any port).
+						{/if}
+					</InfoTip>
+				{/if}</legend
+			>
 			{#if camSupported}
 				<label class="chk"
 					><input type="checkbox" bind:checked={f.cameraEnabled} data-testid="pf-camera-on" /> Show the
 					camera while this printer is printing</label
 				>
-				{#if viaLink}
-					<p class="muted hint" data-testid="pf-camera-via-link">
-						The camera comes through the OctoEverywhere link too.
-					</p>
-				{:else}
+				{#if !viaLink}
 					<label class="field"
 						>Camera address (optional)
 						<input
@@ -545,10 +556,6 @@
 							maxlength="500"
 							data-testid="pf-camera-url"
 						/>
-						<small
-							>Leave empty to use the automatic address. A custom address must be on the same
-							address as the printer (any port).</small
-						>
 					</label>
 					{#if u1Hint}
 						<p class="muted hint u1hint" data-testid="pf-camera-u1-hint">

@@ -24,6 +24,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
 			.where(eq(templateParts.templateId, t.id))
 			.orderBy(asc(templateParts.sort))
 			.all(),
+		variantGroups: t.variantGroups,
 		model: loadTemplateModelInfo(db, t.id)
 	};
 };

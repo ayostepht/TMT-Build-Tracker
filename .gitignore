@@ -53,3 +53,6 @@ blob-report/
 
 # Claude Code machine-local state (coordinator claim)
 .claude/*.local.json
+
+# Impeccable design tool local cache
+.impeccable/hook.cache.json

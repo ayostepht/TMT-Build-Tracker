@@ -1,22 +1,22 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import type { Plate } from '#lib/domain/types.ts';
-	import { assignPlanned, pinPlanned } from '#lib/client/api.ts';
+	import { assignPlanned } from '#lib/client/api.ts';
 	import { getBuildCtx } from './build-context.svelte.ts';
 
 	/**
-	 * "Plan for printer…": pick which workspace printer a plate is planned for (manual printers
-	 * included), or "No planned printer". A label only: nothing is sent to a printer. One tap saves and
-	 * closes. Test ids: `plan-sheet`, `plan-option` (one per printer, `data-printer`), `plan-none`.
+	 * "Pin to printer": hold a plate on one workspace printer (manual printers included), or "No pin" to let
+	 * the plan decide again. A pin is the only thing stored (a plate's printer otherwise follows the live
+	 * plan); nothing is sent to a printer. One tap saves and closes. For a place in the printer's queue use
+	 * "Move to…" on the Plan view (PlanBlockPop). Test ids: `plan-sheet`, `plan-option` (one per printer,
+	 * `data-printer`), `plan-none`.
 	 */
 	let {
 		open = $bindable(false),
-		plate,
-		pin = false
+		plate
 	}: {
 		open?: boolean;
 		plate: Plate;
-		/** The Plan view's "Move to…": the chosen printer is pinned, so the planner keeps it there. */
-		pin?: boolean;
 	} = $props();
 	const ctx = getBuildCtx();
 	const uid = $props.id();
@@ -42,16 +42,12 @@
 
 	async function choose(printerId: string | null) {
 		if (busy) return;
-		if (printerId === current && (!pin || !printerId || plate.plannedPinned)) {
+		if (printerId === current && (!printerId || plate.plannedPinned)) {
 			open = false;
 			return;
 		}
 		busy = true;
-		const ok = await ctx.act(() =>
-			pin && printerId
-				? pinPlanned(ctx.id, [plate.number], printerId)
-				: assignPlanned(ctx.id, [plate.number], printerId)
-		);
+		const ok = await ctx.act(() => assignPlanned(ctx.id, [plate.number], printerId));
 		busy = false;
 		if (ok) open = false;
 	}
@@ -68,20 +64,17 @@
 	{#if open}
 		<div class="pls">
 			<header class="ds-modal__head pls-head">
-				<h2 id="{uid}-t">
-					{pin ? 'Move' : 'Plan'} plate {plate.number}
-					{pin ? 'to' : 'for'} a printer
-				</h2>
-				<button class="pls-x" type="button" aria-label="Cancel" onclick={() => (open = false)}
-					>×</button
+				<h2 id="{uid}-t">Pin plate {plate.number} to a printer</h2>
+				<button
+					class="pls-x ds-hit"
+					type="button"
+					aria-label="Cancel"
+					onclick={() => (open = false)}><Icon name="close" size={22} /></button
 				>
 			</header>
 			<div class="ds-modal__body pls-body">
 				<p class="pls-lead">
-					{pin
-						? 'The plan keeps this plate on the printer you pick. '
-						: 'Which printer this plate is going on. '}It is a plan for your team: nothing is sent
-					to the printer.
+					The plan keeps this plate on the printer you pick. Nothing is sent to the printer.
 				</p>
 				<ul class="pls-list">
 					{#each printers as p (p.id)}
@@ -107,7 +100,7 @@
 							aria-pressed={current === null}
 							data-testid="plan-none"
 							disabled={busy}
-							onclick={() => choose(null)}>No planned printer</button
+							onclick={() => choose(null)}>No pin</button
 						>
 					</li>
 				</ul>
@@ -133,6 +126,9 @@
 		font-size: var(--fs-xl);
 	}
 	.pls-x {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		border: 0;
 		background: transparent;
 		color: var(--muted);

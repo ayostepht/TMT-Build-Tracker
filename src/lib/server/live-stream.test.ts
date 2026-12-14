@@ -66,3 +66,71 @@ describe('liveStream shutdown listeners', () => {
 		sd.finish(0);
 	});
 });
+
+describe('liveStream subscribe ordering', () => {
+	it('releases the subscription once when the callback ends the stream during subscribe', async () => {
+		const { liveStream, shutdownSignal } = await load();
+		const ac = new AbortController();
+		let unsubs = 0;
+		let released = 0;
+		const res = liveStream({
+			signal: ac.signal,
+			subscribe: (fn: (e: number) => void) => {
+				fn(1); // not allowed: closes before the handle exists
+				fn(2); // must not enqueue after close
+				return () => unsubs++;
+			},
+			allowed: () => false,
+			release: () => released++
+		});
+		expect(unsubs).toBe(1);
+		expect(released).toBe(1);
+		const r = res.body!.getReader();
+		expect((await r.read()).done).toBe(true);
+		expect(getEventListeners(ac.signal, 'abort').length).toBe(0);
+		expect(getEventListeners(shutdownSignal(), 'abort').length).toBe(0);
+	});
+
+	it('releases the subscription once when the request aborts during subscribe', async () => {
+		const { liveStream } = await load();
+		const ac = new AbortController();
+		let unsubs = 0;
+		let released = 0;
+		const res = liveStream({
+			signal: ac.signal,
+			subscribe: () => {
+				ac.abort();
+				return () => unsubs++;
+			},
+			allowed: () => true,
+			release: () => released++
+		});
+		expect(unsubs).toBe(1);
+		expect(released).toBe(1);
+		expect((await res.body!.getReader().read()).done).toBe(true);
+		ac.abort();
+		expect(unsubs).toBe(1);
+	});
+
+	it('delivers an immediate event and releases once on a later cancel', async () => {
+		const { liveStream } = await load();
+		let unsubs = 0;
+		let released = 0;
+		const res = liveStream({
+			signal: new AbortController().signal,
+			subscribe: (fn: (e: string) => void) => {
+				fn('now');
+				return () => unsubs++;
+			},
+			allowed: () => true,
+			release: () => released++
+		});
+		const r = res.body!.getReader();
+		const first = new TextDecoder().decode((await r.read()).value);
+		expect(first).toContain('data: "now"');
+		await r.cancel();
+		await r.cancel();
+		expect(unsubs).toBe(1);
+		expect(released).toBe(1);
+	});
+});

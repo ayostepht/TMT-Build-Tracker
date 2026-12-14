@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { keepPrintedVisible, ownerWithBuild } from './helpers';
+import { keepPrintedVisible, ownerWithBuild, plateBlock } from './helpers';
 import type { Page } from '@playwright/test';
 
 /**
@@ -161,7 +161,8 @@ test("a job on the second plate of a split part is that plate's normal Now print
 	await expect(card.getByTestId('printer-live')).toBeVisible({ timeout: 20_000 });
 	await expect(card).toContainText(`${PIECES_B.length} of ${N} pieces`);
 	await expect(card).not.toContainText(`${PIECES_A.length} of ${N} pieces`);
-	await expect(card).toContainText('Sent to printer');
+	// The run sentence (it replaced the "Sent to printer" step) is there while parts are on the printer.
+	await expect(card.getByTestId('now-run-line')).toContainText('Started');
 	await expect(card.locator('.plate-control')).toBeVisible();
 
 	// Print tab: plate 18's harness row is Printing, plate 17's is not.
@@ -174,11 +175,7 @@ test("a job on the second plate of a split part is that plate's normal Now print
 	}, buildId);
 	await page.goto(`/builds/${buildId}/print`);
 	await page.waitForLoadState('networkidle');
-	const harnessRow = (n: number) =>
-		page
-			.locator('.group')
-			.filter({ has: page.locator('.group-head', { hasText: heading(n) }) })
-			.locator(`.row[data-id="${SLUG}"]`);
+	const harnessRow = (n: number) => plateBlock(page, n).locator(`[data-id="${SLUG}"][data-s]`);
 	await expect(harnessRow(B)).toHaveAttribute('data-s', 'Printing');
 	await expect(harnessRow(A)).not.toHaveAttribute('data-s', 'Printing');
 	idle();
@@ -204,7 +201,7 @@ test('a plate logged while the printer still runs keeps a job-only card; Not thi
 	await expect(card.getByTestId('now-job-only')).toBeVisible();
 	await expect(card.getByTestId('printer-live')).toBeVisible({ timeout: 20_000 });
 	await expect(card.locator('.plate-control')).toHaveCount(0);
-	await expect(card).not.toContainText('Sent to printer');
+	await expect(card.getByTestId('now-run-line')).toHaveCount(0);
 	await expect(card.getByLabel('Started')).toHaveCount(0);
 
 	await card.getByRole('button', { name: 'Not this plate' }).click();
@@ -238,7 +235,7 @@ test('the same on an ordinary plate: logged while the printer runs, job-only car
 	await expect(page.getByTestId('now-card')).toHaveCount(1);
 	await expect(card.getByTestId('printer-live')).toBeVisible();
 	await expect(card.locator('.plate-control')).toHaveCount(0);
-	await expect(card).not.toContainText('Sent to printer');
+	await expect(card.getByTestId('now-run-line')).toHaveCount(0);
 
 	await card.getByRole('button', { name: 'Not this plate' }).click();
 	await expect(page.getByTestId('now-card')).toHaveCount(0, { timeout: 15_000 });

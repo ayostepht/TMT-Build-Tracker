@@ -1,6 +1,6 @@
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { test } from './fixtures';
-import { ownerWithBuild } from './helpers';
+import { openFilament, ownerWithBuild } from './helpers';
 
 // Screenshots of Overview filaments, the wizard Spoolman step and Settings with Spoolman (#59).
 // Runs only with OV_SHOTS=1.
@@ -36,7 +36,7 @@ test('overview and wizard shots', async ({ browser }) => {
 				await page.goto(`/builds/${buildId}`);
 				await page.waitForLoadState('networkidle');
 				const row = page.locator(`[data-testid="filament-tile"][data-role="${ROLE}"]`);
-				if (w < 900 && open) await row.locator('button.ft-head').click();
+				if (open) await openFilament(row);
 				await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 				await page.waitForTimeout(400);
 				await page.screenshot({ path: `${OUT}/overview-${tag}-${w}-${scheme}.png` });
@@ -86,7 +86,7 @@ test('overview and wizard shots', async ({ browser }) => {
 		await page.goto(`/builds/${buildId}`);
 		await page.waitForLoadState('networkidle');
 		const row = page.locator(`[data-testid="filament-tile"][data-role="${ROLE}"]`);
-		await row.locator('button.ft-head').click();
+		await openFilament(row);
 		await row.getByTestId('spoolman-link').click();
 		await page.getByTestId('spoolman-picker').waitFor();
 		await page.waitForTimeout(500);

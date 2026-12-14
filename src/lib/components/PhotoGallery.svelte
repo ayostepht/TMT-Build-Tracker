@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import AskDialog from './AskDialog.svelte';
 	import { createAsk } from '#lib/client/ask.svelte.ts';
 	import { deletePhoto, photoUrl, uploadPhoto } from '#lib/client/api.ts';
@@ -171,14 +172,14 @@
 					cur.createdAt
 				)}</span
 			>
-			<button type="button" class="x" aria-label="Close photo" data-initial onclick={close}
-				>×</button
+			<button type="button" class="x ds-hit" aria-label="Close photo" data-initial onclick={close}
+				><Icon name="close" size={18} /></button
 			>
 		</div>
 		<div class="limg"><img src={photoUrl(ctx.id, cur.id)} alt={cur.caption || `${label}`} /></div>
 		<div class="lfoot">
 			<button type="button" class="btn sm" disabled={open === 0} onclick={() => open!--}
-				>‹ Prev</button
+				><Icon name="chevron-left" size={14} /> Prev</button
 			>
 			<span class="cap">{cur.caption}</span>
 			{#if ctx.canEdit}
@@ -188,7 +189,7 @@
 				type="button"
 				class="btn sm"
 				disabled={open >= photos.length - 1}
-				onclick={() => open!++}>Next ›</button
+				onclick={() => open!++}>Next <Icon name="chevron" size={14} /></button
 			>
 		</div>
 	</dialog>
@@ -252,6 +253,9 @@
 		font-size: var(--fs-md);
 	}
 	.x {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		border: 1px solid var(--line);
 		background: var(--paper);
 		border-radius: var(--r-lg);

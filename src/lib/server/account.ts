@@ -21,6 +21,7 @@ import { basename, join, resolve, sep } from 'node:path';
 import { and, asc, eq, inArray, isNull, like, notInArray, or, sql } from 'drizzle-orm';
 import { ApiError, isSiteAdmin, normalizeRole } from './access';
 import { uploadsDir } from './config';
+import { noteWorkspaceChange } from './events';
 import type { Db } from './db';
 import {
 	buildPhotos,
@@ -389,6 +390,8 @@ export async function deleteAccount(db: Db, userId: string): Promise<DeletionRes
 		tx.delete(user).where(eq(user.id, userId)).run();
 	});
 
+	// Builds were deleted without a build event: drop the workspace Stats cache.
+	noteWorkspaceChange();
 	await removePlannedFiles(plan);
 	for (const d of designIds) await removeSnapshot(d);
 	return result;

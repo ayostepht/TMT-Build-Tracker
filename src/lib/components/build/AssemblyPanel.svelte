@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { resolve } from '$app/paths';
 	import { setAssemblyItem, guidePageImageUrl } from '#lib/client/api.ts';
 	import {
@@ -130,7 +131,9 @@
 					{@const img = guideImage(step.guidePage)}
 					<article class="astep" class:done={sp.done} data-step={step.key} data-done={sp.done}>
 						<header>
-							<span class="no" aria-hidden="true">{sp.done ? '✓' : n}</span>
+							<span class="no" aria-hidden="true"
+								>{#if sp.done}<Icon name="check" size={16} />{:else}{n}{/if}</span
+							>
 							<h3>{step.title}</h3>
 							{#if step.guidePage !== null}
 								<button
