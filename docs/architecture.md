@@ -84,7 +84,10 @@ Sections match the subagents in `.claude/agents/`:
   (`elapsedSec + remainingSec`), via `startPrinting(view, slugs, now, live)`.
 - **Variants:** `templates.variant_groups`, `builds.variant_choices`, `domain/variants.ts`.
   Display-only helpers there (#274): `replacementsOf`, `standInMap`, `replacedByPart` derive
-  from an option group which parts stand in for which. `ChairScene.setStandIns` aliases the
+  from an option group which parts stand in for which (`standInMap(groups, choices,
+hasGeometry)` takes no skipped set since #278: a model-less replacing part keeps its
+  stand-ins when it is not printing; `isMeshHidden` in `three/stand-in.ts` serves
+  `applyLook` and `bounds`). `ChairScene.setStandIns` aliases the
   replaced meshes to the replacing part (colour, selection, picking, focus, bounds) when it
   has no model; `DesignWorkspace` computes the map; `three/stand-in.ts`
   `suggestTranslation` feeds `PlacementEditor`'s `pe-use-replaced` button (kit page load
@@ -1006,7 +1009,9 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
 
 - `DesignWorkspace` shows a dismissible "Plates and export are out of date" notice from the
   same `arrangement.stale` flag Files uses (real builds, with a printer, editors).
-  Anything fixed to the bottom on phones uses `bottom: var(--bottom-bar-h)`.
+  Anything fixed to the bottom on phones uses `bottom: var(--bottom-bar-h)`. The same
+  block sets the root `scroll-padding-bottom` (#278), so another bottom layer must be added
+  there.
 - In-app confirmations: `createAsk()` (`client/ask.svelte.ts`) + `AskDialog.svelte`, wrapping
   the shared `design/share/Dialog.svelte`. No browser `confirm()` remains. `Dialog` takes
   `danger` (initial focus on the first `[data-cancel]`; `createAsk().ask(msg, { danger })`

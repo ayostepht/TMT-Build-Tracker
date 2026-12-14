@@ -191,12 +191,12 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 1. **Release 0.11.0 is out (2026-12-11):** tag `v0.11.0` on `main` 846c215; `latest`, `0.11.0`
    and `0.11` share digest `sha256:448073ba389f…`. Details in STATUS item 0.
 
-2. **Test copy: r100 = `edge` 716fbf3** (2026-12-13 21:21 UTC, `deploy-test` hook, no
-   migration, journal 11; rollback: restore `tmt-backup-pre-20261213-212112-716fbf3.db` and
-   pin the r99 digest `sha256:f17ab971a8c4…`). It holds the design refresh parts 1 to 3
-   (#261, #263, #265), part 4 (#268, #270, #272) and the stand-in parts (#274). The
-   maintainer checked it (2026-12-13: "Test copy looks good"), which covers r94 to r100.
-   No merge freeze. Nothing is waiting to be deployed.
+2. **Test copy: r101 = `edge` d8cb488** (2026-12-14 02:44 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261214-024438-d8cb488.db` and
+   pin the r100 digest `sha256:bd08e7e4cb4e…`). One batched deploy of the cleanup round
+   (#277, #278). The maintainer checked r100 (2026-12-13: "Test copy looks good"), which
+   covers r94 to r100; r101 is not checked yet. No merge freeze. Nothing is waiting to be
+   deployed.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
    "Conventions"), with rendered prototypes before any large UI change is implemented.
@@ -257,24 +257,40 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
        its own model). The maintainer answered the two open points (2026-12-13): a
        replacing part without a model keeps showing the replaced shape, also when it is
        marked "not printing" ("Keep showing the replaced shape in the chair if the part
-       replacing doesn't have a 3d rendering"; as built it leaves a gap, `canOwnStandIn`:
-       changed in the cleanup round below); the borrowed shape stays unmarked
+       replacing doesn't have a 3d rendering"; changed in #278); the borrowed shape stays unmarked
        ("Unmarked"), as built.
      - All of the thread's pull requests are merged with green checks; it is settled. A
        further round of the refresh is a new thread.
      - Anti-references for `PRODUCT.md`: none recorded; the maintainer is not concerned
        about it for now (2026-12-13).
-   - **Running: the cleanup round** (maintainer, 2026-12-13: "Let's do the outstanding
-     cleanup and small things"), two facilitators, each one pull request into `edge`,
-     merged by the coordinator one at a time and deployed as one batch:
-     - Thread "Cleanup round: stand-ins, design left-overs", branch
-       `fix/design-cleanup-round`: the stand-in answer above; the part 4b left-overs
-       (`JobLinkControl` select, the `↺` glyph, the unused rules, the remaining `.kicker`
-       uses) through Impeccable; `scroll-padding-bottom` for the phone tab bar; the
-       `stats/workspace.test.ts` robustness.
-     - Thread "CI: WebKit for the drag specs", branch `ci/webkit-drag-specs`: WebKit in CI
-       for the drag specs of #256 without renaming the required checks, and the header
-       wording of `.github/main-exclude.txt`.
+   - **Done: the cleanup round** (maintainer, 2026-12-13: "Let's do the outstanding
+     cleanup and small things"), two facilitator threads, both settled, on the test copy
+     as r101:
+     - **#278** (d8cb488): a replacing part without a model keeps its stand-in shapes when
+       it is marked "not printing" (`standInMap` takes no skipped set); the job-link
+       selects have the current field look (`JobLinkControl`, and `PrinterJobLink`'s "Link
+       to build…", whose 390 px rendering was not checked); `↺`, `✎` and the trash glyph
+       are icons (`reset`, `edit`, `trash`); `.kicker` is gone (captions that carried
+       information sit as a muted line under the heading, the auth and legal cards show
+       the app name as `.brand-lockup`); unused rules removed (`.mini` and `.mini.tpu`
+       stay: `Swatch.svelte` builds them from its `size` prop); root
+       `scroll-padding-bottom` on phones while the bottom tab bar is present; the stats
+       scale test asserts load counts and growth, with no millisecond limit.
+     - **#277** (ebfa791): CI runs the `webkit` project (the 7 tests of
+       `plan-drag.spec.ts`) in its own `e2e-webkit` job, which the `e2e` summary needs; the
+       shards run `--project=chromium`; the header of `.github/main-exclude.txt` matches
+       what the promote workflow accepts. `signUp` in `e2e/helpers.ts` waits for both
+       navigations of the sign-up page (WebKit interrupted a `goto` issued between them).
+     - Open from the round, not started: the sign-up page navigates twice to the
+       workspace, and `signUp` now expects exactly two navigations, so the page and the
+       helper change together [app-shell, e2e-playwright]; `image` does not wait for
+       `e2e-webkit` on a tag or manual run [release-pwa]; the palette panel's sticky
+       Apply / Cancel bar is a second bottom layer the scroll padding does not count
+       [design-studio-ui]; the Settings tab in `TabBar.svelte` draws its gear as a text
+       glyph [app-shell]; the Account page opens with the user's name alone, a visible
+       label is a choice for the maintainer; the e2e lock file is per worktree, so runs in
+       different worktrees need distinct `E2E_PORT` values (worth a line in
+       `dev-environments.md`).
    - The maintainer's points, given to it as goals: helper text behind an "i"; printer stats
      as line icons, not a long line; "Sent to printer" less boxy; reference information
      (file, notes, guide pages) out of the expanded part row into a pop-up, piece tick boxes
@@ -285,8 +301,6 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
    - Small defects the design documenter found, handed to the refresh thread: `--f-head` is
      used but undefined in `landing/LandingBoard.svelte` and `landing/NextUpCard.svelte`;
      `PlanAgenda` asks for font weight 800 without a font file; `--scrim-strong` is unused.
-     Separate: the header of `.github/main-exclude.txt` says "path or glob" but globs are
-     rejected [release-pwa].
 
 4. **Hosted:** the live site runs `main` c808d08 (twenty-first deploy, 2026-12-11, planner
    live, migration 0005; the maintainer's signed-in checks passed). Nothing waits to be pulled.
@@ -371,18 +385,10 @@ _Updated 2026-12-13. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
   were active in the same checkout, and passed in every clean run; no cause found. Keep
   `--trace retain-on-failure` on if either shows up again, and never let two agents run e2e
   or builds in one checkout at once without the lock.
-- `stats/workspace.test.ts` "handles 50 builds with 500 runs each" fails on a loaded CI
-  runner: 316 and 311 ms against a 300 ms limit (#256, #265; loosened to 1000 ms in #265),
-  then the whole 5 s test timeout on #274 (a rerun passed). Make it robust: a longer test
-  timeout and no wall-clock assertion, or a smaller fixture [build-state]. CI installs only
-  Chromium, so the WebKit drag specs of #256 skip there [release-pwa].
 - E2E specs must not write files to absolute paths: #274's first head saved report
   screenshots to a session folder from inside a committed spec, which passed locally and
   failed CI. Report screenshots come from a throwaway script; grep a diff's added lines for
   machine paths before a pull request opens.
-- The fixed bottom tab bar on phones can cover content the page scrolls to at the bottom
-  edge (found through `plan-drag` in #268): a `scroll-padding-bottom` for the bar would keep
-  it clear [app-shell].
 - Delegated facilitators sometimes end a wake-up without output when one of their agents
   finishes; the coordinator sends them a short message to continue (seen five times on
   2026-12-11 and 2026-12-12).
