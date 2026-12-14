@@ -2,6 +2,7 @@ import { newClientContext } from './fixtures';
 import {
 	expect,
 	type Browser,
+	type Frame,
 	type BrowserContext,
 	type Locator,
 	type Page
@@ -26,9 +27,28 @@ export async function signUp(page: Page, name: string, email: string, redirect?:
 	await page.getByLabel('Name').fill(name);
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel(/^Password/).fill(PASSWORD);
+	// Without an invite redirect the signup page navigates twice: invalidateAll() re-runs its load, which
+	// redirects to the personal workspace (the URL matches /teams/ from then on), and its own goto('/')
+	// follows and lands on the same URL. A page.goto issued in between is interrupted by that second
+	// navigation in WebKit, so wait for both to commit before returning.
+	let workspaceNavigations = 0;
+	const bothNavigations = new Promise<void>((resolve) => {
+		const onNavigated = (frame: Frame) => {
+			if (frame !== page.mainFrame() || !/\/teams\//.test(frame.url())) return;
+			workspaceNavigations += 1;
+			if (workspaceNavigations === 2) {
+				page.off('framenavigated', onNavigated);
+				resolve();
+			}
+		};
+		if (!redirect) page.on('framenavigated', onNavigated);
+		else resolve();
+	});
 	await page.getByRole('button', { name: 'Create account' }).click();
-	// Without an invite redirect a new account lands on its personal workspace, not onboarding.
-	if (!redirect) await expect(page).toHaveURL(/\/teams\//);
+	if (!redirect) {
+		await expect(page).toHaveURL(/\/teams\//);
+		await bothNavigations;
+	}
 }
 
 /** Creates a chapter from the create-a-chapter page (reached from the account menu). */
