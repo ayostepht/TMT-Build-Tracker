@@ -338,7 +338,7 @@ Route each to the agent named in brackets.
 - **Print planner** (#232, merged 2026-12-08 as f341897; migrations `0008_print_plan`,
   `0009_filament_on_hand`; on the test copy as r88) [build-state, plates-3mf, printers,
   app-shell]: see `docs/architecture.md` "Print planner". The maintainer approved it in the
-  local preview ("Planner looks good!"). Kept defaults the maintainer may revisit: content
+  local preview ("Planner looks good!"). Kept defaults (confirmed as they are, maintainer 2026-12-13): content
   matching for per-printer files (#231), the TPU direct-drive list, the 5 min faster-printer
   threshold, the Next up strip height on phones, faint attended bands on the phone timeline.
   The maintainer checked r88 signed in: "Test copy looks great!". The `setScheduleOverride`
