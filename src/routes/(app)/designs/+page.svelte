@@ -38,7 +38,6 @@
 		</p>
 	{/if}
 	<div class="ghead">
-		<div class="kicker">Color designs</div>
 		<div class="dg-title">
 			<h1>Designs</h1>
 			<InfoTip label="About designs"

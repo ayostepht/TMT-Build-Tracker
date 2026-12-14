@@ -90,9 +90,10 @@ describe('standInMap', () => {
 	it('an option with no parts maps nothing', () => {
 		expect(standInMap([accessory], { acc: 'none' }, geoOf('a', 'b')).size).toBe(0);
 	});
-	it('a skipped owner maps nothing', () => {
-		const m = standInMap([seat], bucket, geoOf('cushion-top'), new Set(['bucket-seat']));
-		expect(m.size).toBe(0);
+	it('a replacing part the build does not print still owns the stand-ins', () => {
+		// "not printing" is build state the domain map never sees: the replaced shapes stay drawn.
+		const m = standInMap([seat], bucket, geoOf('cushion-top'));
+		expect([...m]).toEqual([['cushion-top', 'bucket-seat']]);
 	});
 	it('replaced parts without geometry are left out', () => {
 		const m = standInMap([seat], bucket, geoOf('cushion-top'));
@@ -116,7 +117,7 @@ describe('standInMap', () => {
 			['r3', 'n1']
 		]);
 	});
-	it('a skipped owner is dropped but the others still carry the stand-ins', () => {
+	it('with several owners the spread is the same whichever of them the build skips', () => {
 		const g: VariantGroup = {
 			key: 'g',
 			name: '',
@@ -126,9 +127,9 @@ describe('standInMap', () => {
 				{ key: 'n', name: '', description: '', parts: ['n1', 'n2'] }
 			]
 		};
-		const m = standInMap([g], { g: 'n' }, geoOf('r1', 'r2'), new Set(['n1']));
+		const m = standInMap([g], { g: 'n' }, geoOf('r1', 'r2'));
 		expect([...m]).toEqual([
-			['r1', 'n2'],
+			['r1', 'n1'],
 			['r2', 'n2']
 		]);
 	});

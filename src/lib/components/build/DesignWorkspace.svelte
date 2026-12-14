@@ -169,8 +169,7 @@
 			standInMap(
 				ctx.view.variantGroups,
 				ctx.view.variantChoices,
-				(s) => inGlb.has(s) && placed.has(s),
-				new Set(ctx.view.skipped.map((s) => s.slug))
+				(s) => inGlb.has(s) && placed.has(s)
 			)
 		);
 	});
@@ -187,9 +186,14 @@
 	const pictureSwatches = $derived(swatchColors(live, colors));
 	const stats = $derived(filamentStats(live));
 	const part = $derived(live.allParts.find((p) => p.slug === selected) ?? null);
-	/** A part set to "Not printing" is not drawn: selecting it must not dim the whole chair. */
+	/**
+	 * A part set to "Not printing" is not drawn: selecting it must not dim the whole chair. One that
+	 * stands in for other parts' shapes is still drawn (as those shapes), so it highlights as usual.
+	 */
 	const stageSelected = $derived(
-		selected !== null && ctx.view.skipped.some((s) => s.slug === selected) ? null : selected
+		selected !== null && ctx.view.skipped.some((s) => s.slug === selected) && !borrowed[selected]
+			? null
+			: selected
 	);
 
 	// Parts without a visible 3D counterpart, so the list can say so.

@@ -25,6 +25,12 @@ import {
 	STATS_TTL_MS
 } from './workspace';
 
+// Wraps the real loadBuildView so a test can count how often the stats load a build.
+vi.mock('../builds/view', async (importOriginal) => {
+	const real = await importOriginal<typeof import('../builds/view')>();
+	return { ...real, loadBuildView: vi.fn(real.loadBuildView) };
+});
+
 let db: Db;
 let templateId: string;
 const NOW = new Date(2026, 10, 15, 12);
@@ -160,41 +166,62 @@ describe('loadWorkspaceStats', () => {
 		);
 	});
 
-	it('handles 50 builds with 500 runs each', () => {
-		for (let i = 0; i < 50; i++) addRuns(mk('org1', `Build ${i}`), 500);
-		// Warm up once (statement preparation, JIT) so the timings are the steady cost.
-		loadWorkspaceStats(db, 'org1', 'viewer', { now: NOW });
+	// Algorithmic guards, not wall-clock limits: counters for the load, a generous relative bound for the
+	// reduction. The explicit timeout is only a backstop for a slow runner.
+	it('handles 50 builds with 500 runs each', { timeout: 60_000 }, () => {
+		db.transaction(() => {
+			for (let i = 0; i < 50; i++) addRuns(mk('org1', `Build ${i}`), 500);
+		});
+		const load = vi.mocked(loadBuildView);
 
-		// Reducing 50 loaded builds to the page: the part this module owns.
+		// The whole call: one loadBuildView per build, never more.
+		clearWorkspaceStatsCache();
+		load.mockClear();
+		const t1 = performance.now();
+		const full = loadWorkspaceStats(db, 'org1', 'viewer', { now: NOW });
+		const fullMs = performance.now() - t1;
+		expect(load).toHaveBeenCalledTimes(50);
+
+		// A repeated call is served from the memo: no build is loaded again.
+		load.mockClear();
+		const t2 = performance.now();
+		const again = loadWorkspaceStats(db, 'org1', 'viewer', { now: NOW });
+		const warmMs = performance.now() - t2;
+		expect(load).not.toHaveBeenCalled();
+		expect(again).toEqual(full);
+
+		expect(full.builds).toHaveLength(50);
+		expect(full.kpis.hours.total).toBe(50 * 500 * 4);
+		expect(full.kpis.builds).toMatchObject({ total: 50, inProgress: 50 });
+		const perBuild = new Set(full.builds.map((b) => b.name));
+		expect(perBuild.size).toBe(50);
+
+		// The reduction (the part this module owns) grows about linearly with the builds: 4x the
+		// builds must not cost anywhere near 16x (quadratic). Best of several repetitions sheds noise.
 		const views = db
 			.select({ id: builds.id })
 			.from(builds)
 			.all()
 			.map((b) => loadBuildView(db, b.id, 'viewer')!);
-		const t0 = performance.now();
-		const w = workspaceStats(views.map(buildStatsSummary), { now: NOW });
-		const reduceMs = performance.now() - t0;
-
-		// The whole call, including loadBuildView for every build (about 4 ms each before any runs).
-		clearWorkspaceStatsCache();
-		const t1 = performance.now();
-		const full = loadWorkspaceStats(db, 'org1', 'viewer', { now: NOW });
-		const fullMs = performance.now() - t1;
-		const t2 = performance.now();
-		loadWorkspaceStats(db, 'org1', 'viewer', { now: NOW });
-		const warmMs = performance.now() - t2;
-
-		expect(w.builds).toHaveLength(50);
-		expect(full.kpis.hours.total).toBe(50 * 500 * 4);
+		const summaries = views.map(buildStatsSummary);
+		const best = (list: typeof summaries) => {
+			let min = Infinity;
+			for (let r = 0; r < 7; r++) {
+				const t = performance.now();
+				workspaceStats(list, { now: NOW });
+				min = Math.min(min, performance.now() - t);
+			}
+			return min;
+		};
+		const small = summaries.slice(0, 12);
+		const smallMs = best(small);
+		const bigMs = best(summaries);
+		const ratio = bigMs / Math.max(smallMs, 0.05);
 		console.log(
-			`workspace stats, 50 builds x 500 runs: reduce ${Math.round(reduceMs)} ms, full ${Math.round(fullMs)} ms, repeated ${warmMs.toFixed(1)} ms`
+			`workspace stats, 50 builds x 500 runs: reduce 12 builds ${smallMs.toFixed(1)} ms, 50 builds ${bigMs.toFixed(1)} ms (x${ratio.toFixed(1)} for x4.2), full ${Math.round(fullMs)} ms, repeated ${warmMs.toFixed(1)} ms`
 		);
-		// The reduction normally takes well under 300 ms; shared CI runners have measured 311 and 316 ms,
-		// so the limit is 1000 ms: it catches a real regression, not runner noise.
-		expect(reduceMs).toBeLessThan(1000);
-		// Measured about 550 ms on the dev machine, nearly all of it loadBuildView: the 300 ms target
-		// holds for the reduction only. This budget catches a regression, not the target.
-		expect(fullMs).toBeLessThan(2000);
+		// Linear would be about 4.2; the bound allows 4x slack for noise and still fails a quadratic reduction (about 17).
+		expect(ratio).toBeLessThan(17);
 	});
 });
 

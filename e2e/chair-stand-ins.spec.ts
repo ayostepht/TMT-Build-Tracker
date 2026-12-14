@@ -332,21 +332,53 @@ test.describe('stand-in parts, desktop', () => {
 		});
 	});
 
-	test('bucket seat set to not printing: no stand-in, the gap stays', async ({ page }) => {
+	test('bucket seat set to not printing: the replaced shapes stay drawn', async ({ page }) => {
 		await openDesign(page, 'si-skip');
 		await chooseSeat(page, /Foaming TPU bucket seat/);
 		await expect.poll(async () => (await standIns(page)).length).toBe(2);
+		const pairs = [
+			['cushion-base', 'bucket-seat'],
+			['cushion-top', 'bucket-seat']
+		];
+		const before = {
+			top: (await meshOf(page, 'cushion-top'))!.color,
+			base: (await meshOf(page, 'cushion-base'))!.color
+		};
 
 		await (await partRow(page, 'bucket-seat')).click();
 		await page.getByTestId('part-sheet').getByTestId('part-not-printing').click();
-		await expect.poll(() => standIns(page)).toEqual([]);
-		await expect.poll(async () => (await meshOf(page, 'cushion-top'))?.visible).toBe(false);
-		expect((await meshOf(page, 'cushion-base'))?.visible).toBe(false);
-		await expect(page.getByTestId('part-borrowed')).toHaveCount(0);
+		const sheet = page.getByTestId('part-sheet');
+		// The replacing part has no model of its own, so the shapes it replaced stay in the chair.
+		await expect(sheet.getByTestId('part-bring-back')).toBeVisible();
+		expect(await standIns(page)).toEqual(pairs);
+		for (const s of ['cushion-top', 'cushion-base'])
+			expect(await meshOf(page, s), `${s} stays drawn`).toMatchObject({
+				slug: 'bucket-seat',
+				visible: true,
+				color: s === 'cushion-top' ? before.top : before.base
+			});
+		await expect(page.getByTestId('part-borrowed')).toHaveText(
+			'Preview uses the shape of Cushion Top, Cushion Base'
+		);
 
-		// Bringing it back brings the stand-ins back.
-		// (The part's sheet stays open after "Not printing this part"; its button turns into "Bring back".)
-		await page.getByTestId('part-bring-back').click();
+		// A tap on a stand-in shape selects the replacing part while it is not printing.
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+		await tapMesh(page, 'cushion-base');
+		await expect(sheet).toBeVisible();
+		await expect(sheet).toContainText('Foaming TPU Bucket Seat');
+		await expect(sheet.getByTestId('part-bring-back')).toBeVisible();
+
+		// Contrast: a part with its own model that is not printing is hidden.
+		await page.keyboard.press('Escape');
+		await (await partRow(page, 'seat-center')).click();
+		await sheet.getByTestId('part-not-printing').click();
+		await expect.poll(async () => (await meshOf(page, 'seat-center'))?.visible).toBe(false);
+
+		// Bringing the bucket seat back keeps the stand-ins.
+		await page.keyboard.press('Escape');
+		await (await partRow(page, 'bucket-seat')).click();
+		await sheet.getByTestId('part-bring-back').click();
 		await expect.poll(async () => (await standIns(page)).length).toBe(2);
 		expect(await meshOf(page, 'cushion-top')).toMatchObject({
 			slug: 'bucket-seat',

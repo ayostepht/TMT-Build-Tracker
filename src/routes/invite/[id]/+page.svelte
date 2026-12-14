@@ -13,7 +13,7 @@
 <main id="main" class="wrap" tabindex="-1">
 	<div class="card auth">
 		<div>
-			<div class="kicker auth-brand"><AppMark size={24} />TMT Build Tracker</div>
+			<div class="brand-lockup"><AppMark size={24} />TMT Build Tracker</div>
 			<h1>Join {data.invitation.team}</h1>
 		</div>
 		<p>
@@ -61,9 +61,4 @@
 </main>
 
 <style>
-	.auth-brand {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
 </style>

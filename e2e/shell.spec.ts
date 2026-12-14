@@ -480,6 +480,9 @@ test('the app mark sits beside the name and the top bar stays one row at 360 px'
 	}
 });
 
+const rootScrollPadding = (page: Page) =>
+	page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom);
+
 // r47: footer links and the compact Overview filament list.
 test.describe('footer and compact Overview (phone)', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -506,6 +509,58 @@ test.describe('footer and compact Overview (phone)', () => {
 		await page.goBack();
 		await page.getByTestId('footer-terms').click();
 		await expect(page).toHaveURL(/\/terms$/);
+	});
+
+	test('scroll padding keeps a scrolled-to or focused element above the bottom tab bar', async ({
+		page
+	}) => {
+		const { buildId, chapterUrl } = await ownerWithBuild(page, 'scrollpad');
+		await page.goto(`/builds/${buildId}/print`);
+		await page.waitForLoadState('networkidle');
+		const barTop = () =>
+			page.evaluate(
+				() => document.querySelector('nav.tabs[data-bottom] .tb-in')!.getBoundingClientRect().top
+			);
+		const padding = () =>
+			page.evaluate(() => {
+				const bar = document.querySelector('nav.tabs[data-bottom] .tb-in')!.getBoundingClientRect();
+				return {
+					pad: parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom),
+					bar: bar.height
+				};
+			});
+		await expect(page.locator('nav.tabs[data-bottom] .tb-in')).toBeVisible();
+		const p = await padding();
+		expect(p.pad, 'scroll-padding-bottom covers the bar').toBeGreaterThanOrEqual(p.bar);
+
+		const terms = page.getByTestId('footer-terms');
+		await expect(terms).toBeAttached();
+		const bottomAfter = async (how: 'scroll' | 'focus') => {
+			await page.evaluate(() => window.scrollTo(0, 0));
+			await terms.evaluate((el, h) => {
+				if (h === 'scroll') el.scrollIntoView({ block: 'nearest' });
+				else (el as HTMLElement).focus();
+			}, how);
+			return terms.evaluate((el) => el.getBoundingClientRect().bottom);
+		};
+		for (const how of ['scroll', 'focus'] as const) {
+			const bottom = await bottomAfter(how);
+			expect(bottom, `${how}: the link ends above the tab bar`).toBeLessThanOrEqual(
+				(await barTop()) + 0.5
+			);
+		}
+
+		// No bar on a page without the build tabs: no scroll padding.
+		await page.goto(chapterUrl);
+		await page.waitForLoadState('networkidle');
+		await expect(page.locator('nav.tabs[data-bottom]')).toHaveCount(0);
+		expect(await rootScrollPadding(page)).toMatch(/^(auto|0px)$/);
+
+		// Desktop width, same build page: the bar is gone and so is the padding.
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto(`/builds/${buildId}/print`);
+		await page.waitForLoadState('networkidle');
+		expect(await rootScrollPadding(page)).toMatch(/^(auto|0px)$/);
 	});
 
 	test('Overview: compact filament rows, spool + opens from the row and saves', async ({

@@ -20,7 +20,10 @@
 		| 'more'
 		| 'pin'
 		| 'camera'
-		| 'close';
+		| 'close'
+		| 'reset'
+		| 'edit'
+		| 'trash';
 
 	const PATHS: Record<IconName, string> = {
 		layers: '<path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/>',
@@ -37,7 +40,11 @@
 		more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
 		pin: '<path d="M12 17v5"/><path d="M8 3h8l-1 6 3 4H6l3-4z"/>',
 		camera: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',
-		close: '<path d="M6 6l12 12M18 6 6 18"/>'
+		close: '<path d="M6 6l12 12M18 6 6 18"/>',
+		reset: '<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/>',
+		edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
+		trash:
+			'<path d="M4 7h16"/><path d="M10 7V4h4v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>'
 	};
 
 	let { name, size = 16, label }: { name: IconName; size?: number; label?: string } = $props();

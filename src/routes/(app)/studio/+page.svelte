@@ -87,7 +87,6 @@
 	{/if}
 	<div class="top">
 		<div class="titles">
-			<div class="kicker">Studio</div>
 			<div class="st-title">
 				<h1>Play with designs, no build needed</h1>
 				<InfoTip label="About drafts"

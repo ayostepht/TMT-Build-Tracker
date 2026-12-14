@@ -23,7 +23,7 @@
 <main id="main" class="wrap" tabindex="-1">
 	<article class="card legal-page">
 		<header class="legal-head">
-			<div class="kicker legal-brand"><AppMark size={24} />TMT Build Tracker</div>
+			<div class="brand-lockup"><AppMark size={24} />TMT Build Tracker</div>
 			<h1>{title}</h1>
 			<p class="muted">Last updated <time datetime={updated}>{updated}</time></p>
 		</header>
@@ -51,11 +51,6 @@
 		display: grid;
 		gap: var(--sp-8);
 		min-width: 0;
-	}
-	.legal-brand {
-		display: flex;
-		align-items: center;
-		gap: 8px;
 	}
 	.legal-head {
 		display: grid;

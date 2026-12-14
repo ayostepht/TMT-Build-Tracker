@@ -64,7 +64,8 @@ export function validateChoices(
  * DISPLAY ONLY: when a build or design picks a non-default variant option whose
  * parts have no 3D geometry (e.g. the foaming bucket seat), the viewer draws the
  * replaced default parts' shapes in that place, in the replacing part's colour,
- * and a tap selects the replacing part. Nothing server-side, no printing, plates,
+ * and a tap selects the replacing part. This holds even when the build marks the
+ * replacing part as not printing: the shape stays in the chair. Nothing server-side, no printing, plates,
  * parts lists or accounting reads any of this. Parts are never re-oriented: the
  * viewer reuses the replaced part's own placed geometry as is (CLAUDE.md hard rule).
  */
@@ -104,37 +105,28 @@ export function replacementsOf(
 }
 
 /**
- * The one place that decides whether a replacing part may carry a stand-in:
- * a part the build marked as not printing does not. (The maintainer may yet
- * decide the opposite; change only this function.)
- */
-function canOwnStandIn(slug: string, skipped?: ReadonlySet<string>): boolean {
-	return !skipped?.has(slug);
-}
-
-/**
  * replaced part slug → replacing part slug that stands in for it in the preview.
  *
  * A group contributes only when at least one replacing part has no geometry; if
  * every replacing part has its own, the real shapes are drawn and nothing maps.
- * Owners are the replacing parts without geometry (option order) that are not
- * skipped; none left, nothing maps (the gap stays). Each replaced part that has
- * geometry maps to an owner: the first owner when there is one; with several
- * owners the replaced parts are spread in order (replaced[i] → owners[i % n]) so
- * every owner is reachable by tap. Replaced parts without geometry are left out.
+ * Owners are the replacing parts without geometry (option order). Whether the
+ * build prints an owner does not matter: a replacing part marked as not printing
+ * still owns its stand-ins, so the replaced shapes keep being drawn instead of
+ * leaving a gap (maintainer, 2026-12-13). Each replaced part that has geometry
+ * maps to an owner: the first owner when there is one; with several owners the
+ * replaced parts are spread in order (replaced[i] → owners[i % n]) so every
+ * owner is reachable by tap. Replaced parts without geometry are left out.
  */
 export function standInMap(
 	groups: VariantGroup[],
 	choices: Record<string, string> | null | undefined,
-	hasGeometry: (slug: string) => boolean,
-	skipped?: ReadonlySet<string>
+	hasGeometry: (slug: string) => boolean
 ): Map<string, string> {
 	const map = new Map<string, string>();
 	for (const r of replacementsOf(groups, choices)) {
 		const missing = r.replacing.filter((s) => !hasGeometry(s));
 		if (!missing.length) continue;
-		const owners = missing.filter((s) => canOwnStandIn(s, skipped));
-		if (!owners.length) continue;
+		const owners = missing;
 		r.replaced
 			.filter((s) => hasGeometry(s))
 			.forEach((s, i) => {

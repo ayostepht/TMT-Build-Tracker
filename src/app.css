@@ -726,12 +726,15 @@ button.ds-badge[aria-pressed='true']:hover:not(:disabled) {
 	font-size: var(--fs-md);
 	color: var(--muted);
 }
-.kicker {
-	font: 600 var(--fs-xs)/1 var(--f-body);
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--muted);
-	margin-bottom: var(--sp-3);
+/* App mark + name above a sign-in or legal card; the wordmark voice of the top bar's .brand. */
+.brand-lockup {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-4);
+	font: 700 var(--fs-lg)/1 var(--f-display);
+	letter-spacing: 0.02em;
+	color: var(--ink);
+	margin-bottom: var(--sp-5);
 }
 /* .card is defined with .ds-card in the shared primitives above. */
 a {
@@ -1187,19 +1190,6 @@ a.pill-link {
 		transparent 2px 5px
 	) !important;
 }
-.tog {
-	display: flex;
-	align-items: center;
-	gap: var(--sp-3);
-	font-size: var(--fs-sm);
-	color: var(--muted);
-}
-.tog select {
-	padding: var(--sp-2) var(--sp-3);
-	border-radius: var(--r-md);
-	border: 1px solid var(--field-line);
-	background: var(--card);
-}
 
 /* groups */
 .group-head {
@@ -1212,10 +1202,6 @@ a.pill-link {
 .meta {
 	font-size: var(--fs-sm);
 	color: var(--muted);
-}
-.rows {
-	display: grid;
-	gap: var(--sp-3);
 }
 .flash {
 	outline: 3px solid var(--accent);
@@ -1239,19 +1225,6 @@ a.pill-link {
 }
 .pname {
 	font-weight: 600;
-}
-.psub {
-	font-size: var(--fs-xs);
-	color: var(--muted);
-	display: flex;
-	gap: var(--sp-4);
-	flex-wrap: wrap;
-	align-items: center;
-}
-.settings {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--sp-2);
 }
 
 .detail {
@@ -1514,11 +1487,6 @@ label.field select {
 	}
 }
 @media (max-width: 760px) {
-	.settings {
-		grid-column: 1 / -1;
-		order: 3;
-	}
-
 	.detail {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -1553,10 +1521,6 @@ label.field select {
 		min-width: 40px;
 		min-height: 40px;
 	}
-	.tog {
-		min-height: 40px;
-	}
-	.tog select,
 	.chapter select,
 	.logform input,
 	.logform select,
@@ -1612,6 +1576,9 @@ label.field input[type='file'] {
 @media (max-width: 760px) {
 	:root:has(nav.tabs[data-bottom]) {
 		--bottom-bar-h: calc(56px + env(safe-area-inset-bottom, 0px));
+		/* Keep scrolled-to targets (scrollIntoView, #anchors, keyboard focus, find) above the bar.
+		   Only while the bar is present, so desktop and bar-less phone pages keep the default. */
+		scroll-padding-bottom: calc(var(--bottom-bar-h) + var(--sp-3));
 	}
 }
 
