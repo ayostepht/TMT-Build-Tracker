@@ -188,27 +188,27 @@ _Updated 2026-12-14. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
 
 ## Next step
 
-1. **Release 0.12.0 is prepared and waits for the maintainer** (asked for on 2026-12-14:
-   "prep 0.11.1"; the number was left to the coordinator, and it is 0.12.0 because it
-   carries migration 0010 and the design refresh). Release pull request #284 is merged
-   (`edge` 692280f: version, changelog section, frozen fixture `fixtures/v0.12.0/`). The
-   promote workflow ran for exactly that commit (branch `promote/692280f`) and its pull
-   request into `main` is **#286**, both required checks green on 78e2240. Left: the
-   maintainer checks r103, merges #286 with a merge commit and creates tag `v0.12.0` on
-   `main` (release form, Target `main`); then confirm that `latest`, `0.12.0` and `0.12`
-   share one digest and write the release into STATUS item 0. The published release is
-   still 0.11.0 (tag `v0.11.0` on `main` 846c215).
+1. **0.12.0 is released** (2026-12-14; the maintainer: "Lets go ahead with 0.12.0"). The
+   coordinator merged the promote pull request #286 with a merge commit (`main` 54c317e) and
+   created release `v0.12.0` on it, notes from the changelog section. `latest`, `0.12.0`,
+   `0.12` and `sha-54c317e` share digest `sha256:d4c2648bb078…` (amd64 and arm64). STATUS
+   item 0 has the details. Next for the release line: item 7 of the overnight list,
+   dependency updates, one pull request alone; and a 0.12.1 once the fix below is in.
+   **In flight: thread "Fix: one-piece handle draws nothing in the chair"** (a facilitator,
+   branch `fix/one-piece-handle-preview`, started 2026-12-14). The maintainer on the test
+   copy: "When I add the beta one piece handle to design studio it doesn't render anything
+   in its place", then "It is a custom part, not the H series 1 piece, but the beta custom
+   1 piece". Goal: a custom piece that replaces kit parts keeps the replaced shapes drawn
+   in the chair, in its colour, unmarked (the rule of 2026-12-13 behind #278, which only
+   covers the kit's variant options). The thread reproduces first and comes back before any
+   schema or shared-type change. The gap is in 0.12.0.
 
-2. **Test copy: r103 = `edge` 692280f, the 0.12.0 release commit** (2026-12-14 07:05 UTC,
-   `deploy-test` hook, no migration, journal 11; rollback: restore
-   `tmt-backup-pre-20261214-070515-692280f.db` and pin the r102 digest
-   `sha256:89e67f242507…`). Deployed on its own so the release can be checked as it will
-   ship. It holds #283 on top of r102. The maintainer checked r100 (2026-12-13: "Test copy
-   looks good"); r101 (#277, #278), r102 (#280, #281) and r103 are not checked yet.
-   **Waiting to be deployed, on purpose:** `edge` is ahead of the test copy by #285, #287
-   and #288 (the overnight work below, not part of 0.12.0). The maintainer agreed
-   (2026-12-14) that it merges after the release commit and stays off the test copy until
-   they have said that the release build passes; then deploy `edge` as one batch (r104).
+2. **Test copy: r104 = `edge` e2f9efe** (2026-12-14 16:55 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261214-165522-e2f9efe.db` and
+   pin the r103 digest `sha256:aec500cc4dd0…`). One batched deploy of #285, #287 and #288
+   after the maintainer said "r103 passes". **The maintainer has checked everything up to
+   and including r104** (2026-12-14: "r103 passes", "104 passes"). Nothing on `edge` is
+   held back from the test copy.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
    "Conventions"), with rendered prototypes before any large UI change is implemented.
@@ -348,22 +348,28 @@ _Updated 2026-12-14. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
      used but undefined in `landing/LandingBoard.svelte` and `landing/NextUpCard.svelte`;
      `PlanAgenda` asks for font weight 800 without a font file; `--scrim-strong` is unused.
 
-4. **Hosted:** the live site runs `main` c808d08 (twenty-first deploy, 2026-12-11).
-   **Ports are running** (maintainer, 2026-12-14: "identify and spin up appropriate threads
-   to work on any needed porting to hosted. They can merge but do not ping unraid to update
-   so I can verify first"): the coordinator merges them into hosted `main` and writes **no
-   READY block** until the maintainer asks. Each merge publishes `latest`, which the live
-   site would pick up at its next pull for any reason. Plan, in four pull requests there:
-   G1 server and planner follow-ups (#248 to #251, #253): **merged** as hosted #106; G3
-   stand-in parts (#274 and the stand-in part of #278): **merged** as hosted #107; G2
-   planner manual moves (#256, migration `0006`, two nullable columns): running in the
-   thread "Hosted port G2: move plates by hand in the planner"; G4 design refresh (#261 to
-   #272 and the rest of #278 and #280): starts after G2 merges. A fifth small port carries
-   #283 (the same three points apply there). Coordinator's decisions for the ports: G2
-   ignores the rows saved by "Accept plan" and never deletes them (hosted forbids deleting
-   user rows without a yes); G4 leaves the hosted-only screens as they are after a
-   removed-style check; no WebKit job in hosted CI. Hosted's own HANDOFF and STATUS are
-   updated when no hosted code pull request is in flight.
+4. **Hosted:** the live site runs `main` c808d08 (twenty-first deploy, 2026-12-11); hosted
+   `main` is 9d121b6. Ports (maintainer, 2026-12-14: "identify and spin up appropriate
+   threads to work on any needed porting to hosted. They can merge but do not ping unraid
+   to update so I can verify first"): the coordinator merges them into hosted `main`. Each
+   merge publishes `latest`, which the live site would pick up at its next pull for any
+   reason. **Merged, not live:** G1 server and planner follow-ups (#248 to #251, #253) as
+   hosted #106; G3 stand-in parts (#274 and the stand-in part of #278) as #107; G2 planner
+   manual moves (#256, migration `0006`, two nullable columns) as #108; the port of #283 as
+   #110. **Running:** G4 design refresh (#261 to #272 and the rest of #278 and #280) in the
+   thread "Hosted port G4: design refresh", branch `port/design-refresh`; it stalled
+   overnight waiting on its e2e run and was restarted on 2026-12-14 16:50 UTC; no pull
+   request yet. **Go-ahead for the live site** (maintainer, 2026-12-14): "Ready for hosted
+   to go live when the UI refresh is ready". So: when G4 is merged with all three checks
+   green, write the READY block from hosted HANDOFF item 0a (it covers #106, #107, #108,
+   #110 and G4) and quote that sentence in it. Not ported yet: #285, #287, #288, and the
+   handle fix above when it lands. Coordinator's decisions for the ports: G2 ignores the
+   rows saved by "Accept plan" and never deletes them (hosted forbids deleting user rows
+   without a yes); G4 keeps the hosted palette and leaves the hosted-only screens as they
+   are; no WebKit job in hosted CI. Hosted threads open pull requests with
+   `gh pr create --repo` for the hosted repository, not with the T3 pull-request tool (it
+   once pushed a branch to this repository instead; that branch is deleted). Hosted's own
+   HANDOFF and STATUS are updated when no hosted code pull request is in flight.
 
 5. **Closed choices** (maintainer, 2026-12-13: "Whatever you and the designer think"): the
    planner's kept defaults stay as they are; the unweighed hint stays off the phone header
