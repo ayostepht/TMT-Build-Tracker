@@ -12,9 +12,11 @@ const DB_DIR = 'data/e2e';
 const APP_DIR = `${DB_DIR}/app`;
 // E2E_BASE_URL points the suite at an already running instance (for example the Docker image).
 const EXTERNAL = process.env.E2E_BASE_URL;
-// WebKit runs only the real-mouse drag spec (plan-drag.spec.ts). CI installs chromium only, so the project
-// is added only when the WebKit browser is installed here (`npx playwright install webkit`); otherwise it
-// is left out and the spec runs in Chromium alone, with no failure.
+// WebKit runs only the real-mouse drag spec (plan-drag.spec.ts). The project exists only when the WebKit
+// browser is installed (`npx playwright install webkit`); without it the spec runs in Chromium alone, with
+// no failure. CI installs WebKit in its own job and runs `--project=webkit`; the Chromium shards run
+// `--project=chromium`. Naming a project that does not exist makes Playwright exit 1, so that job cannot
+// pass with zero tests.
 const HAS_WEBKIT = (() => {
 	try {
 		return existsSync(webkit.executablePath());
