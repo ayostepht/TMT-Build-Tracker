@@ -6,6 +6,11 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Fixed
+
+- **A color's filament can no longer change to a material its parts cannot use.** Picking a new filament for a color, applying a palette or undoing one is refused when a part on that color needs another material (for example a rigid part on a color that would become TPU), with a sentence that names the parts and what they need. Before, only moving a single part was checked. On the Design tab a refused palette keeps its preview and shows the reason next to Apply; a refused swatch pick keeps the tapped swatch in view below the message and puts the detail row back as it was.
+- The activity entry for undoing a palette now says when it removed color slots that were added for locked parts.
+
 ## [0.12.0] - 2026-12-14
 
 **Upgrading:** back up your `/data` folder first. This release adds one database migration (0010, additive: two columns on a plate's plan, `pin_pos` and `pin_after`, for the place of a plate you moved by hand; existing data is not rewritten). It runs automatically when the container starts, cannot be undone, and needs nothing from you by hand, so to go back to 0.11.0 you restore the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).
@@ -33,8 +38,6 @@ The rest of the changes tidy the look of the whole app: denser lists, flat cards
 
 ### Fixed
 
-- **A color's filament can no longer change to a material its parts cannot use.** Picking a new filament for a color, applying a palette or undoing one is refused when a part on that color needs another material (for example a rigid part on a color that would become TPU), with a sentence that names the parts and what they need. Before, only moving a single part was checked. On the Design tab a refused palette keeps its preview and shows the reason next to Apply; a refused swatch pick keeps the tapped swatch in view below the message and puts the detail row back as it was.
-- The activity entry for undoing a palette now says when it removed color slots that were added for locked parts.
 - On a phone, moving to a field or button with the keyboard, or jumping to a place on the page, no longer leaves it hidden under the bottom tab bar of a build.
 - On a phone, while a palette is being previewed on the Design tab, a palette or control you move to no longer ends up hidden under the Apply / Cancel bar.
 - The Stats tab updates right away after a new build, a deleted account, a Spoolman stock refresh or link, and a renamed member; before, these could take up to 5 seconds to show.
