@@ -29,7 +29,7 @@ The rest of the changes tidy the look of the whole app: denser lists, flat cards
 - **3D chair.** An option part without a 3D model (such as the foaming bucket seat) is shown as the parts it replaces instead of a gap. The shape stays in the chair when you mark that part "Not printing"; tapping it still opens the part, with "Bring back".
 - **Kit admin.** Kits and their MakeGood files are shown as compact lines, and part placement is a single flat editor. Place a replacing part where the parts it replaces sit with one button.
 - **Icons, headings and small controls.** One set of line icons for close, remove, chevrons and ticks; the print-log confirmation and sent-to-printer blocks are flat. The build's Settings tab shows a gear drawn like the app's other line icons, on the desktop tabs and in the phone's bottom bar. Pages open with their heading alone: the small captions above headings are gone, and the chapter role, template name and setup step sit in the line under the heading. The sign-in and legal pages open with the app mark and name. The reset, edit and delete buttons in the color tools use the same line icons as the rest of the app, and the link-to-build and link-to-plate selects on the Printers page match the other form fields.
-- Stricter validation of the post-sign-in redirect path: only a path inside the app is accepted.
+- Stricter validation of the post-sign-in redirect path: only a path inside the app is accepted, it is normalised before use (unusual values fall back to the default destination), and invitation links encode the invitation id.
 
 ### Fixed
 
