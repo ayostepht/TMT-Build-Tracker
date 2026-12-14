@@ -17,6 +17,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 - **Headings and small controls, tidied.** Pages open with their heading alone: the small captions above headings are gone, and the chapter role, template name and setup step sit in the line under the heading. The sign-in and legal pages open with the app mark and name. The reset, edit and delete buttons in the color tools use the same line icons as the rest of the app, and the link-to-build and link-to-plate selects on the Printers page match the other form fields.
 - **Settings tab.** The build's Settings tab shows a gear drawn like the app's other line icons, on the desktop tabs and in the phone's bottom bar.
 - **Kit admin placement.** Place a replacing part where the parts it replaces sit with one button.
+- Stricter validation of the post-sign-in redirect path: only a path inside the app is accepted.
 - **Icons and flat blocks.** One set of line icons for close, remove, chevrons and ticks; the print-log confirmation and sent-to-printer blocks are flat.
 - **Kit admin.** Kits and their MakeGood files are shown as compact lines, and part placement is a single flat editor.
 - **Design tab.** The Options / Colors / Palettes / Parts bar keeps a solid background while you scroll, and option descriptions sit behind an info button.

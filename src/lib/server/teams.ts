@@ -144,9 +144,15 @@ export function pendingInvitationCount(db: Db, email: string): number {
 		.filter((i) => i.email.toLowerCase() === email.toLowerCase()).length;
 }
 
-/** Only same-origin relative paths are allowed as post-login redirects. */
+/**
+ * Accepts a same-origin relative path as a post-login redirect: one leading slash, no
+ * backslash, no control character (U+0000-U+001F, U+007F). Anything else returns null.
+ */
 export function safeRedirect(v: string | null | undefined): string | null {
-	return v && v.startsWith('/') && !v.startsWith('//') && !v.includes('\\') ? v : null;
+	// eslint-disable-next-line no-control-regex
+	return v && v.startsWith('/') && !v.startsWith('//') && !/[\\\u0000-\u001f\u007f]/.test(v)
+		? v
+		: null;
 }
 
 export function slugify(name: string): string {
