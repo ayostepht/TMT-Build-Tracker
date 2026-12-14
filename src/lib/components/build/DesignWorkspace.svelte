@@ -12,6 +12,11 @@
 	} from '#lib/domain/design.ts';
 	import { swatchColors } from '#lib/domain/share-picture.ts';
 	import { standInMap } from '#lib/domain/variants.ts';
+	import {
+		customPartColors,
+		customStandInMap,
+		customStandInPart
+	} from '#lib/domain/custom-standins.ts';
 	import type { BuildView } from '#lib/domain/types.ts';
 	import { localAct } from '#lib/components/design/local-act.ts';
 	import { getArrangement, setBuildDesign, setVariant, updateFilament } from '#lib/client/api.ts';
@@ -155,6 +160,8 @@
 	});
 	const colors = $derived.by(() => {
 		const out = designColors(live);
+		// A custom piece's color is its filament slot, not the design's; it paints the shapes it stands in for.
+		Object.assign(out, customPartColors(live, new Set(Object.values(standIns))));
 		if (!preview) return out;
 		// Locked parts on a slot the previewed palette recolors keep their current color.
 		for (const p of ctx.view.allParts) {
@@ -165,21 +172,25 @@
 	});
 	const hidden = $derived(hiddenSlugs(live));
 	/**
-	 * Chosen variant parts without a 3D model of their own are previewed as the parts they replace
-	 * (display only). replaced slug → replacing slug; empty for default options and "none" options.
+	 * Parts that stand in for other parts' shapes in the 3D preview (display only), replaced slug →
+	 * replacing slug: chosen variant parts without a model of their own, and custom pieces that replace
+	 * kit parts marked "Not printing" (a custom piece has no model). Empty when nothing is replaced.
 	 */
 	const standIns = $derived.by((): Record<string, string> => {
 		const model = ctx.view.model;
 		if (!model) return {};
 		const placed = new Set(model.placements.filter((p) => p.placed).map((p) => p.slug));
 		const inGlb = new Set(model.slugs);
-		return Object.fromEntries(
-			standInMap(
-				ctx.view.variantGroups,
-				ctx.view.variantChoices,
-				(s) => inGlb.has(s) && placed.has(s)
-			)
+		const hasGeometry = (s: string) => inGlb.has(s) && placed.has(s);
+		const out = customStandInMap(
+			ctx.view.customPieces,
+			ctx.view.skipped.filter((s) => !s.custom).map((s) => s.slug),
+			hasGeometry
 		);
+		// A variant stand-in already on a slug keeps it.
+		for (const [k, v] of standInMap(ctx.view.variantGroups, ctx.view.variantChoices, hasGeometry))
+			out.set(k, v);
+		return Object.fromEntries(out);
 	});
 	/** replacing slug → names of the parts whose shape it borrows, for the part sheet line. */
 	const borrowed = $derived.by((): Record<string, string[]> => {
@@ -193,7 +204,12 @@
 	/** Distinct colors of the visible parts, most used first: the swatches of "Share a picture". */
 	const pictureSwatches = $derived(swatchColors(live, colors));
 	const stats = $derived(filamentStats(live));
-	const part = $derived(live.allParts.find((p) => p.slug === selected) ?? null);
+	// A tap on a shape a custom piece stands in for selects that piece: it has no slot to move or lock
+	// (its color is set under Custom parts), so its sheet is a reduced one.
+	const part = $derived(
+		live.allParts.find((p) => p.slug === selected) ??
+			(selected && borrowed[selected] ? customStandInPart(live, selected) : null)
+	);
 	/**
 	 * A part set to "Not printing" is not drawn: selecting it must not dim the whole chair. One that
 	 * stands in for other parts' shapes is still drawn (as those shapes), so it highlights as usual.
@@ -469,6 +485,7 @@
 						onskip={skipPart}
 						onrestore={restorePart}
 						onclose={closePart}
+						oncolors={() => setTab('parts')}
 					/>
 				</div>
 			{/if}
