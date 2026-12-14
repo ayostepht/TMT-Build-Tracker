@@ -58,7 +58,7 @@ npx playwright install chromium   # once
 npm run test:e2e -- e2e/<spec>.spec.ts --reporter=line
 ```
 
-Use `--reporter=line` (the html reporter waits for you on a failure). Specs share one database and one server per run: a spec that changes template-level data restores it in `afterAll`, and every spec must pass alone and in the full suite. Run one e2e run at a time on a machine (port 4173 and `build/` are shared). To run them in the matching container, the image tag must equal the `@playwright/test` version in `package.json`:
+Use `--reporter=line` (the html reporter waits for you on a failure). Specs share one database and one server per run: a spec that changes template-level data restores it in `afterAll`, and every spec must pass alone and in the full suite. Run one e2e run at a time per checkout (`build/` and `data/e2e` live in the checkout); a second checkout that runs at the same time needs its own port, for example `E2E_PORT=5180`, because the default 4173 is taken. To run them in the matching container, the image tag must equal the `@playwright/test` version in `package.json`:
 
 ```bash
 docker run --rm -v "$PWD":/app -w /app mcr.microsoft.com/playwright:v<version>-noble \
