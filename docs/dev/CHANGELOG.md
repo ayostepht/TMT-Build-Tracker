@@ -7,11 +7,18 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r107** (published `edge` bc9f85f, digest `sha256:88603be36114…82937fccbeb3`, 2026-12-15 05:43 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261215-054333-bc9f85f.db`, health ok, version 0.12.1): the 0.12.1 release
+  commit, deployed on its own before the tag: #294 (an option part set to Not printing
+  shows the standard shapes in the 3D chair) and #295 (version, changelog, frozen fixture)
+  on top of r106. The maintainer checked r106 ("1 pass", 2026-12-15); r107 is not checked
+  yet. 0.12.1 was tagged from this commit the same day.
 - **r106** (published `edge` 6e996b4, digest `sha256:b7fd887dc989…a0087c79ba`, 2026-12-15 03:16 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261215-031602-6e996b4.db`, health ok): #292, the "Replaces kit parts"
   list in "Add a custom part" and in the saved-part edit form stays open while parts are
-  ticked. Not yet checked by the maintainer.
+  ticked. Checked by the maintainer (2026-12-15).
 - **r105** (published `edge` c82c055, digest `sha256:97e2757456bd…9192c870285c`, 2026-12-14 18:08 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261214-180823-c82c055.db`, health ok): #291, deployed on its own for a
