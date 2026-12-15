@@ -6,14 +6,17 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-15
+
+**Upgrading:** back up your `/data` folder first, as for any update. This release has no database migrations, so nothing in your data changes, and going back to 0.12.0 is possible without restoring the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).
+
 ### Fixed
 
-- **Print tab on a phone: every control is a full touch target.** The "N parts without weight" link under a plate no longer shares its tap area with the Start button or the part row below it (plates that show it are slightly taller on touch screens), and the filament chips, "Hide printed" and "Group by" in the Filter sheet are 44 px high.
+- **Print tab on a phone: buttons and links are easier to tap.** The "N parts without weight" link under a plate no longer overlaps the Start button or the part row below it (plates that show it are slightly taller on touch screens), and the filament chips, "Hide printed" and "Group by" in the Filter sheet are bigger.
 - The "unlogged print" notice now appears once per plate, naming every unlogged print, instead of repeating when two printer jobs are linked to the same plate.
 - **A color's filament can no longer change to a material its parts cannot use.** Picking a new filament for a color, applying a palette or undoing one is refused when a part on that color needs another material (for example a rigid part on a color that would become TPU), with a sentence that names the parts and what they need. Before, only moving a single part was checked. On the Design tab a refused palette keeps its preview and shows the reason next to Apply; a refused swatch pick keeps the tapped swatch in view below the message and puts the detail row back as it was.
 - The activity entry for undoing a palette now says when it removed color slots that were added for locked parts.
-- **A custom part that replaces kit parts no longer leaves a gap in the 3D chair.** When you add your own part (for example a beta one-piece push handle) and mark the kit parts it replaces, the Design tab and Studio keep drawing the replaced parts' shapes in your part's color; a custom part has no 3D model of its own. Tapping one of those shapes shows the custom part, with a button to the Parts tab where its color is set. Bring a replaced part back and it is drawn as itself again.
-- **An option part set to "Not printing" no longer leaves a gap in the 3D chair.** When you choose another option (for example the one-piece push handle) and mark its part as not printing, the Design tab and Studio draw the standard option's shapes in its place, in that part's color, also when the part has a 3D model of its own. Tapping one of those shapes shows the part; bring it back and it is drawn as itself again.
+- **The 3D chair no longer shows a gap for a part you replaced or turned off.** When you add your own part (for example a beta one-piece push handle) and mark the kit parts it replaces under "Replaces kit parts", the Design tab and Studio keep drawing the replaced parts' shapes in your part's color. The same happens when you choose another option (for example the one-piece push handle) and set its part to "Not printing": the standard option's shapes are drawn in its place, in that part's color. Tapping one of those shapes shows the part (for a custom part, with a button to the Parts tab where its color is set); bring the part back and it is drawn as itself again.
 - **"Replaces kit parts" stays open while you tick parts.** In the "Add a custom part" sheet, the saved-part form and a saved part's edit form, the list no longer closes after every tick or untick; it closes when you close it.
 
 ## [0.12.0] - 2026-12-14
