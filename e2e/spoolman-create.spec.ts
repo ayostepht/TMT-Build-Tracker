@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { expect, test } from './fixtures';
+import { openSpoolmanSheet } from './integrations-helpers';
 import {
 	invite,
 	joinViaInvite,
@@ -43,11 +44,10 @@ test('create a vendor and filament from the picker and link the colour', async (
 	const { chapterUrl, buildId } = await ownerWithBuild(page, 'smcreate');
 	const view = await (await page.request.get(`/api/builds/${buildId}/view`)).json();
 	const role = view.parts.find((p: { slug: string }) => p.slug === 'handle-left').role as string;
-	await page.goto(`${chapterUrl}/integrations`);
-	await page.waitForLoadState('networkidle');
-	await page.getByTestId('spoolman-url').fill(mock.url.replace(/^https?:\/\//, ''));
-	await page.getByTestId('spoolman-save').click();
-	await expect(page.getByTestId('spoolman-deduct')).toBeEnabled();
+	const sheet = await openSpoolmanSheet(page, chapterUrl);
+	await sheet.getByTestId('spoolman-url').fill(mock.url.replace(/^https?:\/\//, ''));
+	await sheet.getByTestId('spoolman-save').click();
+	await expect(sheet.getByTestId('spoolman-deduct')).toBeEnabled();
 
 	await openPicker(page, buildId, role);
 	await page.getByTestId('spoolman-create-open').click();
@@ -110,11 +110,10 @@ test('add a spool in Spoolman, remove it with archive or keep, viewers see neith
 	const role = view.parts.find((p: { slug: string }) => p.slug === 'handle-left').role as string;
 	const hex = view.filaments.find((f: { key: string }) => f.key === role).hex.replace('#', '');
 	mock.addFilament({ id: 1, name: 'Cobalt Blue', color_hex: hex });
-	await page.goto(`${chapterUrl}/integrations`);
-	await page.waitForLoadState('networkidle');
-	await page.getByTestId('spoolman-url').fill(mock.url.replace(/^https?:\/\//, ''));
-	await page.getByTestId('spoolman-save').click();
-	await expect(page.getByTestId('spoolman-deduct')).toBeEnabled();
+	const sheet = await openSpoolmanSheet(page, chapterUrl);
+	await sheet.getByTestId('spoolman-url').fill(mock.url.replace(/^https?:\/\//, ''));
+	await sheet.getByTestId('spoolman-save').click();
+	await expect(sheet.getByTestId('spoolman-deduct')).toBeEnabled();
 
 	const tile = page.locator(`[data-testid="filament-tile"][data-role="${role}"]`);
 	await page.goto(`/builds/${buildId}`);

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { MockMoonraker } from '../src/lib/server/printers/mock-moonraker';
 import { expect, test } from './fixtures';
 import { ownerWithBuild } from './helpers';
+import { openPrinterForm } from './integrations-helpers';
 
 const FILE = 'Plate 1 - Handle Left.gcode';
 /** The only JSON-RPC methods the app may send to a stock U1 (reads, plus the one camera wake). */
@@ -186,10 +187,7 @@ test('Snapmaker U1 settings: Test camera wakes the camera once and shows a pictu
 	const u1 = await startU1(page, 'T');
 	try {
 		const { chapterUrl } = await ownerWithBuild(page, 'camera-u1-test');
-		await page.goto(`${chapterUrl}/integrations`);
-		await page.waitForLoadState('networkidle');
-		await page.getByTestId('add-printer').click();
-		await page.getByTestId('option-snapmaker-u1-lan').click();
+		await openPrinterForm(page, chapterUrl, 'snapmaker-u1-lan');
 		await page.getByLabel('Name', { exact: true }).fill('Form U1');
 		await page.getByTestId('pf-host').fill('127.0.0.1');
 		await page.getByTestId('pf-port').fill(String(u1.port));

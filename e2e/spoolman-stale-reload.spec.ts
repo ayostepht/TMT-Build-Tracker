@@ -1,6 +1,7 @@
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { expect, test } from './fixtures';
 import { openFilament, ownerWithBuild } from './helpers';
+import { openSpoolmanSheet } from './integrations-helpers';
 
 /**
  * A Spoolman weight must not stay stale after a reload. Linking a slot starts a refresh of the
@@ -39,12 +40,11 @@ test('a refresh that was in flight at a reload does not leave the old weight on 
 	mock.addFilament({ id: 1, name: 'Cobalt Blue', color_hex: hex });
 	mock.addSpool({ id: 1, filament_id: 1, initial_weight: 1000, used_weight: 100 });
 
-	await page.goto(`${chapterUrl}/integrations`);
-	await page.waitForLoadState('networkidle');
-	await page.getByTestId('spoolman-url').fill(mock.url.replace(/^https?:\/\//, ''));
-	await page.getByTestId('spoolman-save').click();
-	await expect(page.getByTestId('spoolman-deduct')).toBeEnabled();
-	await page.getByTestId('spoolman-kept-other').check();
+	const sheet = await openSpoolmanSheet(page, chapterUrl);
+	await sheet.getByTestId('spoolman-url').fill(mock.url.replace(/^https?:\/\//, ''));
+	await sheet.getByTestId('spoolman-save').click();
+	await expect(sheet.getByTestId('spoolman-deduct')).toBeEnabled();
+	await sheet.getByTestId('spoolman-kept-other').check();
 
 	// Hold the first refresh; the second (the reloaded page's) waits until the first has finished.
 	let seenRefreshes = 0;

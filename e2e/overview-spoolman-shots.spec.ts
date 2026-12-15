@@ -1,6 +1,7 @@
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { test } from './fixtures';
 import { openFilament, ownerWithBuild, SHOTS_ON, shot } from './helpers';
+import { openSpoolmanSheet } from './integrations-helpers';
 
 // Screenshots of Overview filaments, the wizard Spoolman step and Settings with Spoolman (#59).
 // Runs only with SHOTS_DIR set.
@@ -42,11 +43,10 @@ test('overview and wizard shots', async ({ browser }) => {
 			}
 		};
 		await overview('unconfigured');
-		await page.goto(`${chapterUrl}/integrations`);
-		await page.waitForLoadState('networkidle');
-		await page.getByTestId('spoolman-url').fill(mock.url.replace(/^https?:\/\//, ''));
-		await page.getByTestId('spoolman-save').click();
-		await page.getByTestId('spoolman-deduct').waitFor();
+		const sheet = await openSpoolmanSheet(page, chapterUrl);
+		await sheet.getByTestId('spoolman-url').fill(mock.url.replace(/^https?:\/\//, ''));
+		await sheet.getByTestId('spoolman-save').click();
+		await sheet.getByTestId('spoolman-deduct').waitFor();
 		await page.waitForTimeout(500);
 		for (const [w, h, scheme] of [
 			[390, 844, 'light'],
@@ -54,8 +54,7 @@ test('overview and wizard shots', async ({ browser }) => {
 			[1440, 900, 'light']
 		] as const) {
 			await view(w, h, scheme);
-			await page.goto(`${chapterUrl}/integrations`);
-			await page.waitForLoadState('networkidle');
+			await openSpoolmanSheet(page, chapterUrl);
 			await page.getByTestId('spoolman-kept-by').scrollIntoViewIfNeeded();
 			await page.waitForTimeout(300);
 			await shot(page, `${OUT}/settings-${w}-${scheme}.png`);

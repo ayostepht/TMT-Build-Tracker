@@ -1,8 +1,7 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { expect, test } from './fixtures';
 import {
-	closeTip,
 	invite,
 	joinViaInvite,
 	openFilament,
@@ -10,12 +9,15 @@ import {
 	ownerWithBuild,
 	uniqueEmail
 } from './helpers';
+import { openSpoolmanSheet } from './integrations-helpers';
 
 /**
  * Per-printer "Spoolman is kept up to date by". Each printer can override the chapter setting: a
  * run follows the printer it was logged on (matched by name); no printer, or a name that matches
  * none, follows the chapter. "Something else" printers are never deducted, "This app" ones are.
- * Every test makes its own chapter, build and printers, so nothing template-level changes.
+ * Every test makes its own chapter, build and printers, so nothing template-level changes. The
+ * chapter's choice is in the Spoolman sheet of the Printers list; each printer's own choice is a
+ * line in the settings of its page.
  */
 
 let mock: MockSpoolman;
@@ -68,17 +70,29 @@ async function setup(page: Page, label: string) {
 	return { chapterUrl, buildId, orgId, role, ids };
 }
 
-async function gotoIntegrations(page: Page, chapterUrl: string) {
-	await page.goto(`${chapterUrl}/integrations`);
+/** A printer's own page, with its settings loaded. */
+async function gotoPrinter(page: Page, chapterUrl: string, id: string) {
+	await page.goto(`${chapterUrl}/printers/${id}`);
+	await expect(page.getByTestId('printer-settings')).toBeVisible();
 	await page.waitForLoadState('networkidle');
 }
 
-/** Saves the address (the first save defaults the chapter to "This app"). */
+/** Close the Spoolman sheet with its Close button. */
+async function closeSheet(sheet: Locator) {
+	await sheet.getByRole('button', { name: 'Close', exact: true }).last().click();
+	await expect(sheet).toBeHidden();
+}
+
+/**
+ * Saves the address (the first save defaults the chapter to "This app"). Leaves the Spoolman sheet
+ * open on the Printers list and returns it.
+ */
 async function connect(page: Page, chapterUrl: string) {
-	await gotoIntegrations(page, chapterUrl);
-	await page.getByTestId('spoolman-url').fill(address());
-	await page.getByTestId('spoolman-save').click();
-	await expect(page.getByTestId('spoolman-deduct')).toBeEnabled();
+	const sheet = await openSpoolmanSheet(page, chapterUrl);
+	await sheet.getByTestId('spoolman-url').fill(address());
+	await sheet.getByTestId('spoolman-save').click();
+	await expect(sheet.getByTestId('spoolman-deduct')).toBeEnabled();
+	return sheet;
 }
 
 async function linkSlot(page: Page, buildId: string, role: string) {
@@ -120,41 +134,55 @@ test.describe('Spoolman per printer', () => {
 	}) => {
 		test.setTimeout(120_000);
 		const { chapterUrl, ids } = await setup(page, 'spp-ui');
-		await gotoIntegrations(page, chapterUrl);
-		// Without an address there is nothing to override.
-		const weightsTip = await openTip(page, 'About Spoolman weights');
-		await expect(weightsTip.getByTestId('spoolman-per-printer-note')).toBeVisible();
-		await closeTip(page, weightsTip);
-		await expect(page.getByTestId('spoolman-printers')).toHaveCount(0);
-
-		await connect(page, chapterUrl);
-		await expect(page.getByTestId('spoolman-printers')).toBeVisible();
-		const helpTip = await openTip(page, 'About per-printer Spoolman weights');
-		await expect(helpTip.getByTestId('spoolman-printers-help')).toContainText('This app');
-		await closeTip(page, helpTip);
 		const a = page.getByTestId(`spoolman-printer-${ids['Printer A']}`);
 		const b = page.getByTestId(`spoolman-printer-${ids['Printer B']}`);
-		await expect(a).toHaveValue('default');
-		await expect(a.locator('option[value="default"]')).toHaveText(
-			/Same as the chapter \(This app\)/
-		);
+		// Without an address there is nothing to override: no per-printer line, and the sheet says
+		// each printer can override the choice on its own page.
+		const sheet = await openSpoolmanSheet(page, chapterUrl);
+		const weightsTip = await openTip(page, 'About Spoolman weights');
+		await expect(weightsTip.getByTestId('spoolman-per-printer-note')).toBeVisible();
+		// Escape closes the tip first and leaves the sheet open, focus on the tip's "i" button; a
+		// second Escape closes the sheet and focus returns to the Spoolman line that opened it.
+		const tipButton = page.getByRole('button', { name: 'About Spoolman weights', exact: true });
+		await page.keyboard.press('Escape');
+		await expect(weightsTip).toBeHidden();
+		await expect(sheet).toBeVisible();
+		await expect(tipButton).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+		await expect(page.getByTestId('team-spoolman')).toBeFocused();
+		await gotoPrinter(page, chapterUrl, ids['Printer A']);
+		await expect(a).toHaveCount(0);
 
+		const sheet2 = await connect(page, chapterUrl);
+		await closeSheet(sheet2);
+		await gotoPrinter(page, chapterUrl, ids['Printer A']);
+		await expect(a).toBeVisible();
+		await expect(page.getByTestId('printer-settings')).toContainText('Spoolman weights');
+		await expect(a).toHaveValue('default');
+		await expect(a.locator('option[value="default"]')).toHaveText(/As the chapter \(This app\)/);
+
+		await gotoPrinter(page, chapterUrl, ids['Printer B']);
 		await b.selectOption('other');
 		await expect(b).toHaveValue('other');
 		await page.reload();
-		await page.waitForLoadState('networkidle');
 		await expect(b).toHaveValue('other');
+		await gotoPrinter(page, chapterUrl, ids['Printer A']);
 		await expect(a).toHaveValue('default');
 
 		// The default option follows the chapter's current choice.
-		await page.getByTestId('spoolman-kept-other').check();
+		const sheet3 = await openSpoolmanSheet(page, chapterUrl);
+		await sheet3.getByTestId('spoolman-kept-other').check();
+		await expect(sheet3.getByTestId('spoolman-kept-other')).toBeChecked();
+		await closeSheet(sheet3);
+		await gotoPrinter(page, chapterUrl, ids['Printer A']);
 		await expect(a.locator('option[value="default"]')).toHaveText(
-			/Same as the chapter \(Something else\)/
+			/As the chapter \(Something else\)/
 		);
-		// Back to "same as the chapter" clears the override.
+		// Back to "as the chapter" clears the override.
+		await gotoPrinter(page, chapterUrl, ids['Printer B']);
 		await b.selectOption('default');
 		await page.reload();
-		await page.waitForLoadState('networkidle');
 		await expect(b).toHaveValue('default');
 	});
 
@@ -163,7 +191,8 @@ test.describe('Spoolman per printer', () => {
 	}) => {
 		test.setTimeout(120_000);
 		const { chapterUrl, buildId, orgId, role, ids } = await setup(page, 'spp-app');
-		await connect(page, chapterUrl);
+		await closeSheet(await connect(page, chapterUrl));
+		await gotoPrinter(page, chapterUrl, ids['Printer B']);
 		await page.getByTestId(`spoolman-printer-${ids['Printer B']}`).selectOption('other');
 		await expect(page.getByTestId(`spoolman-printer-${ids['Printer B']}`)).toHaveValue('other');
 		await expect
@@ -196,12 +225,14 @@ test.describe('Spoolman per printer', () => {
 	}) => {
 		test.setTimeout(120_000);
 		const { chapterUrl, buildId, orgId, role, ids } = await setup(page, 'spp-rev');
-		await connect(page, chapterUrl);
-		await page.getByTestId('spoolman-kept-other').check();
-		await expect(page.getByTestId('spoolman-kept-other')).toBeChecked();
+		const sheet = await connect(page, chapterUrl);
+		await sheet.getByTestId('spoolman-kept-other').check();
+		await expect(sheet.getByTestId('spoolman-kept-other')).toBeChecked();
+		await closeSheet(sheet);
+		await gotoPrinter(page, chapterUrl, ids['Printer A']);
 		const a = page.getByTestId(`spoolman-printer-${ids['Printer A']}`);
 		await expect(a.locator('option[value="default"]')).toHaveText(
-			/Same as the chapter \(Something else\)/
+			/As the chapter \(Something else\)/
 		);
 		await a.selectOption('app');
 		await expect(a).toHaveValue('app');
@@ -227,7 +258,7 @@ test.describe('Spoolman per printer', () => {
 	test('an editor cannot change the per-printer choice', async ({ page, browser }) => {
 		test.setTimeout(120_000);
 		const { chapterUrl, orgId, ids } = await setup(page, 'spp-edit');
-		await connect(page, chapterUrl);
+		await closeSheet(await connect(page, chapterUrl));
 
 		const contexts: BrowserContext[] = [];
 		try {
@@ -238,9 +269,20 @@ test.describe('Spoolman per printer', () => {
 			contexts.push(joined.context);
 			const e = joined.page;
 			await e.setViewportSize({ width: 1440, height: 900 });
-			await gotoIntegrations(e, chapterUrl);
-			const select = e.getByTestId(`spoolman-printer-${ids['Printer A']}`);
-			if (await select.count()) await expect(select).toBeDisabled();
+			// The list says the chapter's choices are owners' to change; the Spoolman line is no button.
+			await e.goto(`${chapterUrl}/printers`);
+			await expect(e.getByTestId('autolog-section')).toContainText(
+				'Only chapter owners can change these.'
+			);
+			await expect(e.getByTestId('team-spoolman')).toBeVisible();
+			await expect(e.getByTestId('team-spoolman')).not.toHaveJSProperty('tagName', 'BUTTON');
+			await e.goto(`${chapterUrl}/printers#spoolman`);
+			await expect(e.getByTestId('autolog-section')).toContainText('Spoolman');
+			await expect(e.getByTestId('spoolman-sheet')).toBeHidden();
+			// A printer's page shows the choice as a value, not a select.
+			await gotoPrinter(e, chapterUrl, ids['Printer A']);
+			await expect(e.getByTestId(`spoolman-printer-${ids['Printer A']}`)).toHaveCount(0);
+			await expect(e.getByTestId('printer-settings')).toContainText('Spoolman weights');
 
 			const put = await e.request.put('/api/spoolman', {
 				data: {
@@ -262,7 +304,7 @@ test.describe('Spoolman per printer', () => {
 	}) => {
 		test.setTimeout(120_000);
 		const { chapterUrl, orgId, ids } = await setup(page, 'spp-api');
-		await connect(page, chapterUrl);
+		await closeSheet(await connect(page, chapterUrl));
 		const put = (m: Record<string, unknown>) =>
 			page.request.put('/api/spoolman', {
 				data: { organizationId: orgId, spoolmanKeptByPrinter: m },
@@ -289,14 +331,14 @@ test.describe('Spoolman per printer', () => {
 		}) => {
 			test.setTimeout(120_000);
 			const { chapterUrl, ids } = await setup(page, `spp-w${width}`);
-			await connect(page, chapterUrl);
+			await closeSheet(await connect(page, chapterUrl));
 			await page.setViewportSize({ width, height: 844 });
-			await gotoIntegrations(page, chapterUrl);
-			const box = page.getByTestId('spoolman-printers');
+			await gotoPrinter(page, chapterUrl, ids['Printer A']);
+			const box = page.getByTestId('printer-settings');
 			await expect(box).toBeVisible();
 			await expect(page.getByTestId(`spoolman-printer-${ids['Printer A']}`)).toBeVisible();
 			const m = await page.evaluate(() => {
-				const fs = document.querySelector('[data-testid="spoolman-printers"]') as HTMLElement;
+				const fs = document.querySelector('[data-testid="printer-settings"]') as HTMLElement;
 				const out = [...fs.querySelectorAll<HTMLElement>('*')]
 					.filter(
 						(el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1

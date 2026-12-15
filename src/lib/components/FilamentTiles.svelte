@@ -18,6 +18,7 @@
 	} from '#lib/client/api.ts';
 	import { getBuildCtx, filLabel } from './build-context.svelte.ts';
 	import { resolve } from '$app/paths';
+	import { spoolmanHref } from '#lib/workspace-links.ts';
 	import { page } from '$app/state';
 	import Swatch from './Swatch.svelte';
 	import SpoolRemaining from './SpoolRemaining.svelte';
@@ -48,11 +49,11 @@
 
 	// Spoolman (#59): each colour gets a line; "Connect Spoolman" only for editors of a workspace without it.
 	const spoolmanOn = $derived(ctx.view.spoolman?.configured ?? false);
-	const integrationsHref = $derived.by(() => {
+	const spoolmanLink = $derived.by(() => {
 		const slug = (page.data as { teams?: { id: string; slug: string }[] }).teams?.find(
 			(t) => t.id === ctx.view.build.organizationId
 		)?.slug;
-		return ctx.canEdit && slug ? resolve('/(app)/teams/[slug]/integrations', { slug }) : null;
+		return ctx.canEdit && slug ? spoolmanHref(slug) : null;
 	});
 	const printUrl = $derived(resolve('/(app)/builds/[id]/print', { id: ctx.id }));
 	const settingsUrl = $derived(resolve('/(app)/builds/[id]/settings', { id: ctx.id }));
@@ -448,9 +449,9 @@
 		</li>
 	{/each}
 
-	{#if !spoolmanOn && integrationsHref && stats.length}
+	{#if !spoolmanOn && spoolmanLink && stats.length}
 		<li class="ft-item">
-			<SpoolmanConnectLine href={integrationsHref} class="ds-rules__row" />
+			<SpoolmanConnectLine href={spoolmanLink} class="ds-rules__row" />
 		</li>
 	{/if}
 

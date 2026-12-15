@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { ownerWithBuild, SHOTS_ON, shot } from './helpers';
-import { gotoIntegrations } from './integrations-helpers';
+import { openPrinterForm } from './integrations-helpers';
 
 /**
  * r49, API level: the connection options list, a manual (not connected) printer, and the
@@ -153,10 +153,7 @@ test('a Snapmaker U1 on Klipper shows the paxx12 camera hint and fills the strea
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	const { chapterUrl } = await ownerWithBuild(page, 'u1hint');
-	await gotoIntegrations(page, chapterUrl);
-	await page.getByTestId('add-printer').click();
-	await page.getByTestId('option-klipper-lan').click();
-	await expect(page.getByTestId('printer-form')).toBeVisible();
+	await openPrinterForm(page, chapterUrl, 'klipper-lan');
 	const hint = page.getByTestId('pf-camera-u1-hint');
 	await expect(hint).toHaveCount(0);
 	await page.getByLabel('Model (optional)').selectOption({ label: 'U1' });
@@ -183,9 +180,6 @@ test('a Snapmaker U1 on Klipper shows the paxx12 camera hint and fills the strea
 
 test('the stock-firmware Snapmaker U1 option shows no paxx12 camera hint', async ({ page }) => {
 	const { chapterUrl } = await ownerWithBuild(page, 'u1stock');
-	await gotoIntegrations(page, chapterUrl);
-	await page.getByTestId('add-printer').click();
-	await page.getByTestId('option-snapmaker-u1-lan').click();
-	await expect(page.getByTestId('printer-form')).toBeVisible();
+	await openPrinterForm(page, chapterUrl, 'snapmaker-u1-lan');
 	await expect(page.getByTestId('pf-camera-u1-hint')).toHaveCount(0);
 });

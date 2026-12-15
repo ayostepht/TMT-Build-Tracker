@@ -2,6 +2,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { expect, test } from './fixtures';
 import { invite, joinViaInvite, openFilament, ownerWithBuild, uniqueEmail } from './helpers';
+import { openSpoolmanSheet } from './integrations-helpers';
 
 /**
  * #59: Spoolman filaments. A colour slot links to a Spoolman filament; Spare then follows
@@ -42,13 +43,15 @@ async function workspace(page: Page, label: string) {
 	return { chapterUrl, buildId, role, hex };
 }
 
-/** Team page: enter the Spoolman address and save it (the first save defaults to "This app"). */
+/**
+ * Printers page, Spoolman sheet: enter the address and save it (the first save defaults to "This
+ * app"). The sheet stays open; the next navigation closes it.
+ */
 async function connect(page: Page, chapterUrl: string) {
-	await page.goto(`${chapterUrl}/integrations`);
-	await page.waitForLoadState('networkidle');
-	await page.getByTestId('spoolman-url').fill(address());
-	await page.getByTestId('spoolman-save').click();
-	await expect(page.getByTestId('spoolman-deduct')).toBeEnabled();
+	const sheet = await openSpoolmanSheet(page, chapterUrl);
+	await sheet.getByTestId('spoolman-url').fill(address());
+	await sheet.getByTestId('spoolman-save').click();
+	await expect(sheet.getByTestId('spoolman-deduct')).toBeEnabled();
 }
 
 const tileOf = (page: Page, role: string) =>
@@ -79,8 +82,7 @@ test.describe('Spoolman filaments (#59)', () => {
 		page
 	}) => {
 		const { chapterUrl } = await workspace(page, 'smkept');
-		await page.goto(`${chapterUrl}/integrations`);
-		await page.waitForLoadState('networkidle');
+		await openSpoolmanSheet(page, chapterUrl);
 		// Disabled until there is an address.
 		await expect(page.getByTestId('spoolman-deduct')).toBeDisabled();
 		await expect(page.getByTestId('spoolman-kept-other')).toBeDisabled();
@@ -91,13 +93,16 @@ test.describe('Spoolman filaments (#59)', () => {
 
 		await page.getByTestId('spoolman-kept-other').check();
 		await expect(page.getByTestId('spoolman-kept-other')).toBeChecked();
-		await page.reload();
-		await page.waitForLoadState('networkidle');
+		// Loading the page with #spoolman opens the sheet again for an owner.
+		await page.goto(`${chapterUrl}/printers#spoolman`);
+		await expect(page.getByTestId('spoolman-sheet')).toBeVisible();
 		await expect(page.getByTestId('spoolman-kept-other')).toBeChecked();
 		await expect(page.getByTestId('spoolman-deduct')).not.toBeChecked();
 		await page.getByTestId('spoolman-deduct').check();
+		await page.goto(`${chapterUrl}/printers`);
 		await page.reload();
-		await page.waitForLoadState('networkidle');
+		await page.goto(`${chapterUrl}/printers#spoolman`);
+		await expect(page.getByTestId('spoolman-sheet')).toBeVisible();
 		await expect(page.getByTestId('spoolman-deduct')).toBeChecked();
 	});
 
