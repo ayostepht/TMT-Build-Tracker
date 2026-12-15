@@ -21,8 +21,11 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 	try {
 		return await baseCall<T>(method, url, body);
 	} catch (e) {
-		if (e instanceof ApiError && e.status === 409 && typeof e.body.existingId === 'string')
-			throw new DuplicateError(e.message, e.body.existingId, e.status, e.body);
+		if (e instanceof ApiError && e.status === 409 && typeof e.body.existingId === 'string') {
+			// ApiError falls back to "Request failed (409)" when the body has no `error` text.
+			const message = typeof e.body.error === 'string' ? e.message : 'Already exists';
+			throw new DuplicateError(message, e.body.existingId, e.status, e.body);
+		}
 		throw e;
 	}
 }
