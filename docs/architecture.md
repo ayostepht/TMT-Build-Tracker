@@ -750,7 +750,7 @@ invite id in the validated redirect.
   links, Spoolman choice). `carriedLink()` is the only place a stored share link survives: the
   target supports links, no `shareLink` is supplied and the host is absent or the link
   placeholder. `configFromInput` (Test and camera test) follows the same rules. The form's
-  `switchChoices` (`PrinterForm.svelte`, `IntegrationPrinters.svelte`) lists every available
+  `switchChoices` (`PrinterForm.svelte`, `PrinterSettings.svelte`) lists every available
   option, "Not connected" included; caps do not count the printer itself again.
 - **Snapmaker U1 camera (stock firmware):** with no custom URL and no listed webcam a
   U1-profile printer resolves to `origin: 'snapmaker-u1'` with `stills` and `headers`
@@ -816,9 +816,16 @@ invite id in the validated redirect.
 
 - **r49 connections.** Options live in `src/lib/printers/connection-options.ts`
   (`GET /api/printers/options` returns `{ hosted, connectionOptions[] }`); setup text in
-  `setup-steps.ts`; chooser grouping and labels in `integrations-view.ts`. Printers are
-  added and edited only on the workspace Integrations page (`IntegrationPrinters`,
-  `PrinterForm` with an `option`); `/teams/[slug]/printers` is the status view.
+  `setup-steps.ts`; chooser grouping and labels in `integrations-view.ts`. Since #312 there
+  is one Printers place: `/teams/[slug]/printers` is the list with "For all printers"
+  (`PrintersForAll` → `SpoolmanSheet`), `/printers/[id]` is a printer's page (its load
+  checks the printer belongs to the chapter and returns id and name only; `PrinterSettings`
+  with the connection, prefers and hours sheets through `PrinterSheet`; `PrinterJobRow`)
+  and `/printers/new` adds one (`PrinterForm` with an `option` and a `flat` prop).
+  `/integrations` answers a 308 to `/printers`; link helpers `printerHref`,
+  `addPrinterHref`, `spoolmanHref` (`printers#spoolman`) and `addPrinterHrefFor` are in
+  `workspace-links.ts`. `UnloggedNotice` has a `line` variant. The page roots set their
+  own space under the chapter tabs (the chapter layout adds none).
   `PrinterPublic.connection` is `lan | link | manual`. Shared links work for Elegoo,
   Klipper (https and wss to the link host, `/access/oneshot_token`) and OctoPrint (polled:
   10 s active, 30 s idle, through pinned requests); Bambu LAN cannot use a link. Kind
@@ -876,7 +883,7 @@ invite id in the validated redirect.
 - **Spoolman per printer (unreleased):** `organization_settings.settings.spoolmanKeptByPrinter`
   (printer id → `'app' | 'other'`; no key = follow the workspace's `spoolmanKeptBy`; pruned in
   `DELETE /api/printers/[id]`; written owner-only through `PUT /api/spoolman`, UI in
-  `TeamIntegrations.svelte`). A run resolves its printer by name (`print_runs.printer`) with
+  `PrinterSettings.svelte`). A run resolves its printer by name (`print_runs.printer`) with
   `keptByForRun` in `domain/spoolman.ts`; no name, no match or two same-named printers that
   disagree fall back to the workspace. `syncLocked` uses the run's effective choice in place of
   `spoolmanAutoDeduct`; a run that stops being eligible keeps its ledger grams and is topped up

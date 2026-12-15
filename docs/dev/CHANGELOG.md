@@ -7,6 +7,16 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r112** (published `edge` 3553164, digest `sha256:084674546081…74b199b659096`, 2026-12-15 20:06 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261215-200635-3553164.db`, health ok): #312 (one Printers place: the
+  Printers and Integrations pages merged, a page per printer, `/integrations` redirects).
+  Not checked by the maintainer yet.
+- **r111** (published `edge` 34eb9b8, digest `sha256:caa4bb911fbd…dbe329b5d1c`, 2026-12-15 17:47 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261215-174736-34eb9b8.db`, health ok): #311 (patch and minor dependency
+  updates, `ws` and `mqtt` with upstream security fixes). Not checked by the maintainer
+  yet.
 - **r110** (published `edge` 1fff341, digest `sha256:394e989884fa…015da811df`, 2026-12-15 17:05 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261215-170540-1fff341.db`, health ok): #302 (invitations show a masked
