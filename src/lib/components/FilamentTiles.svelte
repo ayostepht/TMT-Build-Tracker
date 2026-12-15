@@ -22,6 +22,7 @@
 	import Swatch from './Swatch.svelte';
 	import SpoolRemaining from './SpoolRemaining.svelte';
 	import SpoolmanSlotLine from './SpoolmanSlotLine.svelte';
+	import SpoolmanConnectLine from './SpoolmanConnectLine.svelte';
 	import FilamentOnHand from './FilamentOnHand.svelte';
 	import InfoTip from './InfoTip.svelte';
 	import { calendarDayLabel } from './plan-view.ts';
@@ -281,7 +282,6 @@
 								slot={{ key: s.role, name: filLabel(f, s.role), spoolman: f?.spoolman }}
 								workspaceConfigured={spoolmanOn}
 								canEdit={canAdd}
-								{integrationsHref}
 								onchange={() => ctx.refresh()}
 							/>
 						</div>
@@ -445,10 +445,7 @@
 
 	{#if !spoolmanOn && integrationsHref && stats.length}
 		<li class="ft-item">
-			<div class="ds-rules__row ft-sm-off" data-testid="spoolman-line-off">
-				<span class="muted">Track these filaments' grams in Spoolman.</span>
-				<a class="btn ghost sm" href={integrationsHref}>Connect Spoolman</a>
-			</div>
+			<SpoolmanConnectLine href={integrationsHref} class="ds-rules__row" />
 		</li>
 	{/if}
 
@@ -659,12 +656,6 @@
 		background: var(--warn-soft);
 		white-space: nowrap;
 		flex: none;
-	}
-	.ft-sm-off {
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: var(--sp-2) var(--sp-5);
-		font-size: var(--fs-sm);
 	}
 	/* What a row opens to: stock, spare notes, Spoolman, on-hand switch, add form and history. */
 	.ft-edit {

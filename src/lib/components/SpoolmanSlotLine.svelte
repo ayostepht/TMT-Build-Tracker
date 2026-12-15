@@ -17,7 +17,8 @@
 	/**
 	 * One slot's Spoolman line (issue #59): not linked -> "Link to Spoolman", linked -> the filament,
 	 * grams left (stale note when Spoolman was unreachable), spool in use, "Shared with N other
-	 * builds", the pre-link prompt and unlink. Everything it changes goes through the server; it
+	 * builds", the pre-link prompt and unlink. Without Spoolman it renders nothing: the "Connect Spoolman" prompt is shown once under the list
+	 * (SpoolmanConnectLine). Everything it changes goes through the server; it
 	 * calls `onchange` so the parent reloads the build. Needs no build context.
 	 *
 	 * Place it under a filament slot (FilamentTiles, SlotPanel, wizard step). `slot.spoolman` comes
@@ -28,15 +29,12 @@
 		slot,
 		workspaceConfigured,
 		canEdit,
-		integrationsHref = null,
 		onchange
 	}: {
 		buildId: string;
 		slot: Pick<FilamentRole, 'key' | 'name' | 'spoolman'>;
 		workspaceConfigured: boolean;
 		canEdit: boolean;
-		/** Where an owner sets Spoolman up (the Integrations page); shown when it is not set up yet. */
-		integrationsHref?: string | null;
 		onchange?: () => void | Promise<void>;
 	} = $props();
 
@@ -81,15 +79,7 @@
 	};
 </script>
 
-{#if !workspaceConfigured}
-	{#if integrationsHref}
-		<p class="sl muted" data-testid="spoolman-line-off">
-			Track this filament's grams in Spoolman.
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the href is resolved by the parent -->
-			<a href={integrationsHref}>Connect Spoolman</a>
-		</p>
-	{/if}
-{:else}
+{#if workspaceConfigured}
 	<div class="sl" data-testid="spoolman-line">
 		{#if !linked}
 			<span class="muted">Not linked to Spoolman</span>

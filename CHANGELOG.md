@@ -6,6 +6,13 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Fixed
+
+- **Clearer wording around printers.** The Plan and the setup wizard now say printers are added on the Integrations page, where that happens. A printer card with no schedule says in view that the printer counts as always attended, so plates may be planned overnight. The Printers page shows when a print ran as "2 h ago" instead of a full date and time, and print states as "Printing" or "Finished". The automatic print logging setting says that only chapter owners can change it, as before.
+- **Times read the same everywhere.** The Plan, the Now printing card and the unlogged-print notice show clock times in your device's format (for example 1:10 AM or 01:10), instead of the Plan always using a 24-hour clock.
+- **One Spoolman prompt instead of one per colour.** In setup step 3 and on the Design tab, a workspace without Spoolman shows "Connect Spoolman" once under the colour list, as the Overview does.
+- **Studio drafts for viewers.** Rename and Delete are disabled, with the reason, on drafts in a workspace where you are a viewer, instead of failing when pressed.
+
 ## [0.12.1] - 2026-12-15
 
 **Upgrading:** back up your `/data` folder first, as for any update. This release has no database migrations, so nothing in your data changes, and going back to 0.12.0 is possible without restoring the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).
