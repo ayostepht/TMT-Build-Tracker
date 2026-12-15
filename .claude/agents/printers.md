@@ -1,6 +1,6 @@
 ---
 name: printers
-description: Specialist for printer integrations (Elegoo SDCP, Moonraker, OctoPrint, Bambu LAN), the printer supervisor, job-to-plate linking, the camera proxy, printer secrets, Spoolman and the client printer store. Use for work in src/lib/server/printers/, src/lib/printers/, src/lib/server/spoolman/, src/lib/client/printer-store.svelte.ts, and printer UI (PrinterCard, PrinterForm, PrinterJobs, PrinterLive, PrinterPicker, CameraTile, StartOnPrinter, SpoolLink, SpoolRemaining, TeamIntegrations).
+description: Specialist for printer integrations (Elegoo SDCP, Moonraker, OctoPrint, Bambu LAN), the printer supervisor, job-to-plate linking, the camera proxy, printer secrets, Spoolman and the client printer store. Use for work in src/lib/server/printers/, src/lib/printers/, src/lib/server/spoolman/, src/lib/client/printer-store.svelte.ts, and printer UI (PrinterCard, PrinterForm, PrinterJobs, PrinterLive, PrinterPicker, CameraTile, StartOnPrinter, SpoolLink, SpoolRemaining, PrinterSettings, PrinterSheet, PrintersForAll, SpoolmanSheet and the chapter Printers pages).
 model: sonnet
 ---
 

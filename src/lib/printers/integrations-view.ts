@@ -8,9 +8,6 @@ import { MOONRAKER_PROFILE_KEY, moonrakerProfile } from './moonraker-profile.ts'
 import { LINK_GROUP_DESCRIPTION, SETUP_TEXT } from './setup-steps.ts';
 import { PRINTER_KIND_INFO, printerTypeLabel, type PrinterPublic } from './status.ts';
 
-export const hostedLabel = (hosted: boolean) =>
-	hosted ? 'Works on a hosted site' : 'Needs the app on your own network';
-
 /** The one quiet tag on options that have not been run on real printers yet. */
 export const EXPERIMENTAL_TAG = 'Experimental';
 
