@@ -482,14 +482,10 @@ async function addCustomPiece(page: Page, id: string, name: string, replaces: st
 	for (let i = 0; i < (await selects.count()); i++)
 		if (!(await selects.nth(i).inputValue())) await selects.nth(i).selectOption({ index: 2 });
 	if (replaces.length) {
-		const picker = dlg.getByTestId('custom-replaces');
-		for (const slug of replaces) {
-			// The "Replaces kit parts" disclosure collapses after each tick (an app quirk, reported), so a
-			// maker opens it again before the next one; a hidden checkbox cannot be ticked.
-			if (!(await picker.evaluate((e) => (e as HTMLDetailsElement).open)))
-				await picker.locator('summary').click();
+		// Open the "Replaces kit parts" list once, then tick every part: it stays open between ticks.
+		await dlg.getByTestId('custom-replaces').locator('summary').click();
+		for (const slug of replaces)
 			await dlg.locator(`[data-testid="custom-replace-part"][data-slug="${slug}"]`).check();
-		}
 	}
 	await dlg.getByTestId('custom-add').click();
 	await expect(dlg).toBeHidden();
