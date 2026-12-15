@@ -8,6 +8,7 @@
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
 	import SpoolmanSlotLine from '#lib/components/SpoolmanSlotLine.svelte';
 	import SpoolSuggestion from '#lib/components/SpoolSuggestion.svelte';
+	import SpoolmanConnectLine from '#lib/components/SpoolmanConnectLine.svelte';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -156,13 +157,12 @@
 						{/if}
 					</div>
 					{#if !draft && canEdit && grams > 0}<SpoolSuggestion role={f.key} />{/if}
-					{#if !draft}
+					{#if !draft && view.spoolman?.configured}
 						<SpoolmanSlotLine
 							buildId={view.build.id}
 							slot={f}
 							workspaceConfigured={view.spoolman?.configured ?? false}
 							{canEdit}
-							{integrationsHref}
 							onchange={() => ctx.refresh()}
 						/>
 					{/if}
@@ -191,6 +191,10 @@
 			</li>
 		{/each}
 	</ul>
+
+	{#if !draft && !view.spoolman?.configured && integrationsHref && view.filaments.length}
+		<SpoolmanConnectLine href={integrationsHref} />
+	{/if}
 
 	{#if canEdit}
 		<button type="button" class="btn" onclick={() => onadd?.()}>Add a color</button>

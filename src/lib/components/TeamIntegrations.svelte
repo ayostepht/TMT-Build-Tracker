@@ -140,7 +140,7 @@
 				/>
 				Log finished prints automatically
 			</label>
-			{#if !canEdit}<p class="muted">Only chapter owners and editors can change this.</p>{/if}
+			{#if !canEdit}<p class="muted">Only chapter owners can change this.</p>{/if}
 		{/if}
 	</section>
 
