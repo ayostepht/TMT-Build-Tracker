@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at 0a39a13; the test copy is on r108 = `edge` da47bab)._
+_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at 1fff341; the test copy is on r110 = `edge` 1fff341)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -25,8 +25,9 @@ done. Keep it under ~150 lines.
    "Handoff doc"); STATUS, this repository's deploy history and the architecture doc stay
    in git and are updated in batches. **A `planner` agent** owns the print planner and
    Stats since the same day (`.claude/agents/planner.md`).
-   **On `edge` since 0.12.1 (2026-12-15, no migration in any; r108 holds all but #305; not
-   yet checked on the test copy, r107 included).**
+   **On `edge` since 0.12.1 (2026-12-15, no migration in any; the test copy holds all of
+   it as r110; the maintainer checked r107 and r108, "passed"; r109 and r110 are not
+   checked yet).**
    _#304:_ a new build or draft starts with 0 spools; `recommendedSpools` is only a
    suggestion ("Need about N spools · I have N", `SpoolSuggestion.svelte`). A colour with no
    spools is short by what is left to print; a Not on hand colour is never also short
@@ -44,7 +45,30 @@ done. Keep it under ~150 lines.
    reasons ignore the viewer's locale.
    _#305:_ the 3D view no longer reloads or refits when the server returns the same model;
    the camera frames itself only until the maker moves it, "Reset view" frames the whole
-   chair. Not on the test copy yet.
+   chair.
+   _#308:_ a failed action shows an error toast above the bottom tabs and marks the build
+   offline; the layout has a sticky "Offline, showing the last saved state" strip and a
+   sticky, dismissible error banner (hidden while the matching toast shows); the header
+   reads "Offline" or "Reconnecting…". In `client/api/core.ts` the server's sentence wins
+   on every status and the generic 401/403/413/5xx sentences are fallbacks (the bare
+   "Internal error" counts as no sentence). The Now card puts its actions before the
+   camera on phones and shows partial runs in view; "Which part?" lists part names; both
+   Undo toasts last 15 s and a failed Undo stays; setup asks before removing a custom
+   part. Open: whether the Filter button should name the printer or filament; deleting a
+   print log has no undo; the "Which part?" dialog can preselect a busy printer.
+   _#302:_ invitations show a masked hint of the invited address (`maskEmail` in
+   `src/lib/server/invite-email.ts`, masked on the server); the email field is not
+   prefilled; the full address goes only to the signed-in matching user (maintainer,
+   2026-12-15).
+   _#309:_ a Spoolman refresh's `changed` is relative to what the page rendered (`?seen=`
+   fingerprints), so a weight no longer stays stale after a reload. Reprints are planned
+   first on each printer across all builds of the workspace, oldest failure first, then
+   build priority (maintainer, 2026-12-15); hand moves, anchors and pins still win;
+   filament on hand is still handed out in build-priority order.
+   _#307:_ the load-sensitive tests no longer race the clock (`limits.test.ts` uses an
+   injected clock and byte counts, `tires-kit-total.test.ts` is split per install). Open:
+   nine other unit tests assert on absolute milliseconds (tightest: `planner.test.ts`
+   100 ms).
    _#299:_ `src/lib/client/api.ts` is a barrel over `src/lib/client/api/*.ts`; new calls go
    in the module for their area; every client fetch goes through `core.ts` except `sendRaw`
    (XHR, upload progress; it does not clear caches on a 401).
@@ -54,9 +78,10 @@ done. Keep it under ~150 lines.
    editions (`scripts/edition-drift.intended.json`, six entries to confirm). First
    measurement: 846 `src` files in both, 390 identical, 40 mechanical only; most drift is
    feature drift. Suggested first area to converge: `src/lib/domain` with `src/lib/client`.
-   _Open:_ pull request #302 (draft) shows and prefills the invited email, held for a
-   product decision. E2E runs from parallel worktrees need their own `E2E_PORT`
-   (5173-5199).
+   _In progress:_ one Printers place (the Printers and Integrations pages merge; the
+   maintainer approved the prototype on 2026-12-15) on `feat/printers-one-place`;
+   dependency updates (patch and minor) on `chore/deps-2026-12`. E2E runs from parallel
+   worktrees need their own `E2E_PORT` (5173-5199).
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,
    Impeccable `init`: users, purpose, principles) and `DESIGN.md` with
    `.impeccable/design.json` (#259, Impeccable `document`: the visual system as built). Refresh
