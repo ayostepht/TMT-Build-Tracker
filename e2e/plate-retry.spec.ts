@@ -1,6 +1,6 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { ownerWithBuild, plateBlock, setGroupBy } from './helpers';
+import { ownerWithBuild, plateBlock, setGroupBy, SHOTS_ON, shot } from './helpers';
 import { confirmWhere, plateNo as plateNoOf, toPrintPlates } from './status-helpers';
 import type { Page } from '@playwright/test';
 
@@ -257,7 +257,7 @@ test('Link to plate while an earlier print of that plate is unlogged: the notice
 		await expect(notice).toBeVisible();
 		await expect(notice).toContainText(`Plate ${plate.number} has an unlogged`);
 		await expect(page.getByTestId('expected-unlogged')).toHaveCount(0);
-		if (process.env.TMT_SHOTS) {
+		if (SHOTS_ON) {
 			for (const [w, scheme] of [
 				[390, 'light'],
 				[390, 'dark'],
@@ -267,7 +267,7 @@ test('Link to plate while an earlier print of that plate is unlogged: the notice
 				await page.emulateMedia({ colorScheme: scheme });
 				await page.setViewportSize({ width: w, height: w === 390 ? 844 : 900 });
 				await notice.scrollIntoViewIfNeeded();
-				await page.screenshot({ path: `data/shots/link-notice-${w}-${scheme}.png` });
+				await shot(page, `plate-retry/link-notice-${w}-${scheme}.png`);
 			}
 			await page.emulateMedia({ colorScheme: null });
 			await page.setViewportSize({ width: 1440, height: 900 });

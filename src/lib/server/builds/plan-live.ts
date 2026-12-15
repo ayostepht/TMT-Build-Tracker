@@ -13,7 +13,7 @@
  * not pinned; the Plan screen is always right about itself.
  */
 import { combineStock } from '#lib/domain/plan-input.ts';
-import { planPrints } from '#lib/domain/planner.ts';
+import { planPrints, plannedRanks } from '#lib/domain/planner.ts';
 import type { Db } from '../db';
 import { getMemberActor } from '../printers/system';
 import { listPublic } from '../printers/store';
@@ -21,10 +21,16 @@ import { TtlMemo, PLAN_UNITS_TTL_MS, MAX_MEMO_ENTRIES, collectPlan } from './pla
 
 /** buildId -> plate number -> printer id. */
 export type LivePlanned = Map<string, Map<number, string>>;
+/** buildId -> plate number -> position among its printer's rows (0 = next): what "Next up" reads. */
+export type LiveRanks = Map<string, Map<number, number>>;
+interface LiveResult {
+	printers: LivePlanned;
+	ranks: LiveRanks;
+}
 
 /** Created on first use: plan-units.ts and this file import each other. */
-let cache: TtlMemo<LivePlanned> | null = null;
-const memo = () => (cache ??= new TtlMemo<LivePlanned>(PLAN_UNITS_TTL_MS, MAX_MEMO_ENTRIES));
+let cache: TtlMemo<LiveResult> | null = null;
+const memo = () => (cache ??= new TtlMemo<LiveResult>(PLAN_UNITS_TTL_MS, MAX_MEMO_ENTRIES));
 /** The plan loads every build's view, and a view asks for the plan: inside the computation it is pinned rows only. */
 let computing = false;
 
@@ -37,10 +43,20 @@ export const livePlanBusy = (): boolean => computing;
 
 /** Which printer the live plan puts each plate on, for every active build of the workspace. Empty without printers. */
 export function livePlannedPrinters(db: Db, orgId: string, now: number = Date.now()): LivePlanned {
+	return livePlan(db, orgId, now).printers;
+}
+
+/** Where the live plan puts each plate in its printer's queue (0 = next), for every active build of the workspace. */
+export function livePlannedRanks(db: Db, orgId: string, now: number = Date.now()): LiveRanks {
+	return livePlan(db, orgId, now).ranks;
+}
+
+function livePlan(db: Db, orgId: string, now: number): LiveResult {
 	const hit = memo().get(orgId, now);
 	if (hit) return hit;
 	const out: LivePlanned = new Map();
-	if (computing) return out;
+	const ranks: LiveRanks = new Map();
+	if (computing) return { printers: out, ranks };
 	computing = true;
 	try {
 		const actor = getMemberActor(db, orgId);
@@ -50,26 +66,26 @@ export function livePlannedPrinters(db: Db, orgId: string, now: number = Date.no
 			if (c.units.length) {
 				const { stock, holds } = combineStock(c.stock, minute, 'UTC');
 				const plan = planPrints(c.units, c.printers, { now: minute, stock, holds });
-				const first = new Map<string, number>();
-				for (const l of plan.lanes)
-					for (const r of l.rows) {
-						if (!r.buildId) continue;
-						const k = `${r.buildId}\u0001${r.plate}`;
-						if ((first.get(k) ?? Infinity) <= r.start) continue;
-						first.set(k, r.start); // the plate's earliest run decides
-						let m = out.get(r.buildId);
-						if (!m) out.set(r.buildId, (m = new Map()));
-						m.set(r.plate, l.printerId);
-					}
+				for (const r of plannedRanks(plan)) {
+					if (!r.buildId) continue;
+					let m = out.get(r.buildId);
+					if (!m) out.set(r.buildId, (m = new Map()));
+					m.set(r.plate, r.printerId);
+					let k = ranks.get(r.buildId);
+					if (!k) ranks.set(r.buildId, (k = new Map()));
+					k.set(r.plate, r.rank);
+				}
 			}
 		}
 	} catch {
 		// A failing plan must not take every build view down: fall back to pins only for a moment.
 		out.clear();
+		ranks.clear();
 		console.error('[tmt] live plan failed; showing pinned plates only');
 	} finally {
 		computing = false;
 	}
-	memo().set(orgId, out, now);
-	return out;
+	const res = { printers: out, ranks };
+	memo().set(orgId, res, now);
+	return res;
 }

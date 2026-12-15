@@ -24,6 +24,7 @@
 	import SpoolmanSlotLine from './SpoolmanSlotLine.svelte';
 	import SpoolmanConnectLine from './SpoolmanConnectLine.svelte';
 	import FilamentOnHand from './FilamentOnHand.svelte';
+	import SpoolSuggestion from './SpoolSuggestion.svelte';
 	import InfoTip from './InfoTip.svelte';
 	import { calendarDayLabel } from './plan-view.ts';
 
@@ -140,6 +141,8 @@
 		{@const unknownStock = s.haveSource === 'unknown'}
 		{@const scale = Math.max(s.haveGrams, s.used + s.need, 1)}
 		{@const isOpen = openRole === s.role}
+		{@const gone = s.notOnHand}
+		{@const noStock = !linked && !gone && stockKg(f ?? { spools: 0 }) <= 0}
 		{@const more = Math.ceil(-spare / 1000)}
 		{@const adds = f?.spoolAdds ?? []}
 		{@const hist = !!histOpen[s.role]}
@@ -176,7 +179,7 @@
 						role="img"
 						aria-label="{fmt(s.keptG)} g kept, {fmt(s.lostG)} g lost, {fmt(
 							s.need
-						)} g to print, of {fmt(s.haveGrams)} g on hand"
+						)} g to print{noStock ? ', no spools entered' : `, of ${fmt(s.haveGrams)} g on hand`}"
 						title="Kept, lost, then still to print, against the filament on hand"
 					>
 						<span class="kept" style="width:{(s.keptG / scale) * 100}%"></span>
@@ -200,17 +203,18 @@
 									({fmt(s.lostG)} g lost)</span
 								>{/if}</span
 						>
-						· {s.unknownParts.length ? '≥ ' : ''}{fmt(s.need)} g to print · {fmtSpools(
-							stockKg(f ?? { spools: 0 })
-						)} kg of spools</span
+						· {s.unknownParts.length ? '≥ ' : ''}{fmt(s.need)} g to print · {noStock
+							? 'no spools entered'
+							: `${fmtSpools(stockKg(f ?? { spools: 0 }))} kg of spools`}</span
 					>
 				</span>
 				<span
 					class="ft-spare"
 					data-testid="filament-spare"
-					class:ft-ok={!unknownStock && spare >= 0}
-					class:ft-bad={!unknownStock && spare < 0}
-					>{#if unknownStock}spare unknown{:else if spare >= 0}{s.unknownParts.length
+					class:ft-ok={!unknownStock && !gone && spare >= 0}
+					class:ft-bad={!unknownStock && !gone && spare < 0}
+					>{#if gone}not on hand{:else if unknownStock}spare unknown{:else if spare >= 0}{s
+							.unknownParts.length
 							? '≤ '
 							: ''}{fmt(spare)} g spare{:else}short {s.unknownParts.length ? '≥ ' : ''}{fmt(-spare)} g{/if}</span
 				>
@@ -269,11 +273,12 @@
 						</button>
 						{#if !wide}{@render plus(s.role, f, spoolmanLinked)}{/if}
 					</span>
-					{#if spare < 0 && !unknownStock}<span class="ft-more"
+					{#if spare < 0 && !unknownStock && !gone}<span class="ft-more"
 							>{linked
 								? 'Short of filament.'
 								: `Get ${more} more spool${more > 1 ? 's' : ''}.`}</span
 						>{/if}
+					{#if noStock && s.need > 0}<SpoolSuggestion role={s.role} />{/if}
 					{#if !f?.spoolman?.filamentId}<SpoolRemaining role={s.role} />{/if}
 					{#if spoolmanOn}
 						<div class="ft-sm" data-testid="filament-spoolman">

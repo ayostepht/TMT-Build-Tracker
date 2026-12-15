@@ -788,7 +788,14 @@ export interface FilamentStat {
 	startKg: number;
 	/** Spools added since the start (kg). */
 	addedKg: number;
+	/** "Not on hand" (#232): reported as Not on hand only; `short` and `shortByGrams` stay false / 0. */
+	notOnHand: boolean;
+	/** On hand with too little (or no stock entered yet): `shortByGrams` > 0. Never set for a Not on hand colour. */
 	short: boolean;
+	/**
+	 * Grams missing. With no stock entered (0 kg, app stock) it is exactly what is still to print (`need`):
+	 * prints already logged are not charged against stock that was never entered.
+	 */
 	shortByGrams: number;
 }
 
@@ -837,7 +844,11 @@ export function filamentStats(view: BuildView): FilamentStat[] {
 					)
 			)
 		];
-		const spare = haveGrams - have.usedGrams - need;
+		// No stock entered at all: the whole remaining need is missing; printed grams were not drawn from it.
+		const noStock = have.source === 'app' && haveGrams <= 0;
+		const usedForSpare = noStock ? 0 : have.usedGrams;
+		const spare = haveGrams - usedForSpare - need;
+		const gone = f.notOnHand;
 		return {
 			role: f.key,
 			used,
@@ -849,12 +860,13 @@ export function filamentStats(view: BuildView): FilamentStat[] {
 			unweighed: unknownParts.length,
 			haveGrams,
 			spareG: spare,
-			usedForSpare: have.usedGrams,
+			usedForSpare,
 			haveSource: have.source,
 			startKg,
 			addedKg: Math.round((stockKg(f) - startKg) * 100) / 100,
-			short: have.source !== 'unknown' && spare < 0,
-			shortByGrams: have.source === 'unknown' ? 0 : Math.max(0, -spare)
+			notOnHand: gone,
+			short: !gone && have.source !== 'unknown' && spare < 0,
+			shortByGrams: gone || have.source === 'unknown' ? 0 : Math.max(0, -spare)
 		};
 	});
 }

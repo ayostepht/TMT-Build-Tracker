@@ -1,15 +1,22 @@
-import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, openFilament, ownerWithBuild, uniqueEmail } from './helpers';
+import {
+	invite,
+	joinViaInvite,
+	openFilament,
+	ownerWithBuild,
+	uniqueEmail,
+	SHOTS_ON,
+	shot
+} from './helpers';
 
 /**
  * #59 part 3: "Create in Spoolman" in the link picker. No Spoolman filament matches, so the maker
  * creates the vendor and filament from the prefilled form and the colour is linked to it.
- * With SPOOLMAN_SHOTS=<dir> it also writes screenshots of the form (phone light/dark, desktop).
+ * With SHOTS_DIR set it also writes screenshots of the form (phone light/dark, desktop).
  */
-test.use({ deviceScaleFactor: process.env.SPOOLMAN_SHOTS ? 2 : 1 });
+test.use({ deviceScaleFactor: SHOTS_ON ? 2 : 1 });
 let mock: MockSpoolman;
 test.beforeAll(async () => {
 	mock = await startMockSpoolman();
@@ -49,9 +56,8 @@ test('create a vendor and filament from the picker and link the colour', async (
 	await expect(page.getByTestId('create-density')).not.toHaveValue('');
 	await expect(page.getByTestId('create-diameter')).toHaveValue('1.75');
 
-	const dir = process.env.SPOOLMAN_SHOTS;
-	if (dir) {
-		mkdirSync(dir, { recursive: true });
+	const dir = 'spoolman-create';
+	if (SHOTS_ON) {
 		for (const [w, h, scheme] of [
 			[390, 900, 'light'],
 			[390, 900, 'dark'],
@@ -64,9 +70,7 @@ test('create a vendor and filament from the picker and link the colour', async (
 			await page.getByTestId('create-vendor').fill('Brand New Vendor');
 			await expect(page.getByTestId('create-vendor-new')).toBeVisible();
 			await page.getByTestId('spoolman-create-form').scrollIntoViewIfNeeded();
-			await page
-				.getByTestId('spoolman-picker')
-				.screenshot({ path: `${dir}/create-form-${w}-${scheme}.png` });
+			await shot(page.getByTestId('spoolman-picker'), `${dir}/create-form-${w}-${scheme}.png`);
 		}
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await openPicker(page, buildId, role);
@@ -128,11 +132,9 @@ test('add a spool in Spoolman, remove it with archive or keep, viewers see neith
 	await expect(tile.getByTestId('spoolman-add')).toBeVisible();
 	await expect(tile.getByTestId('spool-add')).toHaveCount(0);
 
-	const dir = process.env.SPOOLMAN_SHOTS;
-	const shot = async (name: string) => {
-		if (!dir) return;
-		mkdirSync(dir, { recursive: true });
-		await tile.screenshot({ path: `${dir}/addspool-${name}.png` });
+	const dir = 'spoolman-create';
+	const snap = async (name: string) => {
+		await shot(tile, `${dir}/addspool-${name}.png`);
 	};
 
 	const add = async (kg: string, note: string) => {
@@ -143,7 +145,7 @@ test('add a spool in Spoolman, remove it with archive or keep, viewers see neith
 		return form;
 	};
 	await add('0.75', 'bought at the fair');
-	await shot('form-1440-light');
+	await snap('form-1440-light');
 	await tile.getByTestId('spool-save').click();
 	await expect(tile.getByTestId('spoolman-add-form')).toHaveCount(0);
 	await expect(tile.getByTestId('spool-add-row')).toHaveCount(1);
@@ -166,7 +168,7 @@ test('add a spool in Spoolman, remove it with archive or keep, viewers see neith
 	await expect(tile.getByTestId('spool-archive-question')).toContainText(
 		'Also archive it in Spoolman?'
 	);
-	await shot('archive-1440-light');
+	await snap('archive-1440-light');
 	await tile.getByTestId('spool-archive-yes').click();
 	await expect(rows).toHaveCount(1);
 	expect(mock.spools.get(first.id)!.archived).toBe(true);
@@ -178,7 +180,7 @@ test('add a spool in Spoolman, remove it with archive or keep, viewers see neith
 	await expect(rows).toHaveCount(0);
 	expect(mock.spools.get(second.id)!.archived).toBe(false);
 
-	if (dir) {
+	if (SHOTS_ON) {
 		for (const [w, scheme] of [
 			[390, 'light'],
 			[390, 'dark']
@@ -191,11 +193,11 @@ test('add a spool in Spoolman, remove it with archive or keep, viewers see neith
 			await tile.getByTestId('spoolman-add').click();
 			await tile.getByTestId('spool-kg').fill('0.75');
 			await tile.getByTestId('spool-note').fill('bought at the fair');
-			await shot(`form-${w}-${scheme}`);
+			await snap(`form-${w}-${scheme}`);
 			await tile.getByTestId('spool-save').click();
 			await expect(tile.getByTestId('spool-add-row')).toHaveCount(1);
 			await tile.getByTestId('spool-remove').click();
-			await shot(`archive-${w}-${scheme}`);
+			await snap(`archive-${w}-${scheme}`);
 			await tile.getByTestId('spool-archive-no').click();
 			await expect(tile.getByTestId('spool-add-row')).toHaveCount(0);
 		}
