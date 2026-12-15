@@ -50,9 +50,11 @@ const mk = () =>
 		'owner'
 	);
 const view = (id: string) => loadBuildView(db, id, 'owner')!;
-// The live plan's printer is not part of the arrangement: compare the plates without it.
+// The live plan's printer and queue place are not part of the arrangement: compare the plates without them.
 const plates = (id: string) =>
-	JSON.stringify(view(id).plates.map((p) => ({ ...p, plannedPrinterId: undefined })));
+	JSON.stringify(
+		view(id).plates.map((p) => ({ ...p, plannedPrinterId: undefined, plannedRank: undefined }))
+	);
 const move = (id: string) =>
 	updateBuildDesign(db, id, 'owner', { partRoles: { 'wing-left': 'primary' } });
 
