@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at 1fff341; the test copy is on r110 = `edge` 1fff341)._
+_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at f3d88e5; the test copy is on r112 = `edge` 3553164)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -26,8 +26,8 @@ done. Keep it under ~150 lines.
    in git and are updated in batches. **A `planner` agent** owns the print planner and
    Stats since the same day (`.claude/agents/planner.md`).
    **On `edge` since 0.12.1 (2026-12-15, no migration in any; the test copy holds all of
-   it as r110; the maintainer checked r107 and r108, "passed"; r109 and r110 are not
-   checked yet).**
+   it up to #312 as r112; the maintainer checked r107 and r108, "passed"; r109 to r112 are
+   not checked yet).**
    _#304:_ a new build or draft starts with 0 spools; `recommendedSpools` is only a
    suggestion ("Need about N spools · I have N", `SpoolSuggestion.svelte`). A colour with no
    spools is short by what is left to print; a Not on hand colour is never also short
@@ -65,6 +65,24 @@ done. Keep it under ~150 lines.
    first on each printer across all builds of the workspace, oldest failure first, then
    build priority (maintainer, 2026-12-15); hand moves, anchors and pins still win;
    filament on hand is still handed out in build-priority order.
+   _#312:_ the Printers and Integrations pages are one Printers tab: a list
+   (`/teams/[slug]/printers`) with "For all printers" (automatic logging, Spoolman), a page
+   per printer (`/printers/[id]`: camera, prints, settings) and an Add page
+   (`/printers/new`); `/integrations` answers a 308 to `/printers` and the Integrations
+   menu entry is gone. The chapter switcher and the nav follow the chapter being viewed
+   (`shownTeamId` in `(app)/+layout.svelte`), because `setActiveOrganization` runs after
+   the app layout load. Open: `TeamIntegrations.svelte`, `IntegrationPrinters.svelte` and
+   `integrations/+page.svelte` are unused and wait for a decision on deleting them;
+   `docs/images/screenshot-integrations.png` shows the old page; the Members tab sits flush
+   against the tab bar; one keyboard step in `printers-one-place.spec.ts` retries; the
+   hosted port (its Spoolman line and Moonraker link option need a check).
+   _#311:_ patch and minor dependency updates; `ws` 8.23.2 and `mqtt` 5.18.0 carry upstream
+   security fixes and the production audit is 0. Deferred: `prettier-plugin-svelte` 4.2.0
+   (reformats about 107 files, its own pull request), TypeScript 7, `@types/node` 26; four
+   moderate dev-only audit findings (drizzle-kit's old `esbuild`) wait for upstream.
+   _#313:_ the invite-hint tests and the changelog example use `example.com` addresses; a
+   test pins that malformed percent-escapes in the invite redirect give no hint and no
+   error. Pre-PR greps also look for addresses on real mail providers.
    _#307:_ the load-sensitive tests no longer race the clock (`limits.test.ts` uses an
    injected clock and byte counts, `tires-kit-total.test.ts` is split per install). Open:
    nine other unit tests assert on absolute milliseconds (tightest: `planner.test.ts`
