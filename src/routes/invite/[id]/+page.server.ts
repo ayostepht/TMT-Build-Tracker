@@ -38,20 +38,17 @@ function find(id: string) {
 export const load: PageServerLoad = ({ params, locals }) => {
 	const inv = find(params.id);
 	if (!inv) error(404, 'Invitation not found');
-	const status = inv.expiresAt < new Date() && inv.status === 'pending' ? 'expired' : inv.status;
 	return {
 		invitation: {
 			id: inv.id,
 			team: inv.team,
 			role: inv.role,
 			inviter: inv.inviter,
-			status,
+			status: inv.expiresAt < new Date() && inv.status === 'pending' ? 'expired' : inv.status,
 			slug: inv.slug,
-			// Shown while the invitation can still be used (whoever holds the link, as for the sign-in
-			// prefill); afterwards only to the person it was sent to.
+			// Only reveal the invited address to the person it was sent to.
 			email:
-				status === 'pending' ||
-				(locals.user && locals.user.email.toLowerCase() === inv.email.toLowerCase())
+				locals.user && locals.user.email.toLowerCase() === inv.email.toLowerCase()
 					? inv.email
 					: null
 		},

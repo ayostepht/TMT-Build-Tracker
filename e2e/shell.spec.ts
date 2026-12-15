@@ -1,4 +1,4 @@
-import { expect, test, newClientContext } from './fixtures';
+import { expect, test } from './fixtures';
 import {
 	closeTip,
 	createBuild,
@@ -14,8 +14,7 @@ import {
 	ownerWithBuild,
 	rows,
 	signUp,
-	uniqueEmail,
-	PASSWORD
+	uniqueEmail
 } from './helpers';
 import { badgeOf, chooseStatus, closeSheets } from './status-helpers';
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
@@ -376,77 +375,6 @@ test('members: a role change that the server refuses snaps back and shows the er
 	await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
 	await expect(page.getByTestId('role-changed')).toHaveCount(0);
 	await expect(sel).toHaveValue('owner');
-});
-
-test('invite link: the invited address is shown and prefilled on sign-up and sign-in', async ({
-	page,
-	browser
-}) => {
-	const { chapterUrl } = await ownerWithBuild(page, 'invprefill');
-	await page.goto(chapterUrl);
-	const email = uniqueEmail('prefill');
-	const link = await invite(page, email, 'viewer');
-	const path = new URL(link).pathname;
-
-	const ctx = await newClientContext(browser);
-	const guest = await ctx.newPage();
-	await guest.goto(path);
-	await guest.waitForLoadState('networkidle');
-	await expect(guest.getByTestId('invited-email')).toHaveText(email);
-
-	// Create account: the field is filled by the server, editable, and the URL carries no address.
-	await guest.getByRole('link', { name: 'Create account' }).click();
-	await expect(guest).toHaveURL(/\/signup\?redirect=/);
-	await guest.waitForLoadState('networkidle');
-	const signupEmail = guest.getByLabel('Email');
-	await expect(signupEmail).toHaveValue(email);
-	expect(guest.url()).not.toContain('email=');
-	expect(decodeURIComponent(guest.url())).not.toContain(email);
-	await signupEmail.fill(`edited-${email}`);
-	await expect(signupEmail).toHaveValue(`edited-${email}`);
-
-	// Sign in from the invite link.
-	await guest.goto(path);
-	await guest.getByRole('link', { name: 'Sign in' }).click();
-	await expect(guest).toHaveURL(/\/login\?redirect=/);
-	await guest.waitForLoadState('networkidle');
-	await expect(guest.getByLabel('Email')).toHaveValue(email);
-	expect(guest.url()).not.toContain('email=');
-
-	// Plain sign-up / sign-in: nothing prefilled.
-	await guest.goto('/signup');
-	await expect(guest.getByLabel('Email')).toHaveValue('');
-	await guest.goto('/login');
-	await expect(guest.getByLabel('Email')).toHaveValue('');
-
-	// An unknown invitation id: no address anywhere.
-	await guest.goto('/signup?redirect=%2Finvite%2Fno-such-invite');
-	await expect(guest.getByLabel('Email')).toHaveValue('');
-	await guest.goto('/login?redirect=%2Finvite%2Fno-such-invite');
-	await expect(guest.getByLabel('Email')).toHaveValue('');
-
-	// Once the invitation is used, neither the page nor the forms reveal the address.
-	await guest.goto(path);
-	await guest.getByRole('link', { name: 'Create account' }).click();
-	await guest.waitForLoadState('networkidle');
-	await guest.getByLabel('Name').fill('Pat Prefill');
-	await guest.getByLabel(/^Password/).fill(PASSWORD);
-	await guest.getByRole('button', { name: 'Create account' }).click();
-	await expect(guest).toHaveURL(new RegExp(`${path}$`));
-	await guest.waitForLoadState('networkidle');
-	await guest.getByRole('button', { name: 'Accept' }).click();
-	await expect(guest).toHaveURL(/\/teams\//);
-	await ctx.close();
-
-	const anon = await newClientContext(browser);
-	const used = await anon.newPage();
-	await used.goto(path);
-	await expect(used.getByTestId('invited-email')).toHaveCount(0);
-	await used.goto(`/signup?redirect=${encodeURIComponent(path)}`);
-	await expect(used.getByLabel('Email')).toHaveValue('');
-	await used.goto(`/login?redirect=${encodeURIComponent(path)}`);
-	await expect(used.getByLabel('Email')).toHaveValue('');
-	await anon.close();
 });
 
 test('wizard: the default MakeGood profile counts as the bed, so Continue works without a printer', async ({

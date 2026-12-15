@@ -2,7 +2,6 @@ import { redirect } from '@sveltejs/kit';
 import { accountsPaused, effectiveSignup } from '#lib/server/auth-policy.ts';
 import { appMode, oidcConfig, signupMode } from '#lib/server/config.ts';
 import { getDb } from '#lib/server/db/index.ts';
-import { invitedEmailFromRedirect } from '#lib/server/invite-email.ts';
 import { safeRedirect } from '#lib/server/teams.ts';
 import type { PageServerLoad } from './$types';
 
@@ -17,8 +16,6 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		sso: oidc ? { providerName: oidc.providerName } : null,
 		signup: effectiveSignup(getDb(), { publicMode, signup: signupMode() }),
 		accountsPaused: accountsPaused(getDb()),
-		redirectTo: to,
-		// Only for someone who came from a pending invitation link; the address never travels in the URL.
-		invitedEmail: invitedEmailFromRedirect(getDb(), to)
+		redirectTo: to
 	};
 };

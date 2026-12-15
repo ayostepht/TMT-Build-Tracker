@@ -8,9 +8,8 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Changed
 
-- **Invitations show the invited email address.** The invite page names the address the invitation was sent to, and the sign-up and sign-in forms you reach from it start with that address filled in.
 - **Option notes are visible.** In setup and Design → Options, the note under each option (for example that it needs a big enough printer bed) is shown under its name instead of behind an "i".
-- **Members page.** The role menu is a full-size control that says "Role changed" when it saves, roles read Owner, Editor and Viewer, you no longer see "Remove" on your own row, and members who can't invite see who can.
+- **Members page.** The role menu is a full-size control that says "Role changed" when it saves, roles read Owner, Editor and Viewer (also on the invite page), you no longer see "Remove" on your own row, and members who can't invite see who can.
 - Build phases read as words (Design, Plates, Printing, Assembly, Handoff, Handed off) in the build header, the build lists and Settings.
 
 ### Fixed
