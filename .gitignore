@@ -56,3 +56,6 @@ blob-report/
 
 # Impeccable design tool local cache
 .impeccable/hook.cache.json
+
+# The coordinator's handoff notes are a local file (see CLAUDE.md "Handoff doc").
+/docs/dev/HANDOFF.md
