@@ -1,5 +1,15 @@
-import { isPublicMode } from '#lib/server/config.ts';
+import { redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
 import type { PageServerLoad } from './$types';
 
-/** `hosted` is known before anything loads, so the hosted note and the Spoolman card never flash. */
-export const load: PageServerLoad = () => ({ hosted: isPublicMode() });
+/**
+ * Integrations became part of the Printers tab. `parent()` runs the chapter layout first, so a
+ * non-member gets the same 404 as on any chapter page and never learns the chapter exists.
+ */
+export const load: PageServerLoad = async ({ params, parent }) => {
+	await parent();
+	const to = resolve('/(app)/teams/[slug]/printers', { slug: params.slug });
+	if (to) redirect(308, to);
+	// Never reached. It keeps this load typed for the old page component until that file is deleted.
+	return { hosted: false };
+};

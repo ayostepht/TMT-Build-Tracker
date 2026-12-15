@@ -103,18 +103,23 @@ test('stage 4b printers screenshots', async ({ page, browser }) => {
 				await expect(page.getByTestId('job-list')).toBeVisible({ timeout: 15_000 });
 				await snap('printers');
 
-				// Integrations: rows, chooser, edit form, remove confirm
-				await page.goto(`/teams/${slug}/integrations`);
+				// One printer's page, the add page, the connection sheet and the remove confirm
+				await page.getByTestId('printer-link').first().click();
+				await expect(page.getByTestId('printer-settings')).toBeVisible();
 				await page.waitForLoadState('networkidle');
-				await expect(page.getByTestId('printer-row')).toBeVisible();
-				await snap('integrations');
-				await page.getByRole('button', { name: 'Add a printer' }).click();
+				await snap('printer-page');
+				await page.goto(`/teams/${slug}/printers/new`);
+				await expect(page.getByTestId('printer-chooser')).toBeVisible();
 				await snap('printers-add');
-				await page.getByRole('button', { name: 'Cancel' }).click();
-				await page.getByRole('button', { name: 'Edit', exact: true }).click();
+				await page.goBack();
+				await expect(page.getByTestId('printer-settings')).toBeVisible();
+				await page.getByTestId('edit-printer').click();
+				await expect(
+					page.getByTestId('connection-sheet').getByTestId('printer-form')
+				).toBeVisible();
 				await snap('printers-edit');
-				await page.getByRole('button', { name: 'Cancel' }).click();
-				await page.getByRole('button', { name: 'Remove…' }).click();
+				await page.getByTestId('connection-sheet').getByRole('button', { name: 'Cancel' }).click();
+				await page.getByTestId('remove-printer').click();
 				await snap('printers-remove-confirm');
 				await page.getByTestId('ask-cancel').click();
 				idle();

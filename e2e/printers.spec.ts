@@ -2,7 +2,7 @@ import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
 import { badgeOf, chooseStatus } from './status-helpers';
-import { gotoIntegrations, openElegooForm } from './integrations-helpers';
+import { gotoPrinterPage, gotoPrinters, openSpoolmanSheet } from './integrations-helpers';
 import type { Locator, Page } from '@playwright/test';
 import {
 	closeTip,
@@ -43,15 +43,17 @@ test('printer: add, test connection, live status, job links to a plate, finish, 
 	await page.setViewportSize({ width: 390, height: 844 });
 	const { chapterUrl, buildId } = await ownerWithBuild(page, 'printers');
 
-	// The Printers view has no add form: its empty state leads to Integrations, where printers are added.
+	// The Printers list has no add form: its empty state leads to the add page.
 	await page.goto(`${chapterUrl}/printers`);
 	await page.waitForLoadState('networkidle');
-	await expect(page.getByRole('heading', { name: 'Printers', level: 2 })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Printers', level: 2, exact: true })
+	).toBeVisible();
 	await expect(page.getByTestId('printers-empty')).toBeVisible();
-	await expect(page.getByTestId('add-printer')).toHaveCount(0);
-	await page.getByTestId('printers-manage').first().click();
-	await expect(page).toHaveURL(/\/integrations$/);
-	await openElegooForm(page);
+	await page.getByTestId('add-printer').click();
+	await expect(page).toHaveURL(/\/printers\/new$/);
+	await page.getByTestId('option-elegoo-lan').click();
+	await expect(page.getByTestId('printer-form')).toBeVisible();
 	await page.getByLabel('Name', { exact: true }).fill('Shop Centauri');
 	await page.getByTestId('pf-host').fill('127.0.0.1');
 	await page.getByTestId('pf-port').fill(String(mock.port));
@@ -62,7 +64,9 @@ test('printer: add, test connection, live status, job links to a plate, finish, 
 	await expect(page.getByTestId('test-result')).toContainText('Connected', { timeout: 20_000 });
 	await expect(page.getByTestId('test-result').getByTestId('printer-state')).toHaveText('Idle');
 	await page.getByTestId('pf-save').click();
-	await expect(page.getByTestId('printer-row')).toContainText('Shop Centauri');
+	// Saving opens the new printer's own page.
+	await expect(page).toHaveURL(/\/printers\/[^/]+$/);
+	await expect(page.getByRole('heading', { level: 2, name: 'Shop Centauri' })).toBeVisible();
 	await expect(page.getByTestId('row-connection')).toHaveText('Elegoo · on your network');
 	await page.goto(`${chapterUrl}/printers`);
 	const card = page.getByTestId('printer-card').first();
@@ -138,10 +142,12 @@ test('printer: add, test connection, live status, job links to a plate, finish, 
 	mock.set({ printStatus: 0, machineStatus: [0], file: '' });
 
 	// Auto-log: turn it on for the team, run another plate-1 print to the end.
-	await page.goto(`${chapterUrl}/integrations`);
-	await page.waitForLoadState('networkidle');
+	await gotoPrinters(page, chapterUrl);
 	await page.getByTestId('autolog').check();
-	await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+	// The box is disabled while the setting saves; reloading shows it stored.
+	await expect(page.getByTestId('autolog')).toBeEnabled();
+	await page.reload();
+	await expect(page.getByTestId('autolog')).toBeChecked();
 	const sl = await page.request.patch(`/api/builds/${buildId}/plates/1`, {
 		data: { slicerGrams: 44 }
 	});
@@ -164,7 +170,7 @@ test('printer: add, test connection, live status, job links to a plate, finish, 
 	});
 
 	// Remove the printer again (team-level cleanup).
-	await gotoIntegrations(page, chapterUrl);
+	await gotoPrinterPage(page, chapterUrl, 'Shop Centauri');
 	await page.getByTestId('remove-printer').click();
 	// The dialog opens with Cancel focused; Escape cancels and focus returns to Remove….
 	await expect(page.getByTestId('ask-cancel')).toBeFocused();
@@ -173,7 +179,8 @@ test('printer: add, test connection, live status, job links to a plate, finish, 
 	await expect(page.getByTestId('remove-printer')).toBeFocused();
 	await page.getByTestId('remove-printer').click();
 	await page.getByTestId('ask-confirm').click();
-	await expect(page.getByTestId('printer-row')).toHaveCount(0);
+	await expect(page).toHaveURL(/\/printers$/);
+	await expect(page.getByTestId('printer-card')).toHaveCount(0);
 });
 
 test('spoolman: link a spool to a filament, see it on the tiles, grams deducted on a logged run', async ({
@@ -197,14 +204,13 @@ test('spoolman: link a spool to a filament, see it on the tiles, grams deducted 
 	await expect(page.getByTestId('spoolman-off')).toBeVisible();
 
 	// Team page: set the address, test, turn on auto-deduct.
-	await page.goto(`${chapterUrl}/integrations`);
-	await page.waitForLoadState('networkidle');
-	await page.getByTestId('spoolman-url').fill(spoolman.url.replace(/^https?:\/\//, ''));
-	await page.getByTestId('spoolman-save').click();
-	await expect(page.getByTestId('spoolman-deduct')).toBeEnabled();
-	await page.getByTestId('spoolman-deduct').check();
-	await page.getByRole('button', { name: 'Test Spoolman' }).click();
-	await expect(page.getByRole('status').filter({ hasText: '3 spools' })).toBeVisible();
+	const sheet = await openSpoolmanSheet(page, chapterUrl);
+	await sheet.getByTestId('spoolman-url').fill(spoolman.url.replace(/^https?:\/\//, ''));
+	await sheet.getByTestId('spoolman-save').click();
+	await expect(sheet.getByTestId('spoolman-deduct')).toBeEnabled();
+	await sheet.getByTestId('spoolman-deduct').check();
+	await sheet.getByRole('button', { name: 'Test Spoolman' }).click();
+	await expect(sheet.getByRole('status').filter({ hasText: '3 spools' })).toBeVisible();
 
 	// Build settings: link the first filament to spool "Cobalt Blue".
 	await page.goto(`/builds/${buildId}/settings`);
@@ -265,28 +271,29 @@ async function orgId(page: import('@playwright/test').Page): Promise<string> {
 	return orgs.find((o) => !o.metadata?.personal)?.id ?? orgs[0].id;
 }
 
-test('plate layout picker lists the workspace printers first; adding one is on Integrations', async ({
+test('plate layout picker lists the workspace printers first; adding one is on the add page', async ({
 	page
 }) => {
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 390, height: 844 });
 	const { chapterUrl, buildId } = await ownerWithBuild(page, 'picker-printers');
 
-	// No printer yet: the picker offers none and points to Integrations, where one is added.
+	// No printer yet: the picker offers none and points to the add page.
 	await page.goto(`/builds/${buildId}/files`);
 	await page.waitForLoadState('networkidle');
 	await page.getByTestId('plate-layout').selectOption({ label: 'Arrange for my bed' });
 	let sel = page.getByTestId('team-printer');
 	await expect(sel.locator('option')).toHaveText(['No printers added yet']);
 	await page.getByTestId('add-printer-hint').getByRole('link').click();
-	await expect(page).toHaveURL(/\/integrations$/);
-	await openElegooForm(page);
+	await expect(page).toHaveURL(/\/printers\/new$/);
+	await page.getByTestId('option-elegoo-lan').click();
+	await expect(page.getByTestId('printer-form')).toBeVisible();
 	await page.getByLabel('Name', { exact: true }).fill('Bench Centauri');
 	await page.getByTestId('pf-host').fill('127.0.0.1');
 	await page.getByTestId('pf-port').fill(String(mock.port));
 	await page.getByLabel('Model (optional)').selectOption({ label: 'Centauri Carbon' });
 	await page.getByTestId('pf-save').click();
-	await expect(page.getByTestId('printer-row')).toContainText('Bench Centauri');
+	await expect(page.getByRole('heading', { level: 2, name: 'Bench Centauri' })).toBeVisible();
 	await page.goto(`/builds/${buildId}/files`);
 	await page.waitForLoadState('networkidle');
 	await page.getByTestId('plate-layout').selectOption({ label: 'Arrange for my bed' });
@@ -321,12 +328,13 @@ test('top nav Printers reaches the printers page from a build; a personal worksp
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await signUp(page, 'Solo Maker', uniqueEmail('solo'));
-	// Personal workspace: no chapter. Members stays hidden, Integrations is there.
+	// Personal workspace: no chapter. Members stays hidden; there is no Integrations entry any more.
 	await expect(page.getByRole('heading', { level: 1, name: 'My builds' })).toBeVisible();
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.getByTestId('workspace-settings-menu').click();
 	const wsMenu = page.getByTestId('workspace-settings-panel');
-	await expect(wsMenu.getByTestId('ws-integrations')).toBeVisible();
+	await expect(wsMenu.getByTestId('ws-custom-parts')).toBeVisible();
+	await expect(wsMenu.getByTestId('ws-integrations')).toHaveCount(0);
 	await expect(wsMenu.getByTestId('ws-members')).toHaveCount(0);
 	await shot(page, `printers-nav/menu-settings-1440-light.png`);
 	await page.keyboard.press('Escape');
@@ -337,7 +345,8 @@ test('top nav Printers reaches the printers page from a build; a personal worksp
 		await openNav(page);
 		await page.getByTestId('workspace-settings-menu').click();
 		const panel = page.getByTestId('workspace-settings-panel');
-		await expect(panel.getByRole('link', { name: 'Integrations' })).toBeVisible();
+		await expect(panel.getByRole('link', { name: 'Custom parts' })).toBeVisible();
+		await expect(panel.getByRole('link', { name: 'Integrations' })).toHaveCount(0);
 		await expect(panel.getByRole('link', { name: 'Members' })).toHaveCount(0);
 		await shot(page, `printers-nav/menu-account-${w}-light.png`);
 		await page.keyboard.press('Escape');
@@ -363,7 +372,9 @@ test('top nav Printers reaches the printers page from a build; a personal worksp
 	await shot(page, `printers-nav/nav-1440-light.png`);
 	await page.getByTestId('nav-printers').click();
 	await expect(page).toHaveURL(/\/teams\/[^/]+\/printers$/);
-	await expect(page.getByRole('heading', { name: 'Printers', level: 2 })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Printers', level: 2, exact: true })
+	).toBeVisible();
 
 	// Contextual links: Overview's Now printing header and the Files tab.
 	await page.goto(`/builds/${buildId}`);
@@ -373,21 +384,27 @@ test('top nav Printers reaches the printers page from a build; a personal worksp
 	await page.getByTestId('manage-printers').click();
 	await expect(page).toHaveURL(/\/printers$/);
 
-	// A solo maker adds a printer without creating a chapter: Printers leads to Integrations.
+	// A solo maker adds a printer without creating a chapter: the empty Printers list leads to the add page.
 	await page.waitForLoadState('networkidle');
-	await page.getByTestId('printers-manage').first().click();
-	await expect(page).toHaveURL(/\/integrations$/);
-	await openElegooForm(page);
+	await page.getByTestId('add-printer').click();
+	await expect(page).toHaveURL(/\/printers\/new$/);
+	await page.getByTestId('option-elegoo-lan').click();
+	await expect(page.getByTestId('printer-form')).toBeVisible();
 	await page.getByLabel('Name', { exact: true }).fill('Solo Centauri');
 	await page.getByTestId('pf-host').fill('127.0.0.1');
 	await page.getByTestId('pf-port').fill(String(mock.port));
 	await page.getByLabel('Model (optional)').selectOption({ label: 'Centauri Carbon' });
 	await page.getByTestId('pf-save').click();
-	await expect(page.getByTestId('printer-row').first()).toContainText('Solo Centauri');
+	await expect(page.getByRole('heading', { level: 2, name: 'Solo Centauri' })).toBeVisible();
+	// Printers stays the current tab on the printer's own page; the tab leads back to the list.
 	const tabs = page.getByRole('navigation', { name: 'Chapter sections' });
+	await expect(tabs.getByRole('link', { name: 'Printers', exact: true })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
+	await expect(tabs.getByRole('link', { name: 'Integrations' })).toHaveCount(0);
 	await tabs.getByRole('link', { name: 'Printers', exact: true }).click();
 	await expect(page.getByTestId('printer-card').first()).toContainText('Solo Centauri');
-	await tabs.getByRole('link', { name: 'Integrations', exact: true }).click();
 	await expect(page.getByTestId('autolog')).toBeVisible();
 });
 
@@ -740,7 +757,7 @@ test.describe('printer stats on a phone', () => {
 			// The page's intro is an info tip now; it keeps the read-only promise in the same words.
 			const tip = await openTip(page, 'About printers');
 			await expect(tip).toContainText('never starts, stops or moves a printer');
-			await expect(tip).toContainText('Integrations page');
+			await expect(tip).not.toContainText('Integrations');
 			await closeTip(page, tip);
 		} finally {
 			mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
@@ -1016,7 +1033,8 @@ test('Printers page: a running unlinked job can be linked there; Stop monitoring
 	mock.printing('benchy.gcode', 8);
 	const row = page.getByTestId('job-list').getByTestId('job-link');
 	await expect(row).toBeVisible({ timeout: 20_000 });
-	await expect(page.getByTestId('job-list')).toContainText('Not linked to a plate');
+	// An unlinked print an editor can still link offers the link control (no "not linked" note).
+	await expect(page.getByTestId('job-list')).toContainText('Link to plate');
 	const choose = row.getByTestId('link-plate');
 	await expect(choose).toBeVisible({ timeout: 15_000 });
 	await shot(page, `${SHOTS_PP}/printers-unlinked-390-light.png`, { fullPage: true });
@@ -1038,7 +1056,7 @@ test('Printers page: a running unlinked job can be linked there; Stop monitoring
 
 	// Monitoring wording: the print is not paused, only the app stops watching.
 	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
-	await gotoIntegrations(page, chapterUrl);
+	await gotoPrinterPage(page, chapterUrl, 'Page Centauri');
 	await page.getByRole('button', { name: 'Stop monitoring' }).click();
 	await expect(page.getByTestId('row-state')).toHaveText('Monitoring stopped');
 	await shot(page, `${SHOTS_PP}/printer-monitoring-stopped-390-light.png`);

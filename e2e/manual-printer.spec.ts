@@ -46,7 +46,7 @@ async function openLog(page: Page) {
 	await printingPlate(page).getByTestId('plate-log-result').click();
 }
 
-test('with no printer there is no dialog, and the hint links to Integrations and can be dismissed', async ({
+test('with no printer there is no dialog, and the hint links to the add-a-printer page and can be dismissed', async ({
 	page,
 	browser
 }) => {
@@ -59,7 +59,7 @@ test('with no printer there is no dialog, and the hint links to Integrations and
 	await expect(hint).toContainText('Connect a printer to follow prints automatically');
 	await expect(page.getByTestId('printer-hint-link')).toHaveAttribute(
 		'href',
-		/\/teams\/[^/]+\/integrations$/
+		/\/teams\/[^/]+\/printers\/new$/
 	);
 
 	// No printer at all: Printing starts the plate directly.
@@ -70,7 +70,8 @@ test('with no printer there is no dialog, and the hint links to Integrations and
 	await page.goto(`/builds/${buildId}/files`);
 	await expect(hint).toBeVisible();
 	await page.getByTestId('printer-hint-link').click();
-	await expect(page).toHaveURL(/\/teams\/[^/]+\/integrations$/);
+	await expect(page).toHaveURL(/\/teams\/[^/]+\/printers\/new$/);
+	await expect(page.getByTestId('printer-chooser')).toBeVisible();
 
 	await page.goto(`/builds/${buildId}/print`);
 	await expect(hint).toBeVisible();

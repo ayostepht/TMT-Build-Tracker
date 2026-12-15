@@ -1,6 +1,6 @@
 # Printers
 
-Printers are optional. Adding one shows its live status (state, progress, temperatures, file name, filament when the printer reports it) next to your builds, can link a print job to a plate, and can show the camera. You add, edit and remove printers on your workspace's **Integrations** page: choose **Add a printer**, pick how the printer is reached, and follow the short steps shown there. A chapter's **Printers** tab only shows the status of the printers that are already set up.
+Printers are optional. Adding one shows its live status (state, progress, temperatures, file name, filament when the printer reports it) next to your builds, can link a print job to a plate, and can show the camera. Everything about printers is on your chapter's **Printers** tab. The list shows each printer's live status. Owners and editors choose **Add a printer**, pick how the printer is reached (**On your network**, **Through OctoEverywhere** or **Not connected**) and follow the short steps shown on the **Add a printer** page. Open a printer from the list to see its camera and its prints, and to change its settings (hours, whether it prints TPU, preferences, camera, connection, Spoolman weights) or remove it. Settings that cover all printers are at the bottom of the tab, under **For all printers**.
 
 ## Hosted or self-hosted
 
@@ -57,14 +57,14 @@ The Elegoo **find printers** button uses a UDP broadcast, which does not cross D
 Centauri Carbon and other printers that speak SDCP. Status comes over a WebSocket on port 3030 (the default in the form); the camera is the printer's own stream at `http://<printer-ip>:3031/video`.
 
 1. Find the printer's IP address on its network screen (or use **find printers** with host or `br0` networking).
-2. On the **Integrations** page choose **Add a printer**, then **Elegoo on your network**, and enter that IP address. The mainboard ID is found automatically; fill it in only if status stays empty.
+2. On the **Printers** tab choose **Add a printer**, then **On your network** and **Elegoo**, and enter that IP address. The mainboard ID is found automatically; fill it in only if status stays empty.
 3. For the camera, the app sends the one camera-on command (Cmd 386) and reads the stream. Without that command the printer's camera port answers "camera not ready".
 
 The printer allows only a few simultaneous connections (about five on the Centauri Carbon; observed, not from Elegoo's documentation). If other tools (Elegoo's app, Home Assistant) already use them up, status may fail to connect.
 
 ### Through an OctoEverywhere shared link
 
-If you already use OctoEverywhere with the printer, you can use its existing connection instead of using up one of the printer's limited direct connections. On the **Integrations** page choose **Add a printer**, then **OctoEverywhere link**, pick Elegoo and paste the **shared link**. With a link the address, port and camera address are not needed. This works on a hosted site too.
+If you already use OctoEverywhere with the printer, you can use its existing connection instead of using up one of the printer's limited direct connections. On the **Printers** tab choose **Add a printer**, then **Through OctoEverywhere**, pick Elegoo and paste the **shared link**. With a link the address, port and camera address are not needed. This works on a hosted site too.
 
 - The link must look like `https://shared-<token>.octoeverywhere.com` (https, no port, path or query). Anything else is refused, and an OctoEverywhere address typed into the address field is refused: it belongs in the link field.
 - The link is a secret: anyone holding it can reach the printer through OctoEverywhere. It is stored encrypted and never shown again; the form offers **Remove link**.
@@ -141,11 +141,11 @@ Notes: the printer uses a self-signed certificate, so the app does not verify it
 
 ## A printer that is not connected
 
-Choose **Not connected** under **Add a printer** when the printer has no connection the app can use, or you simply want to log prints by hand. Give it a name and, if you like, its model. The app never contacts it: there is no address, key or camera and no live status. You still pick it when you start a plate (**Where is it printing?**) and when you log a print. It works on a hosted site and on your own server. A hosted site may limit how many of these a workspace can have.
+Choose **Not connected** on the **Add a printer** page when the printer has no connection the app can use, or you simply want to log prints by hand. Give it a name and, if you like, its model. The app never contacts it: there is no address, key or camera and no live status. You still pick it when you start a plate (**Where is it printing?**) and when you log a print. It works on a hosted site and on your own server. A hosted site may limit how many of these a workspace can have.
 
 ## Changing a printer's connection type
 
-A printer keeps its name, print history, plate links and Spoolman choice when its connection changes, for example after you flash a Centauri Carbon with COSMOS. On the **Integrations** page choose **Edit** on the printer, then **Change connection type…**, pick the new type (for example **Centauri Carbon (COSMOS)**, or **OctoEverywhere link (Klipper)**) and enter the connection details again: the old address, port, API key, camera address and last status are not carried over, because they belonged to the old connection. Nothing changes until you press **Save**; **Keep the current type** undoes the choice.
+A printer keeps its name, print history, plate links and Spoolman choice when its connection changes, for example after you flash a Centauri Carbon with COSMOS. On the **Printers** tab open the printer, then under its settings choose **Connection** and **Change connection type…**, pick the new type (for example **Centauri Carbon (COSMOS)**, or **OctoEverywhere link (Klipper)**) and enter the connection details again: the old address, port, API key, camera address and last status are not carried over, because they belonged to the old connection. Nothing changes until you press **Save**; **Keep the current type** undoes the choice.
 
 - **Between OctoEverywhere link types** (for example Elegoo to Klipper to OctoPrint) the saved shared link is reused unless you paste a new one; it is never shown again. Everything else is entered again. A link is never reused for an address on your network: going from a link to a network option needs an address, and going from a network option to a link needs a link.
 - **Not connected** is on the list in both directions. Switching a printer to it removes its connection details and the app stops contacting it; switching a not-connected printer to a connection asks for that connection's details.
@@ -153,7 +153,7 @@ A printer keeps its name, print history, plate links and Spoolman choice when it
 
 ## Spoolman and automatic logging
 
-The **Integrations** page also holds the optional Spoolman address (a private address, see above) and a switch to log finished prints automatically. Neither is needed to use the app. With Spoolman you can link each color of a build to its filament in Spoolman (from the Overview, the build setup or the Design tab), create a missing filament or spool there, and choose in the chapter's **Settings** whether this app or something else keeps Spoolman up to date. Each printer can have its own answer under **Spoolman weights for prints on this printer**: for example "Something else" for a printer whose slicer already writes to Spoolman, while the app keeps taking logged grams off the spool for your other printers. A print logged without a printer follows the chapter's choice. Spoolman needs the app on your own network, so it is not available on a hosted site.
+At the bottom of the **Printers** tab, **For all printers** holds a switch to log finished prints automatically and the optional **Spoolman** address (a private address, see above; it opens a sheet with the address, a **Test** button and the choice of who keeps the weights up to date). Neither is needed to use the app. With Spoolman you can link each color of a build to its filament in Spoolman (from the Overview, the build setup or the Design tab), create a missing filament or spool there, and choose in the chapter's **Settings** whether this app or something else keeps Spoolman up to date. Each printer can have its own answer under **Spoolman weights for prints on this printer** in its own settings: for example "Something else" for a printer whose slicer already writes to Spoolman, while the app keeps taking logged grams off the spool for your other printers. A print logged without a printer follows the chapter's choice. Spoolman needs the app on your own network, so it is not available on a hosted site.
 
 ## Problems
 

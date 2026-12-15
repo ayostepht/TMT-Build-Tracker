@@ -1,9 +1,9 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
 import { ownerWithBuild, SHOTS_ON, shot } from './helpers';
-import { gotoIntegrations } from './integrations-helpers';
+import { gotoAddPrinter, gotoPrinters } from './integrations-helpers';
 
-/** r49 screenshots (not assertions about looks): Integrations and the Printers view, 390/1440, light/dark. */
+/** r49 screenshots (not assertions about looks): the Printers place and its add flow, 390/1440, light/dark. */
 const DIR = 'r49-shots-integrations';
 // Its only checks (empty states, chooser, form, printer cards) are covered by integrations.spec.ts and
 // printers.spec.ts; this file exists for the pictures.
@@ -37,10 +37,8 @@ test('integrations and printers shots', async ({ page }) => {
 		await page.emulateMedia({ colorScheme: 'light' });
 	};
 
-	// Empty states first.
-	await gotoIntegrations(page, chapterUrl);
-	await shoot('integrations-empty');
-	await page.goto(`${chapterUrl}/printers`);
+	// Empty state first.
+	await gotoPrinters(page, chapterUrl);
 	await expect(page.getByTestId('printers-empty')).toBeVisible();
 	await shoot('printers-empty');
 
@@ -64,21 +62,7 @@ test('integrations and printers shots', async ({ page }) => {
 	);
 	mock.printing('Plate 1.gcode', 42);
 
-	await gotoIntegrations(page, chapterUrl);
-	await expect(page.getByTestId('printer-row')).toHaveCount(2);
-	await shoot('integrations');
-	await page.getByTestId('add-printer').click();
-	await expect(page.getByTestId('printer-chooser')).toBeVisible();
-	await shoot('chooser');
-	await page.getByTestId('option-octoeverywhere').click();
-	await expect(page.getByTestId('printer-form')).toBeVisible();
-	await shoot('form-octoeverywhere');
-	await page.getByRole('button', { name: 'Cancel' }).last().click();
-	await page.getByRole('button', { name: 'Cancel' }).first().click();
-	await page.getByTestId('team-spoolman').scrollIntoViewIfNeeded();
-	await shoot('spoolman', false);
-
-	await page.goto(`${chapterUrl}/printers`);
+	await gotoPrinters(page, chapterUrl);
 	await expect(page.getByTestId('printer-card')).toHaveCount(2);
 	await expect(
 		page
@@ -87,4 +71,13 @@ test('integrations and printers shots', async ({ page }) => {
 			.getByTestId('printer-state')
 	).toHaveText('Printing', { timeout: 20_000 });
 	await shoot('printers');
+	await gotoAddPrinter(page, chapterUrl);
+	await shoot('chooser');
+	await page.getByTestId('option-octoeverywhere').click();
+	await expect(page.getByTestId('printer-form')).toBeVisible();
+	await shoot('form-octoeverywhere');
+	await gotoPrinters(page, chapterUrl);
+	await page.getByTestId('team-spoolman').click();
+	await expect(page.getByTestId('spoolman-sheet')).toBeVisible();
+	await shoot('spoolman', false);
 });

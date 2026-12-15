@@ -1,6 +1,7 @@
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { test } from './fixtures';
 import { ownerWithBuild, SHOTS_ON, shot } from './helpers';
+import { openSpoolmanSheet } from './integrations-helpers';
 
 // Screenshots of the Design tab slot panel with Spoolman (#59). Runs only with SHOTS_DIR set.
 test.skip(!SHOTS_ON, 'set SHOTS_DIR to write screenshots');
@@ -41,11 +42,10 @@ test('slot panel shots', async ({ browser }) => {
 			}
 		};
 		await shoot('unconfigured');
-		await page.goto(`${chapterUrl}/integrations`);
-		await page.waitForLoadState('networkidle');
-		await page.getByTestId('spoolman-url').fill(mock.url.replace(/^https?:\/\//, ''));
-		await page.getByTestId('spoolman-save').click();
-		await page.getByTestId('spoolman-deduct').waitFor();
+		const sheet = await openSpoolmanSheet(page, chapterUrl);
+		await sheet.getByTestId('spoolman-url').fill(mock.url.replace(/^https?:\/\//, ''));
+		await sheet.getByTestId('spoolman-save').click();
+		await sheet.getByTestId('spoolman-deduct').waitFor();
 		await page.waitForTimeout(500);
 		await shoot('configured');
 		const res = await page.request.put(`/api/builds/${buildId}/filaments/primary/spoolman`, {

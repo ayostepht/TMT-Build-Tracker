@@ -99,9 +99,6 @@
 	const statsHref = $derived(
 		workspace ? resolve('/(app)/teams/[slug]/stats', { slug: workspace.slug }) : null
 	);
-	const integrationsHref = $derived(
-		workspace ? resolve('/(app)/teams/[slug]/integrations', { slug: workspace.slug }) : null
-	);
 
 	// Live "n printing" next to Printers, from the workspace's printer stream.
 	let store = $state<PrinterStore | null>(null);
@@ -337,7 +334,6 @@
 							{#if membersHref}
 								<a href={membersHref} data-testid="ws-members">Members</a>
 							{/if}
-							<a href={integrationsHref} data-testid="ws-integrations">Integrations</a>
 							<a href={customPartsHref} data-testid="ws-custom-parts">Custom parts</a>
 						</div>
 					{/if}

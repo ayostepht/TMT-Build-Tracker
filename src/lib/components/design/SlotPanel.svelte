@@ -11,7 +11,7 @@
 	import SpoolmanConnectLine from '#lib/components/SpoolmanConnectLine.svelte';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
+	import { spoolmanHref } from '#lib/workspace-links.ts';
 
 	let {
 		view,
@@ -50,9 +50,7 @@
 			(t) => t.id === view.build.organizationId
 		)?.slug
 	);
-	const integrationsHref = $derived(
-		canEdit && teamSlug ? resolve('/(app)/teams/[slug]/integrations', { slug: teamSlug }) : null
-	);
+	const spoolmanLink = $derived(canEdit && teamSlug ? spoolmanHref(teamSlug) : null);
 
 	const statOf = (f: FilamentRole) => stats.find((s) => s.role === f.key);
 	const linkedOf = (s: FilamentStat | undefined) => !!s && s.haveSource !== 'app';
@@ -192,8 +190,8 @@
 		{/each}
 	</ul>
 
-	{#if !draft && !view.spoolman?.configured && integrationsHref && view.filaments.length}
-		<SpoolmanConnectLine href={integrationsHref} />
+	{#if !draft && !view.spoolman?.configured && spoolmanLink && view.filaments.length}
+		<SpoolmanConnectLine href={spoolmanLink} />
 	{/if}
 
 	{#if canEdit}

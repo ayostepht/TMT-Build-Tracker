@@ -4,6 +4,7 @@ import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
 import { newClientContext } from './fixtures';
 import { ownerWithBuild, signUp, uniqueEmail, shot } from './helpers';
+import { gotoPrinterPage, openConnectionSheet, openPrinterForm } from './integrations-helpers';
 
 const SHOTS = 'shots-camera';
 const FILE = 'Plate 1 - Handle Left.gcode';
@@ -232,10 +233,8 @@ test('printer settings: camera override, auto default placeholder, test preview,
 	const id = ((await made.json()).printer as { id: string }).id;
 
 	// Default (no override): the Elegoo address is what the placeholder shows.
-	await page.goto(`${chapterUrl}/integrations`);
-	await page.waitForLoadState('networkidle');
-	await expect(page.getByTestId('printer-row')).toBeVisible();
-	await page.getByRole('button', { name: 'Edit' }).first().click();
+	await gotoPrinterPage(page, chapterUrl, 'Settings Centauri');
+	await openConnectionSheet(page);
 	const url = page.getByTestId('pf-camera-url');
 	await expect(url).toHaveAttribute('placeholder', 'http://127.0.0.1:3031/video');
 	await expect(url).toHaveValue('');
@@ -263,7 +262,9 @@ test('printer settings: camera override, auto default placeholder, test preview,
 	await page.getByTestId('pf-camera-test').click();
 	await expect(page.getByTestId('pf-camera-result')).toContainText('same address as the printer');
 	await page.getByTestId('pf-save').click();
-	await expect(page.getByRole('alert')).toContainText('same address as the printer');
+	await expect(page.getByTestId('connection-sheet').getByRole('alert')).toContainText(
+		'same address as the printer'
+	);
 	let list = await (await page.request.get(`/api/printers?org=${org}`)).json();
 	expect(list.printers[0].cameraUrl).toBeNull();
 	for (const bad of [
@@ -280,7 +281,7 @@ test('printer settings: camera override, auto default placeholder, test preview,
 	// Save the good override.
 	await url.fill(cam.url('/snapshot'));
 	await page.getByTestId('pf-save').click();
-	await expect(page.getByTestId('printer-form')).toBeHidden({ timeout: 10_000 });
+	await expect(page.getByTestId('connection-sheet')).toBeHidden({ timeout: 10_000 });
 	list = await (await page.request.get(`/api/printers?org=${org}`)).json();
 	expect(list.printers[0].cameraUrl).toBe(cam.url('/snapshot'));
 
@@ -289,8 +290,7 @@ test('printer settings: camera override, auto default placeholder, test preview,
 	expect(info).toMatchObject({ supported: true, enabled: true, available: true, origin: 'custom' });
 
 	// Bambu: not supported, said in the form.
-	await page.getByTestId('add-printer').click();
-	await page.getByTestId('option-bambu-lan').click();
+	await openPrinterForm(page, chapterUrl, 'bambu-lan');
 	await expect(page.getByTestId('pf-camera-unsupported')).toContainText('not supported');
 	await expect(page.getByTestId('pf-camera-url')).toHaveCount(0);
 });

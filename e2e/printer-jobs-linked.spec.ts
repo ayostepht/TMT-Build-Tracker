@@ -49,7 +49,7 @@ test('Recent prints lists plate-linked and running jobs; other unlinked prints s
 	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
 	const other = page.getByTestId('other-jobs');
 	await expect(other).toBeVisible({ timeout: 20_000 });
-	await expect(other.locator('summary')).toHaveText('Other prints on this printer (1)');
+	await expect(other.locator('summary')).toHaveText('Prints not linked to a plate (1)');
 	await expect(page.getByTestId('job-list')).toHaveCount(0);
 	await expect(page.getByText('scratch-test.gcode')).toBeHidden(); // closed
 
@@ -76,7 +76,7 @@ test('Recent prints lists plate-linked and running jobs; other unlinked prints s
 		timeout: 20_000
 	});
 	await expect(page.getByTestId('job-list')).toContainText('vase-test.gcode');
-	await expect(other.locator('summary')).toHaveText('Other prints on this printer (1)');
+	await expect(other.locator('summary')).toHaveText('Prints not linked to a plate (1)');
 	await shot(page, `${SHOTS}/recent-closed-390-light.png`, { fullPage: true });
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await shot(page, `${SHOTS}/recent-closed-1440-light.png`, { fullPage: true });

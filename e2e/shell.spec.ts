@@ -20,7 +20,7 @@ import {
 } from './helpers';
 import { badgeOf, chooseStatus, closeSheets } from './status-helpers';
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
-import { gotoIntegrations, openElegooForm } from './integrations-helpers';
+import { openElegooForm } from './integrations-helpers';
 import type { Page } from '@playwright/test';
 
 // Phone shell (Stage 2): one-row top bar, one-line build header, bottom tab bar, error page,
@@ -711,14 +711,14 @@ test.describe('desktop top bar fit with a printer printing', () => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await signUp(page, 'Helpful Maker With Long Name', uniqueEmail('helpfit'));
 		await createChapter(page, 'Northern Valley Volunteers Chapter of Makers');
-		const chapterPath = new URL(page.url()).pathname.replace(/\/(integrations|printers)$/, '');
-		await gotoIntegrations(page, chapterPath);
-		await openElegooForm(page);
+		const chapterPath = new URL(page.url()).pathname.replace(/\/printers$/, '');
+		await openElegooForm(page, chapterPath);
 		await page.getByLabel('Name', { exact: true }).fill('Fit Centauri');
 		await page.getByTestId('pf-host').fill('127.0.0.1');
 		await page.getByTestId('pf-port').fill(String(mock.port));
 		await page.getByTestId('pf-save').click();
-		await expect(page.getByTestId('printer-row')).toContainText('Fit Centauri');
+		await expect(page).toHaveURL(/\/printers\/[^/]+$/);
+		await expect(page.getByRole('heading', { level: 2, name: 'Fit Centauri' })).toBeVisible();
 		mock.printing('fit.gcode', 30);
 		await expect(page.getByTestId('nav-printing')).toBeVisible({ timeout: 20_000 });
 		// The indicator keeps its full text in its accessible name at every width.
