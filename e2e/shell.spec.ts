@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, newClientContext, test } from './fixtures';
 import {
 	closeTip,
 	createBuild,
@@ -7,6 +7,7 @@ import {
 	openTip,
 	invite,
 	joinViaInvite,
+	PASSWORD,
 	startBuild,
 	toSetupStep,
 	createChapter,
@@ -321,6 +322,108 @@ test('invites default to editor, copy the link, and removing a member asks first
 	await expect(page.getByTestId('confirm-remove-member')).toHaveClass(/danger/);
 	await page.getByTestId('confirm-remove-member').click();
 	await expect(page.getByTestId('member-row').filter({ hasText: 'Ed Editor' })).toHaveCount(0);
+});
+
+test('invite link: a masked hint of the invited address on the invite, sign-up and sign-in pages', async ({
+	page,
+	browser
+}) => {
+	const { chapterUrl } = await ownerWithBuild(page, 'invprefill');
+	await page.goto(chapterUrl);
+	const email = uniqueEmail('prefill');
+	const link = await invite(page, email, 'viewer');
+	const path = new URL(link).pathname;
+	const [local, domain] = email.split('@');
+	const masked = `${local[0]}•••@${domain}`;
+
+	const ctx = await newClientContext(browser);
+	const guest = await ctx.newPage();
+	const noFullAddress = async (url: string) => {
+		const html = await (await guest.request.get(url)).text();
+		expect(html).not.toContain(email);
+		const data = await guest.request.get(
+			`${url.split('?')[0]}/__data.json${url.includes('?') ? '?' + url.split('?')[1] : ''}`
+		);
+		if (data.ok()) expect(await data.text()).not.toContain(email);
+	};
+	const hintIsMasked = async () => {
+		await expect(guest.getByTestId('invite-email-hint')).toContainText(masked);
+		await expect(guest.getByTestId('invite-email-hint')).not.toContainText(email);
+		expect(await guest.content()).not.toContain(email);
+		await expect(guest.getByTestId('invited-email')).toHaveCount(0);
+	};
+
+	// The invite page: only the masked hint, never the full address.
+	await guest.goto(path);
+	await guest.waitForLoadState('networkidle');
+	await hintIsMasked();
+	await noFullAddress(path);
+
+	// Create account: the hint is shown, the field stays empty, the URL carries no address.
+	await guest.getByRole('link', { name: 'Create account' }).click();
+	await expect(guest).toHaveURL(/\/signup\?redirect=/);
+	await guest.waitForLoadState('networkidle');
+	await hintIsMasked();
+	await expect(guest.getByLabel('Email')).toHaveValue('');
+	expect(decodeURIComponent(guest.url())).not.toContain(email);
+	await noFullAddress(`/signup?redirect=${encodeURIComponent(path)}`);
+
+	// Sign in from the invite link.
+	await guest.goto(path);
+	await guest.getByRole('link', { name: 'Sign in' }).click();
+	await expect(guest).toHaveURL(/\/login\?redirect=/);
+	await guest.waitForLoadState('networkidle');
+	await hintIsMasked();
+	await expect(guest.getByLabel('Email')).toHaveValue('');
+	await noFullAddress(`/login?redirect=${encodeURIComponent(path)}`);
+
+	// Plain sign-up / sign-in: no hint, nothing prefilled.
+	for (const plain of ['/signup', '/login']) {
+		await guest.goto(plain);
+		await expect(guest.getByLabel('Email')).toHaveValue('');
+		await expect(guest.getByTestId('invite-email-hint')).toHaveCount(0);
+	}
+
+	// An unknown invitation id: no hint on any of the three pages.
+	for (const unknown of [
+		'/invite/no-such-invite',
+		'/signup?redirect=%2Finvite%2Fno-such-invite',
+		'/login?redirect=%2Finvite%2Fno-such-invite'
+	]) {
+		await guest.goto(unknown);
+		await guest.waitForLoadState('networkidle');
+		await expect(guest.getByTestId('invite-email-hint')).toHaveCount(0);
+	}
+
+	// Accept the invitation with the invited address.
+	await guest.goto(path);
+	await guest.getByRole('link', { name: 'Create account' }).click();
+	await guest.waitForLoadState('networkidle');
+	await guest.getByLabel('Name').fill('Pat Prefill');
+	await guest.getByLabel('Email').fill(email);
+	await guest.getByLabel(/^Password/).fill(PASSWORD);
+	await guest.getByRole('button', { name: 'Create account' }).click();
+	await expect(guest).toHaveURL(new RegExp(`${path}$`));
+	await guest.waitForLoadState('networkidle');
+	await guest.getByRole('button', { name: 'Accept' }).click();
+	await expect(guest).toHaveURL(/\/teams\//);
+	await ctx.close();
+
+	// Once the invitation is used, no page shows a hint.
+	const anon = await newClientContext(browser);
+	const used = await anon.newPage();
+	for (const url of [
+		path,
+		`/signup?redirect=${encodeURIComponent(path)}`,
+		`/login?redirect=${encodeURIComponent(path)}`
+	]) {
+		await used.goto(url);
+		await used.waitForLoadState('networkidle');
+		await expect(used.getByTestId('invite-email-hint')).toHaveCount(0);
+		await expect(used.getByTestId('invited-email')).toHaveCount(0);
+		expect(await used.content()).not.toContain(email);
+	}
+	await anon.close();
 });
 
 test('members: an owner changes a role and sees it confirmed; no Remove on their own row', async ({

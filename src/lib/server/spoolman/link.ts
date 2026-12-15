@@ -7,7 +7,7 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { isObj } from '#lib/domain/guards.ts';
-import { isPreLinkRun } from '#lib/domain/spoolman.ts';
+import { isPreLinkRun, readSpoolmanStock, stockFingerprint } from '#lib/domain/spoolman.ts';
 import { ApiError, buildAccess } from '../access';
 import { mutateBuild } from '../builds/actions';
 import { noteWorkspaceChange } from '../events';
@@ -461,7 +461,7 @@ export async function refreshBuildSpoolman(
 	buildId: string,
 	userId: string,
 	factory: ClientFactory = defaultFactory,
-	opts: { throttleMs?: number } = {}
+	opts: { throttleMs?: number; seen?: Record<string, string> } = {}
 ): Promise<{ configured: boolean; error?: string; skipped?: boolean; changed?: boolean }> {
 	const { org, cfg, access } = ctxFor(db, buildId, userId, false);
 	if (!cfg.spoolmanUrl) return { configured: false };
@@ -475,6 +475,32 @@ export async function refreshBuildSpoolman(
 		.all()
 		.map((r) => r.id)
 		.filter((x): x is number => x != null);
+	const changedSince = (seen: Record<string, string> | undefined): boolean | undefined => {
+		if (!seen) return undefined;
+		const links = db
+			.select({
+				role: buildFilaments.roleKey,
+				fid: buildFilaments.spoolmanFilamentId,
+				spool: buildFilaments.spoolmanSpoolId
+			})
+			.from(buildFilaments)
+			.where(eq(buildFilaments.buildId, buildId))
+			.all();
+		return links.some((l) => {
+			if (l.fid == null) return false;
+			const c = db
+				.select()
+				.from(spoolmanCache)
+				.where(
+					and(eq(spoolmanCache.organizationId, org), eq(spoolmanCache.spoolmanFilamentId, l.fid))
+				)
+				.get();
+			const now = c
+				? stockFingerprint(readSpoolmanStock(c.data, { fetchedAt: 0, error: c.error }, l.spool))
+				: '';
+			return seen[l.role] !== now;
+		});
+	};
 	// Editors always refresh (one call per build per page load from the UI); the throttle is for
 	// viewers, whose loads must not hit Spoolman every time.
 	if (opts.throttleMs && !access.canEdit && !error && ids.length) {
@@ -487,7 +513,7 @@ export async function refreshBuildSpoolman(
 				.get();
 			return !!r && !r.error && now - r.fetchedAt.getTime() < opts.throttleMs!;
 		});
-		if (fresh) return { configured: true, skipped: true };
+		if (fresh) return { configured: true, skipped: true, changed: changedSince(opts.seen) };
 	}
 	const snap = () =>
 		JSON.stringify(
@@ -504,5 +530,12 @@ export async function refreshBuildSpoolman(
 		);
 	const before = snap();
 	if (!error) error = await refreshFilaments(db, org, client, ids);
-	return { configured: true, error, changed: snap() !== before };
+	// With `seen` (what the caller rendered) `changed` means "the cache differs from that", so an
+	// overlapping refresh that already cached the new figures cannot hide it. Without it: this call
+	// changed the cache.
+	return {
+		configured: true,
+		error,
+		changed: opts.seen ? changedSince(opts.seen) : snap() !== before
+	};
 }

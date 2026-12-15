@@ -1,4 +1,5 @@
 import { ApiError, buildAccess } from '#lib/server/access.ts';
+import { isObj } from '#lib/domain/guards.ts';
 import { requireUserId, respond } from '#lib/server/api.ts';
 import { getDb } from '#lib/server/db/index.ts';
 import { buildFilaments } from '#lib/server/db/schema.ts';
@@ -8,10 +9,26 @@ import { SpoolmanClient, SpoolmanError, type SpoolSummary } from '#lib/server/sp
 import { eq } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
 
+/** `?seen=` : what the page rendered per slot (`{role: stock fingerprint}`); anything else is ignored. */
+function parseSeen(raw: string | null): Record<string, string> | undefined {
+	if (!raw || raw.length > 4000) return undefined;
+	try {
+		const v: unknown = JSON.parse(raw);
+		if (!isObj(v)) return undefined;
+		const out: Record<string, string> = {};
+		for (const [k, x] of Object.entries(v)) if (typeof x === 'string') out[k] = x;
+		return out;
+	} catch {
+		return undefined;
+	}
+}
+
 /**
  * Spoolman state for a build: whether the team has it set up, the linked spools (remaining
  * grams) and, with `?all=1`, every spool for the picker. Unreachable Spoolman is reported in
- * `error`, not as a failed request, so the page keeps working.
+ * `error`, not as a failed request, so the page keeps working. `changed` says the page's own figures
+ * (`?seen=`, sent by the page) differ from the cache after the refresh; without `seen` it says this
+ * refresh changed the cache.
  */
 export const GET: RequestHandler = (event) =>
 	respond(async () => {
@@ -33,9 +50,7 @@ export const GET: RequestHandler = (event) =>
 			event.params.id,
 			requireUserId(event),
 			undefined,
-			{
-				throttleMs: 30_000
-			}
+			{ throttleMs: 30_000, seen: parseSeen(event.url.searchParams.get('seen')) }
 		);
 		try {
 			const client = new SpoolmanClient(cfg.spoolmanUrl);
