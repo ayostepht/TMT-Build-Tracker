@@ -337,12 +337,41 @@
 			.join(' · ')
 	);
 
-	async function pick(t: SwatchTuple) {
-		hover = t;
+	/**
+	 * After a refused pick the pinned sentence appears and the page keeps the grid where it was, so the
+	 * tapped swatch can end up under it: bring it back into view below the sentence (whose height the
+	 * swatch's scroll-margin reads from `--pickerr-h`). Instant when the user asks for less motion.
+	 */
+	async function keepInView(el: HTMLElement | undefined) {
+		if (!el?.isConnected) return;
+		await tick();
+		// The sentence's height is measured after layout: wait for it before reading the margin.
+		await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+		if (!el.isConnected) return;
+		const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		el.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+	}
+
+	/**
+	 * Run a pick. A refused one (the parent resolves `false`) leaves the slot as it was, so the detail
+	 * row goes back to what it showed before the tap, unless the pointer has moved it since.
+	 */
+	async function run(
+		v: PickedFilament,
+		shown: SwatchTuple | null,
+		el: HTMLElement | undefined
+	): Promise<void> {
+		const before = hover;
+		if (shown) hover = shown;
+		const ok = await onpick(v, family);
+		if (ok !== false) return;
+		if (hover === shown) hover = before;
+		void keepInView(el);
+	}
+
+	function pick(t: SwatchTuple, el?: HTMLElement) {
 		recent = rememberRecent(t);
-		const ok = await onpick({ name: nameOf(t), material: t[3], hex: t[2] }, family);
-		// A refused save: the slot keeps its saved color, so the row must not keep naming this one.
-		if (ok === false && hover === t) hover = null;
+		return run({ name: nameOf(t), material: t[3], hex: t[2] }, t, el);
 	}
 
 	const myFit = $derived(mine.filter((f) => customFamily(f) === family));
@@ -352,10 +381,10 @@
 	const isCurrentMine = (f: CustomFilament) =>
 		current !== null && lc(current.name) === lc(myNameOf(f)) && lc(current.hex) === lc(f.hex);
 
-	function pickMine(f: CustomFilament) {
+	function pickMine(f: CustomFilament, el?: HTMLElement) {
 		note = '';
 		// The slot keeps its own family: a filament of another type can still be used on purpose.
-		onpick({ name: myNameOf(f), material: customMaterialLabel(f), hex: f.hex }, family);
+		return run({ name: myNameOf(f), material: customMaterialLabel(f), hex: f.hex }, null, el);
 	}
 
 	async function openForm(f: CustomFilament | null) {
@@ -656,7 +685,7 @@
 									class="opick"
 									data-testid="other-brand"
 									aria-label="Use {nameOf(o.t)}, {o.t[3]}, {o.t[2]}"
-									onclick={() => pick(o.t)}
+									onclick={(e) => pick(o.t, e.currentTarget)}
 								>
 									<span class="sp-dot sm" style="background-color:{o.t[2]}" aria-hidden="true"
 									></span>
@@ -693,7 +722,7 @@
 										type="button"
 										class="mpick"
 										aria-label="Use {myNameOf(f)}, {customMaterialLabel(f)}, {f.hex}"
-										onclick={() => pickMine(f)}
+										onclick={(e) => pickMine(f, e.currentTarget)}
 									>
 										<span class="sp-dot sm" style="background-color:{f.hex}" aria-hidden="true"
 										></span>
@@ -815,9 +844,9 @@
 			: ''}{why ? ` · Not used by palettes: ${why}` : ''}"
 		data-testid="swatch"
 		tabindex={tabId === id ? 0 : -1}
-		onclick={() => {
+		onclick={(e) => {
 			activeId = id;
-			pick(t);
+			pick(t, e.currentTarget);
 		}}
 		onpointerdown={(e) => (touching = e.pointerType === 'touch')}
 		onpointerenter={(e) => {
@@ -1223,6 +1252,15 @@
 		.sw {
 			width: 44px;
 			height: 44px;
+			/* Scrolled to, a swatch stays clear of the pinned stage and of the pinned refusal sentence. */
+			scroll-margin-top: calc(
+				var(--stick, 0px) + var(--stageh, 0px) + var(--sp-4) + var(--pickerr-h, 0px) + var(--sp-4)
+			);
+		}
+		.mpick {
+			scroll-margin-top: calc(
+				var(--stick, 0px) + var(--stageh, 0px) + var(--sp-4) + var(--pickerr-h, 0px) + var(--sp-4)
+			);
 		}
 		.grid {
 			grid-template-columns: repeat(auto-fill, 44px);
