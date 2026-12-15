@@ -86,6 +86,16 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v <HOST_REPO>:/src
   machine-wide lock (for example `flock /tmp/tmt-e2e.lock`). Without `flock`, the
   orchestrator must not run two e2e-running agents in one checkout at once.
 - Full suite only when asked or before a release.
+- Screenshots are opt-in through one variable. A default run (local and CI) writes no picture files.
+  Set `SHOTS_DIR` (relative to the repo root, for example `data/shots`, which is gitignored, or an
+  absolute folder on your machine) and run the spec, for example
+  `SHOTS_DIR=data/shots flock node_modules/.e2e.lock npx playwright test e2e/files-ux.spec.ts --reporter=line`;
+  each spec writes into its own sub-folder. Specs and tests that exist only for pictures skip
+  without it (the checks of the others run either way). Modifiers that only change a shots run:
+  `STAGE4_SHOTS=before|after` (phase folder, default `after`), `SHOT_TAG` (file-name tag in
+  `printers.spec.ts`), `TIRE_SHOTS_W` and `TIRE_SHOTS_SCHEME` (`tire-counts-printer.spec.ts`). A spec
+  takes a picture with `shot(page, 'folder/name.png')` from `e2e/helpers.ts` and never builds a path
+  of its own or calls `.screenshot({ path })`.
 - WebKit (the real-mouse drag spec `plan-drag.spec.ts`): `npx playwright install webkit` once,
   then `flock node_modules/.e2e.lock npm run test:e2e -- --project=webkit --reporter=line`. The
   `webkit` project exists only when the binary is installed. CI runs the Chromium project in

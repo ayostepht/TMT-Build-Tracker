@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
-import { openNav, signUp, uniqueEmail, TUNED_LAYOUT } from './helpers';
+import { openNav, signUp, uniqueEmail, TUNED_LAYOUT, SHOTS_ON, shot } from './helpers';
 
-const SHOTS = 'data/shots-studio';
+const SHOTS = 'shots-studio';
 
 test('studio: draft, recolor, plates, hidden from builds, make it a build', async ({ page }) => {
 	await signUp(page, 'Stella Studio', uniqueEmail('studio'));
@@ -26,7 +26,7 @@ test('studio: draft, recolor, plates, hidden from builds, make it a build', asyn
 	const tabs = page.getByRole('navigation', { name: 'Build sections' });
 	await expect(tabs.getByRole('link')).toHaveText(['Design', 'Files', 'Settings']);
 	await expect(page.getByText('Draft 1').first()).toBeVisible();
-	await page.screenshot({ path: `${SHOTS}/e2e-draft-design.png` });
+	await shot(page, `${SHOTS}/e2e-draft-design.png`);
 
 	// Recolor: move the wings to the first slot.
 	await page.getByRole('tab', { name: 'Parts' }).click();
@@ -50,7 +50,7 @@ test('studio: draft, recolor, plates, hidden from builds, make it a build', asyn
 	await page.getByTestId('plate-layout').selectOption({ label: TUNED_LAYOUT });
 	await expect(page.getByTestId('layout-name')).toContainText("MakeGood's");
 	await expect(page.getByRole('button', { name: /Log a print/ })).toHaveCount(0);
-	await page.screenshot({ path: `${SHOTS}/e2e-draft-files.png` });
+	await shot(page, `${SHOTS}/e2e-draft-files.png`);
 
 	// Not in the Builds menu before promotion.
 	await page.getByTestId('builds-menu').click();
@@ -92,6 +92,8 @@ test('studio: draft, recolor, plates, hidden from builds, make it a build', asyn
 });
 
 test('studio: screenshots (phone, desktop, wide; light and dark)', async ({ page }) => {
+	test.skip(!SHOTS_ON, 'set SHOTS_DIR to write screenshots');
+	// Creating a draft and the tuned layout are asserted by the tests above; this one is for the pictures.
 	await signUp(page, 'Shot Studio', uniqueEmail('studio-shots'));
 	await page.waitForLoadState('networkidle');
 	await page.goto('/studio');
@@ -116,19 +118,19 @@ test('studio: screenshots (phone, desktop, wide; light and dark)', async ({ page
 			const tag = `${w}-${scheme}`;
 			await page.goto('/studio');
 			await page.waitForLoadState('networkidle');
-			await page.screenshot({ path: `${SHOTS}/studio-${tag}.png` });
+			await shot(page, `${SHOTS}/studio-${tag}.png`);
 			await page.goto(`/builds/${id}/design`);
 			await page.waitForLoadState('networkidle');
-			await page.screenshot({ path: `${SHOTS}/draft-design-${tag}.png` });
+			await shot(page, `${SHOTS}/draft-design-${tag}.png`);
 			await page.goto(`/builds/${id}/files`);
 			await page.waitForLoadState('networkidle');
-			await page.screenshot({ path: `${SHOTS}/draft-files-${tag}.png` });
+			await shot(page, `${SHOTS}/draft-files-${tag}.png`);
 			await page.goto(`/builds/${id}/settings`);
 			await page.waitForLoadState('networkidle');
-			await page.screenshot({ path: `${SHOTS}/draft-settings-${tag}.png` });
+			await shot(page, `${SHOTS}/draft-settings-${tag}.png`);
 			await openNav(page);
 			await page.getByTestId('builds-menu').click();
-			await page.screenshot({ path: `${SHOTS}/builds-menu-empty-${tag}.png` });
+			await shot(page, `${SHOTS}/builds-menu-empty-${tag}.png`);
 			await page.keyboard.press('Escape');
 		}
 	}

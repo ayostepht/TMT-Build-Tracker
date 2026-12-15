@@ -1,11 +1,10 @@
-import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { createBuild, createChapter, openNav, signUp, uniqueEmail } from './helpers';
+import { createBuild, createChapter, openNav, signUp, uniqueEmail, shot } from './helpers';
 
 // A finished build (phase `done`, nothing left to print) is quiet in the lists: out of the nav Builds
 // menu, in a closed "Finished (n)" group on the workspace page, after the active ones on /builds.
-const SHOTS = '.playwright-mcp/finished-builds';
+const SHOTS = 'finished-builds';
 const settled = (page: Page) => page.waitForLoadState('networkidle');
 const stamp = () => Date.now().toString(36);
 
@@ -190,12 +189,11 @@ test('a part printed again brings the finished build back among the active ones'
 	await expect(page.locator('.activity')).toContainText('moved back to the printing phase');
 
 	// The Finish tab for the record (looked at once by hand; kept as a screenshot).
-	mkdirSync(SHOTS, { recursive: true });
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.goto(`/builds/${finishedId}/finish#handoff`);
 	await settled(page);
-	await page.screenshot({ path: `${SHOTS}/reopened-finish-tab-1440-light.png` });
+	await shot(page, `${SHOTS}/reopened-finish-tab-1440-light.png`);
 });
 
 test('undoing a print log on a finished build moves it back to printing', async ({ page }) => {
@@ -275,7 +273,6 @@ test('phone: no horizontal overflow with the finished group open, and screenshot
 	page
 }) => {
 	test.setTimeout(120_000);
-	mkdirSync(SHOTS, { recursive: true });
 	const { chapterUrl, active, finished } = await chapterWithBoth(page, 'shots');
 
 	for (const width of [390, 360]) {
@@ -303,10 +300,10 @@ test('phone: no horizontal overflow with the finished group open, and screenshot
 			await page.goto(chapterUrl);
 			await settled(page);
 			await expect(cardNamed(page, active)).toBeVisible();
-			await page.screenshot({ path: `${SHOTS}/finished-builds-${width}-${scheme}-closed.png` });
+			await shot(page, `${SHOTS}/finished-builds-${width}-${scheme}-closed.png`);
 			await page.getByTestId('finished-builds-toggle').click();
 			await expect(cardNamed(page, finished)).toBeVisible();
-			await page.screenshot({ path: `${SHOTS}/finished-builds-${width}-${scheme}-open.png` });
+			await shot(page, `${SHOTS}/finished-builds-${width}-${scheme}-open.png`);
 		}
 	}
 
@@ -319,6 +316,6 @@ test('phone: no horizontal overflow with the finished group open, and screenshot
 		await page.goto(chapterUrl);
 		await settled(page);
 		await openMenu(page);
-		await page.screenshot({ path: `${SHOTS}/finished-builds-${width}-light-menu.png` });
+		await shot(page, `${SHOTS}/finished-builds-${width}-light-menu.png`);
 	}
 });

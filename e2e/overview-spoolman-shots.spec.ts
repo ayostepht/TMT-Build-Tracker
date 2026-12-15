@@ -1,12 +1,11 @@
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { test } from './fixtures';
-import { openFilament, ownerWithBuild } from './helpers';
+import { openFilament, ownerWithBuild, SHOTS_ON, shot } from './helpers';
 
 // Screenshots of Overview filaments, the wizard Spoolman step and Settings with Spoolman (#59).
-// Runs only with OV_SHOTS=1.
-test.skip(!process.env.OV_SHOTS, 'set OV_SHOTS=1');
-const OUT =
-	'/tmp/claude-0/-home-user-TMT-Build-Tracker/0e9eb5cc-24bd-5946-8841-8e112b3af45b/scratchpad/shots-spoolman';
+// Runs only with SHOTS_DIR set.
+test.skip(!SHOTS_ON, 'set SHOTS_DIR to write screenshots');
+const OUT = 'shots-spoolman';
 
 test('overview and wizard shots', async ({ browser }) => {
 	test.setTimeout(240_000);
@@ -39,7 +38,7 @@ test('overview and wizard shots', async ({ browser }) => {
 				if (open) await openFilament(row);
 				await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 				await page.waitForTimeout(400);
-				await page.screenshot({ path: `${OUT}/overview-${tag}-${w}-${scheme}.png` });
+				await shot(page, `${OUT}/overview-${tag}-${w}-${scheme}.png`);
 			}
 		};
 		await overview('unconfigured');
@@ -59,7 +58,7 @@ test('overview and wizard shots', async ({ browser }) => {
 			await page.waitForLoadState('networkidle');
 			await page.getByTestId('spoolman-kept-by').scrollIntoViewIfNeeded();
 			await page.waitForTimeout(300);
-			await page.screenshot({ path: `${OUT}/settings-${w}-${scheme}.png` });
+			await shot(page, `${OUT}/settings-${w}-${scheme}.png`);
 		}
 		await overview('configured');
 
@@ -72,7 +71,7 @@ test('overview and wizard shots', async ({ browser }) => {
 			await page.goto(`/builds/${buildId}/setup?step=spoolman`);
 			await page.waitForLoadState('networkidle');
 			await page.waitForTimeout(400);
-			await page.screenshot({ path: `${OUT}/wizard-spoolman-${w}.png` });
+			await shot(page, `${OUT}/wizard-spoolman-${w}.png`);
 		}
 
 		// Pre-link prompt: log a print first so there are grams logged before linking.
@@ -101,7 +100,7 @@ test('overview and wizard shots', async ({ browser }) => {
 			.catch(() => console.log('no prelink'));
 		await row.evaluate((el) => el.scrollIntoView({ block: 'start' }));
 		await page.waitForTimeout(400);
-		await page.screenshot({ path: `${OUT}/prelink-390-light.png` });
+		await shot(page, `${OUT}/prelink-390-light.png`);
 		await page
 			.getByTestId('prelink-done')
 			.click()
@@ -116,7 +115,7 @@ test('overview and wizard shots', async ({ browser }) => {
 			await page.goto(`/builds/${buildId}/setup?step=spoolman`);
 			await page.waitForLoadState('networkidle');
 			await page.waitForTimeout(400);
-			await page.screenshot({ path: `${OUT}/wizard-spoolman-linked-${w}.png` });
+			await shot(page, `${OUT}/wizard-spoolman-linked-${w}.png`);
 		}
 	} finally {
 		await mock.close();
