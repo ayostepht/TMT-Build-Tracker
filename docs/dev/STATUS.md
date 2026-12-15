@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-14 (0.12.0 is the published release: tag `v0.12.0` on `main` 54c317e; item 0 below describes it and the release routine; `edge` is the default branch; the test copy is on r106 = `edge` 6e996b4)._
+_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch; the test copy is on r107 = `edge` bc9f85f, the release commit)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -9,17 +9,22 @@ done. Keep it under ~150 lines.
 
 ## Pick up here
 
-0. **0.12.0 released (2026-12-14).** `main` 54c317e (merge commit of #286, promote of `edge`
-   692280f, release commit #284); release `v0.12.0` created by the coordinator on the
-   maintainer's word. `latest`, `0.12.0`, `0.12` and `sha-54c317e` share digest
-   `sha256:d4c2648bb078…` (amd64 and arm64). Migration 0010 (manual pins on plan rows);
-   frozen fixture `fixtures/v0.12.0/` (journal 0000 to 0010, with a manual pin on one plan
-   row). Contents since 0.11.0: #246, #248, #250, #251, #253, #256, #257, #259, #261, #263,
-   #265, #268, #270, #272, #274, #277, #278, #280, #281 and #283. On `edge` after it, for the
-   next release: #285, #287, #288, #291, #292. Known gap in 0.12.0: a custom piece that
-   replaces kit parts leaves their place empty in the 3D chair (fixed on `edge` by #291). The release before was
-   0.11.0 (2026-12-11, `main` 846c215, digest `sha256:448073ba389f…`, migrations 0008 and
-   0009, fixture `fixtures/v0.11.0/`).
+0. **0.12.1 released (2026-12-15).** `main` 49c808d (merge commit of #296, promote of `edge`
+   bc9f85f, release commit #295); release `v0.12.1` created by the coordinator on the
+   maintainer's word ("You have my permission to tag and release if it passes checks").
+   `latest`, `0.12.1`, `0.12` and `sha-49c808d` share digest `sha256:be1e91832b64…`. No
+   migration (journal 0000 to 0010); frozen fixture `fixtures/v0.12.1/`. Contents since
+   0.12.0: #285 (model-conversion queue stops with the server), #287 (a filament change
+   that parts on the colour cannot use is refused), #288 (Print tab touch targets, one
+   unlogged-print notice per plate), #291 (a custom piece that replaces kit parts keeps
+   their shapes in the 3D chair), #292 (the "Replaces kit parts" list stays open), #294 (an
+   option part set to Not printing shows the standard shapes; maintainer: "multi part
+   shapes"). The release before was 0.12.0 (2026-12-14, `main` 54c317e, digest
+   `sha256:d4c2648bb078…`, migration 0010, fixture `fixtures/v0.12.0/`).
+   **The handoff doc is a local, untracked file since 2026-12-15** (see `CLAUDE.md`
+   "Handoff doc"); STATUS, this repository's deploy history and the architecture doc stay
+   in git and are updated in batches. **A `planner` agent** owns the print planner and
+   Stats since the same day (`.claude/agents/planner.md`).
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,
    Impeccable `init`: users, purpose, principles) and `DESIGN.md` with
    `.impeccable/design.json` (#259, Impeccable `document`: the visual system as built). Refresh

@@ -8,7 +8,7 @@ mobility trainer) chairs: teams ("chapters") plan, print, assemble and hand off 
 | File | What it holds | Who reads it |
 | --- | --- | --- |
 | `CLAUDE.md` (this) | Rules, stack gotchas, conventions, how work is done | Everyone |
-| `docs/dev/HANDOFF.md` | Baton between orchestrator sessions: work in flight, branches, open questions, next step | Orchestrator, first thing every session |
+| `docs/dev/HANDOFF.md` (untracked) | Baton between orchestrator sessions: work in flight, branches, open questions, next step. A local file on the coordinator's machine, not in git | Orchestrator, first thing every session |
 | `docs/dev/STATUS.md` | Current state, open items, decisions, next steps | Orchestrator, every session |
 | `docs/architecture.md` | Where code lives and how each area works | Subagents, for their section |
 | `docs/dev/dev-environments.md` | Machines, setup, e2e locking, deploy outline | Orchestrator on a new machine |
@@ -24,28 +24,32 @@ mobility trainer) chairs: teams ("chapters") plan, print, assemble and hand off 
 
 _Subagents: skip this section; follow "Subagent contract" below._
 
-**Start of session:** `git fetch origin`, then read the latest `docs/dev/HANDOFF.md` (on
-`origin/edge`, or on a newer open `docs/handoff-…` branch if one exists:
-`git show origin/edge:docs/dev/HANDOFF.md`), then `docs/dev/STATUS.md`, then `CLAUDE.local.md`.
-The checkout may be on an old branch, so read the handoff from the remote, not the working
-tree. If `CLAUDE.local.md` is missing, follow "New machine" in `docs/dev/dev-environments.md`
+**Start of session:** `git fetch origin`, then read `docs/dev/HANDOFF.md` in the main
+checkout (a local, untracked file: it is not on any branch and not in a worktree), then
+`docs/dev/STATUS.md` on `origin/edge`, then `CLAUDE.local.md`. The checkout may be on an old
+branch, so read STATUS from the remote, not the working tree. If the handoff file is missing
+(a new machine), start from STATUS and the open pull requests and tell the maintainer. If
+`CLAUDE.local.md` is missing, follow "New machine" in `docs/dev/dev-environments.md`
 before anything else. Tell the maintainer in a few lines what the handoff says is next.
 If other sessions are working on the repository, settle your role first (see "Several
 sessions" below).
 
-**Handoff doc** (maintainer, 2026-11-15): keep `docs/dev/HANDOFF.md` current and committed.
-It holds what the next session needs to pick up the work: rules in force for now (e.g. a
-merge freeze), branches and pull requests in flight with their head commits and what is
-left on each, questions waiting for the maintainer, and the exact next step. Rewrite it in
-place (it describes now, not history; durable facts go to STATUS). Update and push it
-whenever a pull request opens or merges, a plan or decision changes, before a context reset
-and at the end of the session. Never keep it only in the scratchpad or a worktree: those
-are lost when a cloud container ends or a chat is archived. Push it on a `docs/…` branch
-with a pull request into `edge` (the docs-only CI fast path takes about 35 s) and merge it
-yourself when the checks are green; hold it while code pull requests are open, or fold it
-into the next one. It
-is public like the rest of the repo: no private values, no machine paths that only exist in
-one container (name branches, not worktree folders), no unfixed security problems.
+**Handoff doc** (maintainer, 2026-11-15; untracked since 2026-12-15): keep
+`docs/dev/HANDOFF.md` current. It holds what the next session needs to pick up the work:
+rules in force for now (e.g. a merge freeze), branches and pull requests in flight with
+their head commits and what is left on each, questions waiting for the maintainer, and the
+exact next step. Rewrite it in place (it describes now, not history; durable facts go to
+STATUS). Update it whenever a pull request opens or merges, a plan or decision changes,
+before a context reset and at the end of the session. It is a local file in the main
+checkout, listed in `.gitignore` (maintainer, 2026-12-15: "docs can be untracked that's
+fine"): every merge of it into `edge` used to put all open pull requests behind and cost
+each a CI run. Only the coordinator reads it. `docs/dev/STATUS.md`, `docs/dev/CHANGELOG.md`
+and `docs/architecture.md` stay in git because agents read them in fresh worktrees: update
+them in batches (with a release, after a deploy group, or once a day), on a `docs/…`
+branch with a pull request into `edge` (the docs-only CI fast path takes about 35 s), and
+merge it yourself when the checks are green; hold it while code pull requests are close to
+merging, or fold it into the next one. Write the handoff as if it were public all the same:
+no private values, no unfixed security problems.
 
 **You do:** talk to the maintainer, plan, split work, brief subagents, read their reports,
 decide, update `docs/dev/STATUS.md` / `docs/dev/CHANGELOG.md` / `docs/architecture.md`, commit,
@@ -127,6 +131,7 @@ container, say in every brief that Node isn't installed and commands run in cont
 | Part status, runs, undo, accounting, activity, SSE, drafts (server), import | `build-state` |
 | Arranger, 3MF parse/export, plate matching, plate times, print template | `plates-3mf` |
 | Printer adapters, supervisor, jobs, camera, Spoolman, printer store | `printers` |
+| Print planner (plan computation, moves and pins, printer hours and preferences, Plan UI) and Stats | `planner` |
 | Design tab, 3D viewer, palettes, picker, designs gallery, Studio UI, `app.css` | `design-studio-ui` |
 | Filament catalog data and scripts | `filaments-catalog` |
 | Schema, migrations, seed, startup, kit pack, STEP → GLB | `kit-and-startup` |
@@ -159,7 +164,7 @@ before a deploy when the agents ran their relevant specs (maintainer, 2026-11-08
 changes, look at one desktop and one phone screenshot from the report before telling the
 maintainer it's done.
 
-**End of session (and before a context reset):** rewrite `docs/dev/HANDOFF.md` and push it
+**End of session (and before a context reset):** rewrite `docs/dev/HANDOFF.md`
 (see "Handoff doc"), fold the agents' STATUS notes into
 `docs/dev/STATUS.md` (rewrite in place, delete what's done), add a `docs/dev/CHANGELOG.md` entry
 per deploy, update the touched `docs/architecture.md` sections, commit them with the work.

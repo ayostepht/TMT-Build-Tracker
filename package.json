@@ -1,7 +1,7 @@
 {
 	"name": "tmt-build-tracker",
 	"private": true,
-	"version": "0.12.0",
+	"version": "0.12.1",
 	"description": "Self-hosted build tracker for makers 3D-printing the MakeGood 3D TMT chair",
 	"license": "MIT",
 	"repository": {
@@ -31,6 +31,7 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"filaments:update": "node scripts/update-filaments.mjs",
+		"drift": "node scripts/edition-drift.mjs",
 		"db:push": "drizzle-kit push",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",

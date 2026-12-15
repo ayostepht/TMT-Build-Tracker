@@ -222,6 +222,50 @@ npm run preview:demo -- --no-build   # serve the earlier build copy, skip the bu
   that the 3D model and plate geometry are missing, and wants the `.kitpack` file copied into that folder
   (then restart). Nothing fetched can be committed (`data/`, `*.kitpack` are gitignored).
 
+## Edition drift report
+
+The hosted edition (repository `TMT-build-tracker-public`, Postgres, asynchronous) shares much
+code with this one (SQLite, synchronous) and is ported by hand. `scripts/edition-drift.mjs`
+shows how far the two have drifted. It only reads: no network, no child processes, and it
+writes only stdout and an optional `--out` file. It is a report, not a check, and is not part
+of CI.
+
+```bash
+# Clone the hosted repository next to this one (or use a checkout you already have):
+git clone --depth 1 https://github.com/ayostepht/TMT-build-tracker-public ../TMT-build-tracker-public
+npm run drift -- --other ../TMT-build-tracker-public           # text report
+npm run drift -- --other ../TMT-build-tracker-public --json --out drift.json
+```
+
+Options: `--top N` (largest unexplained different files per area, default 10), `--files` (list
+every file), `--here <path>` (default: this repository), `--intended <file>`, `--help`.
+`src/**` and `e2e/**` are compared, grouped by area (domain, components, client, one group per
+`src/lib/server/*` folder, routes, e2e, other).
+
+Each file is one of:
+
+- **identical**: same bytes.
+- **mechanical**: equal after dropping sync/async mechanics (`await`, `async`, `Promise<T>`,
+  `.run()` / `.all()` / `.get()` / `.execute()`, the hosted `first()` / `one()` helpers and the
+  parentheses around `(await x)`), ignoring line wrapping. Identifiers, strings, imports and
+  comments are never normalised, so a file with any real change stays different. The exact
+  rules are in the header of the script.
+- **different**: anything else, with changed lines as they are (raw) and after the
+  normalisation above (norm), so a large raw count with a small norm count is mostly mechanics.
+- **only here** / **only there**: the path exists in one tree only.
+
+`scripts/edition-drift.intended.json` lists what must stay different, as
+`{ "pattern", "side", "reason", "confirm" }`. `pattern` is a glob over the repository-relative
+path (`**`, `*`, `?` and `{a,b}`; parentheses and `[id]` are literal, so
+`src/routes/(site)/**` works). `side` says which files an entry covers: `here` (only in this
+edition), `there` (only in the hosted one) or `both` (in both, but different); use two entries
+for a folder that has files of more than one kind. `confirm: true` means the entry was
+inferred, not verified in code or docs, and is shown as "to confirm". Identical and
+mechanical files are never intended. The report counts intended differences apart from the
+unexplained rest, which is the number to bring down, and warns about a pattern that matches no
+file. Add an entry only for a difference that has to stay, with a one-line reason; keep the
+list short and glob-based.
+
 ## Cloud sessions (claude.ai/code)
 
 _Retired 2026-12-07 (maintainer): sessions run locally in T3 Code on the Mac. Kept for
