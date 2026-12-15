@@ -14,7 +14,7 @@ Pick the filament for each color slot (primary, accent and so on) and see the ch
 
 The app lays the parts out flat on the plates for your printer's bed and shows how much of the bed is used. You can export a plate as a 3MF for your slicer.
 
-![The Add a printer page: a short list of printer types on your network, through OctoEverywhere, or not connected, with an Experimental label on some, above the printer already added](docs/images/screenshot-integrations.png)
+![The Printers tab of a chapter: a printer card with its status, progress bar, layer count, time left and temperatures, the plate it is printing and an Add a printer button, above recent prints and the settings for all printers](docs/images/screenshot-printers.png)
 
 Optional: add a printer on the Printers tab (Elegoo, Klipper with Moonraker, Snapmaker U1, OctoPrint or Bambu Lab in LAN mode on your network, or Elegoo, Klipper or OctoPrint through an OctoEverywhere shared link, which also works on a hosted site; OctoEverywhere is a separate remote-access service, not part of OctoPrint) to see its status, progress and temperatures next to each plate, or add one that is not connected to log prints by hand. The app only reads from printers; it never starts, stops, pauses or moves them.
 
