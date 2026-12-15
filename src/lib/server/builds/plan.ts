@@ -8,7 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import { plateSig } from '#lib/domain/plate-sig.ts';
 import type { BuildView, Plate, PlanPrinter } from '#lib/domain/types.ts';
 import { ApiError } from '../access';
-import { livePlanBusy, livePlannedPrinters } from './plan-live';
+import { livePlanBusy, livePlannedPrinters, livePlannedRanks } from './plan-live';
 import type { Db } from '../db';
 import { buildPlatePlans, printers } from '../db/schema';
 
@@ -145,11 +145,15 @@ export function attachPlan(db: Db, buildId: string, organizationId: string, plat
 	const rows = ownRows(db, buildId, organizationId).filter((r) => r.pinned);
 	const matched = rows.length ? matchPlanRows(plates, rows) : new Map<number, PlanRow>();
 	const live = livePlanBusy() ? null : livePlannedPrinters(db, organizationId).get(buildId);
+	const ranks = livePlanBusy() ? null : livePlannedRanks(db, organizationId).get(buildId);
 	for (const p of plates) {
 		const row = matched.get(p.number);
 		if (row) {
 			p.plannedPrinterId = row.printerId;
 			p.plannedPinned = true;
+			// a pin and the live plan agree on the printer (the plan plans around pins): then the plan's place counts
+			const rank = live?.get(p.number) === row.printerId ? ranks?.get(p.number) : undefined;
+			if (rank != null) p.plannedRank = rank;
 			if (row.pinPos != null) {
 				p.plannedPinPos = row.pinPos;
 				p.plannedPinAfter = row.pinAfter;
@@ -157,6 +161,8 @@ export function attachPlan(db: Db, buildId: string, organizationId: string, plat
 		} else {
 			const id = live?.get(p.number);
 			if (id) p.plannedPrinterId = id;
+			const rank = ranks?.get(p.number);
+			if (id && rank != null) p.plannedRank = rank;
 		}
 	}
 }
