@@ -78,9 +78,11 @@ export async function attachGcodeObjectStats(
 	path: string,
 	summary: ThreeMfSummary,
 	budgetMs = gcodeBudgetMs(),
-	caps = { entry: GCODE_ENTRY_MAX_BYTES, total: GCODE_TOTAL_MAX_BYTES }
+	caps = { entry: GCODE_ENTRY_MAX_BYTES, total: GCODE_TOTAL_MAX_BYTES },
+	/** The clock, in ms; injectable so tests need not race the wall clock. */
+	now: () => number = () => performance.now()
 ): Promise<GcodeStatsReport> {
-	const t0 = performance.now();
+	const t0 = now();
 	const rep: GcodeStatsReport = { plates: 0, withGcode: 0, fromEntry: 0, ms: 0, note: null };
 	let dir;
 	try {
@@ -108,7 +110,7 @@ export async function attachGcodeObjectStats(
 			continue;
 		}
 		rep.withGcode++;
-		if (performance.now() - t0 > budgetMs) {
+		if (now() - t0 > budgetMs) {
 			rep.note = timeNote();
 			break;
 		}
@@ -122,7 +124,7 @@ export async function attachGcodeObjectStats(
 					overTotal = true;
 					break;
 				}
-				if (performance.now() - t0 > budgetMs) {
+				if (now() - t0 > budgetMs) {
 					timedOut = true;
 					break;
 				}
@@ -145,6 +147,6 @@ export async function attachGcodeObjectStats(
 			/* unreadable entry: this plate keeps the volume split */
 		}
 	}
-	rep.ms = Math.round(performance.now() - t0);
+	rep.ms = Math.round(now() - t0);
 	return rep;
 }

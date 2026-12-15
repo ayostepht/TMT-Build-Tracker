@@ -16,6 +16,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Fixed
 
+- The 3D chair keeps your zoom and angle when you change a color, an option or a part's slot; it no longer jumps back to the whole chair.
 - Save, Delete and Move buttons in build and draft Settings can't be pressed twice while they work, and confirm dialogs for deleting or removing use the red button.
 - The Overview shows the deliver-by date and how many parts have no weight, and moving a build to a chapter says before you confirm that its members can see and work on it.
 - Viewers no longer see a "setup steps" button that leads nowhere, and members who can't delete a build are told that only an owner can.
