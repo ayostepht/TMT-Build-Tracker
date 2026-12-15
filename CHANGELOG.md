@@ -26,6 +26,12 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 - **Times read the same everywhere.** The Plan, the Now printing card and the unlogged-print notice show clock times in your device's format (for example 1:10 AM or 01:10), instead of the Plan always using a 24-hour clock.
 - **One Spoolman prompt instead of one per colour.** In setup step 3 and on the Design tab, a workspace without Spoolman shows "Connect Spoolman" once under the colour list, as the Overview does.
 - **Studio drafts for viewers.** Rename and Delete are disabled, with the reason, on drafts in a workspace where you are a viewer, instead of failing when pressed.
+- **A change that did not save says so, where you are looking.** With no connection, a status change shows "No connection. Your change was not saved; try again." just above the bottom tabs, a strip at the top reads "Offline, showing the last saved state", and the build header no longer says "Live". Signed-out, permission, too-big-file and server errors say what to do next.
+- **Log result stays reachable on a phone.** On the Overview the Now card's buttons come before the camera, and a camera that is unavailable shrinks to one line with Retry.
+- **"Which part?" names the parts.** Starting a plate lists the parts with their filament ("Wheel Rims 1 and 4 · Sky PETG") instead of only the filament.
+- **Undo is easier to trust.** The Undo after logging a print stays 15 seconds, like the status Undo, and an Undo that fails stays on screen and says so. Removing a custom part in setup asks first.
+- When only some pieces of a run are on the printer, the Now card says so in view, with what Success and Failed will do.
+- Plainer words: "kit estimate" instead of "BOM", the Filter button says what it narrows ("Filter · printed hidden"), and the activity list names phases in words and no longer shows color codes.
 
 ## [0.12.1] - 2026-12-15
 
