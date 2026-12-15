@@ -97,6 +97,12 @@ hasGeometry)` takes no skipped set since #278: a model-less replacing part keeps
   has no model; `DesignWorkspace` computes the map; `three/stand-in.ts`
   `suggestTranslation` feeds `PlacementEditor`'s `pe-use-replaced` button (kit page load
   passes `variantGroups`). Nothing is persisted and no server code reads the map.
+  Custom pieces (#291): `domain/custom-standins.ts` (`customStandInMap`, `customPartColors`,
+  `customStandInPart`) maps each kit part a custom piece replaces, when it is not printing
+  and has placed geometry, to a part of that piece; `DesignWorkspace` merges it with the
+  variant map (variant wins) and `PartSheet` shows a reduced sheet for `part.custom`.
+  `CustomReplacesPicker` applies its `open` prop once on mount (#292): a `<details {open}>`
+  attribute is rewritten whenever its effect re-runs.
   `BuildView.parts`/`state`/`plates` hold active parts only; `allParts` has everything.
 - **Not printing (skip, #113):** `build_parts.skipped` is a read-time filter in
   `loadBuildView`: inactive = variant-inactive ∪ skipped, for `parts`, `state` and plate
