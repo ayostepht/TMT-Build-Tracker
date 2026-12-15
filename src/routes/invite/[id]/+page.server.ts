@@ -4,6 +4,7 @@ import { getAuth } from '#lib/server/auth-instance.ts';
 import { effectiveSignup, mayUseInvitations } from '#lib/server/auth-policy.ts';
 import { appMode, signupMode } from '#lib/server/config.ts';
 import { getDb } from '#lib/server/db/index.ts';
+import { maskEmail } from '#lib/server/invite-email.ts';
 import { invitation, organization, user } from '#lib/server/db/schema.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -38,18 +39,25 @@ function find(id: string) {
 export const load: PageServerLoad = ({ params, locals }) => {
 	const inv = find(params.id);
 	if (!inv) error(404, 'Invitation not found');
+	const status = inv.expiresAt < new Date() && inv.status === 'pending' ? 'expired' : inv.status;
 	return {
 		invitation: {
 			id: inv.id,
 			team: inv.team,
 			role: inv.role,
 			inviter: inv.inviter,
-			status: inv.expiresAt < new Date() && inv.status === 'pending' ? 'expired' : inv.status,
+			status,
 			slug: inv.slug,
-			// Only reveal the invited address to the person it was sent to.
+			// The full address only for the signed-in person it was sent to.
 			email:
 				locals.user && locals.user.email.toLowerCase() === inv.email.toLowerCase()
 					? inv.email
+					: null,
+			// Everyone else gets a masked hint, only while the invitation can still be used.
+			emailHint:
+				status === 'pending' &&
+				!(locals.user && locals.user.email.toLowerCase() === inv.email.toLowerCase())
+					? maskEmail(inv.email)
 					: null
 		},
 		signedIn: !!locals.user,

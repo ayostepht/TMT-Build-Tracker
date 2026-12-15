@@ -429,11 +429,25 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
 upload progress) and `uploadFile`; shared helpers stay private to the folder. Filament
 slots start with `spools: 0`; `filamentStats` treats 0 as "no spools entered" (short by
 what is left to print) and a Not on hand colour as never short. A plate waiting for a
-reprint is planned first among automatic plates (`reprintAt`, `REPRINT_UNKNOWN_AT` in
+reprint is planned first among automatic plates, across all builds of the workspace
+(oldest failure first; `reprintAt`, `REPRINT_UNKNOWN_AT` in
 `domain/planner.ts`); `plannedRanks` / `livePlannedRanks` set `Plate.plannedRank`, which
 `landing/next-up.ts` and the Print tab read. Clock times in the Plan, the Now card and the
 unlogged-print notice go through `clockTime` in `domain/format.ts`
 (`PlannerPrinter.locale`, `pinLocale()` in `plan-view.ts` for tests).
+
+**Failed saves and offline (2026-12-15).** `client/api/core.ts` turns errors into maker
+sentences (the server's sentence wins; generic sentences are fallbacks) and marks network
+errors; the live connection (`client/api/live.ts`) has an "offline" state; toasts have an
+error kind and actions that can report failure and stay; `BuildCtx.act` takes
+`{ patches, quiet }`. The build layout owns a sticky strip container (offline strip,
+error banner) that the desktop tab bar offsets by. The build's Spoolman GET accepts
+`?seen=` (per-slot `stockFingerprint` from `domain/spoolman.ts`) and
+`refreshBuildSpoolman(opts.seen)` returns `changed` relative to it; `SpoolmanSlotLine`
+registers each slot's rendered figures and sends them with its one refresh per build.
+The invite page returns `invitation.emailHint` (masked) to everyone except the matching
+signed-in user; the sign-in and sign-up loads return `invitedEmailHint`, found from the
+invite id in the validated redirect.
 
 ## Plates and 3MF (`plates-3mf`)
 
