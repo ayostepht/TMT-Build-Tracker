@@ -6,6 +6,10 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Changed
+
+- **Invitations show the invited email address.** The invite page names the address the invitation was sent to, and the sign-up and sign-in forms you reach from it start with that address filled in. Role names on the invite page are capitalised.
+
 ## [0.12.1] - 2026-12-15
 
 **Upgrading:** back up your `/data` folder first, as for any update. This release has no database migrations, so nothing in your data changes, and going back to 0.12.0 is possible without restoring the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).

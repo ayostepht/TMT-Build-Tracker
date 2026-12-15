@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import AppMark from '#lib/components/AppMark.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -7,7 +8,8 @@
 
 	let { data }: PageProps = $props();
 	let name = $state('');
-	let email = $state('');
+	// The invited address when the visitor came from an invitation link; still editable.
+	let email = $state(untrack(() => data.invitedEmail ?? ''));
 	let password = $state('');
 	let error = $state('');
 	let busy = $state(false);
