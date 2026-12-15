@@ -62,8 +62,10 @@ describe('failure sentences', () => {
 		fetchMock.mockRejectedValue(abort);
 		await expect(call('GET', '/api/x')).rejects.toBe(abort);
 	});
-	it('401 always says to sign in again', async () => {
-		fetchMock.mockResolvedValue(json(401, { error: 'Unauthorized' }));
+	it('401 keeps the server sentence, else says to sign in again', async () => {
+		fetchMock.mockResolvedValueOnce(json(401, { error: 'Session expired' }));
+		await expect(call('POST', '/api/x', {})).rejects.toThrow('Session expired');
+		fetchMock.mockResolvedValueOnce(json(401, {}));
 		await expect(call('POST', '/api/x', {})).rejects.toThrow(/signed out.*Sign in again/);
 	});
 	it('403 keeps the server sentence, else a generic one', async () => {
@@ -75,14 +77,32 @@ describe('failure sentences', () => {
 		);
 	});
 	it('413 keeps the server sentence, else a next step', async () => {
+		fetchMock.mockResolvedValueOnce(json(413, { error: 'Max 1024 MB' }));
+		await expect(call('POST', '/api/x', {})).rejects.toThrow('Max 1024 MB');
 		fetchMock.mockResolvedValueOnce(json(413, {}));
 		await expect(call('POST', '/api/x', {})).rejects.toThrow(/too big to upload.*smaller file/);
 	});
-	it('500+ always gets the server-problem sentence but keeps the body', async () => {
-		fetchMock.mockResolvedValue(json(500, { error: 'SQLITE_BUSY', code: 'x' }));
+	it('500+ keeps the server sentence and body, else the server-problem sentence', async () => {
+		fetchMock.mockResolvedValueOnce(json(500, { error: 'Could not save the plate', code: 'x' }));
 		const e = await call('POST', '/api/x', {}).catch((x) => x);
-		expect(e.message).toMatch(/your change was not saved\. Try again, and tell your site admin/);
-		expect([e.status, e.code, e.body.error]).toEqual([500, 'x', 'SQLITE_BUSY']);
+		expect([e.message, e.status, e.code]).toEqual(['Could not save the plate', 500, 'x']);
+		fetchMock.mockResolvedValueOnce(json(500, { message: 'Internal Error' }));
+		const w = await call('POST', '/api/x', {}).catch((x) => x);
+		expect(w.message).toMatch(/your change was not saved\. Try again, and tell your site admin/);
+		fetchMock.mockResolvedValueOnce(json(500, {}));
+		const g = await call('GET', '/api/x').catch((x) => x);
+		expect(g.message).toMatch(/problem loading this/);
+	});
+	it('a 500 with the generic "Internal error" placeholder gets the fallback', async () => {
+		fetchMock.mockResolvedValueOnce(json(500, { error: 'Internal error' }));
+		const w = await call('POST', '/api/x', {}).catch((x) => x);
+		expect(w.message).toMatch(/your change was not saved\. Try again/);
+		fetchMock.mockResolvedValueOnce(json(500, { error: 'Internal error' }));
+		const g = await call('GET', '/api/x').catch((x) => x);
+		expect(g.message).toMatch(/problem loading this/);
+		fetchMock.mockResolvedValueOnce(json(500, { error: 'Internal error: disk' }));
+		const o = await call('POST', '/api/x', {}).catch((x) => x);
+		expect(o.message).toBe('Internal error: disk');
 	});
 	it('other statuses keep the server sentence', async () => {
 		fetchMock.mockResolvedValue(json(409, { error: 'Taken', code: 'build-started' }));

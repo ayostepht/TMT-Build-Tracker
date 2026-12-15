@@ -28,15 +28,19 @@ export class ApiError extends Error {
 export const NETWORK_SAVE_MESSAGE = 'No connection. Your change was not saved; try again.';
 export const NETWORK_READ_MESSAGE = 'No connection. Showing the last saved state.';
 
-/** A sentence that says what to do next for the statuses a maker can act on. */
+/** Generic text the server sends when it has nothing to say to the maker; treated as no sentence. */
+const SERVER_PLACEHOLDERS = new Set(['Internal error']);
+
+/**
+ * A sentence that says what to do next for the statuses a maker can act on. A sentence the server
+ * sent always wins; these are fallbacks for when it sent none.
+ */
 function sentenceFor(status: number, server: string | null, method: string): string | null {
+	if (server && !SERVER_PLACEHOLDERS.has(server)) return server;
 	if (status === 401) return 'You are signed out. Sign in again, then retry your change.';
 	if (status === 403)
-		return (
-			server ?? "You don't have permission to change this. Ask a chapter owner for editor access."
-		);
-	if (status === 413)
-		return server ?? 'That file is too big to upload. Choose a smaller file and try again.';
+		return "You don't have permission to change this. Ask a chapter owner for editor access.";
+	if (status === 413) return 'That file is too big to upload. Choose a smaller file and try again.';
 	if (status >= 500)
 		return method === 'GET'
 			? 'The server had a problem loading this. Try again, and tell your site admin if it keeps happening.'
