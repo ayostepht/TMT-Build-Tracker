@@ -1,6 +1,14 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { keepPrintedVisible, ownerWithBuild, plateBlock, row, setGroupBy } from './helpers';
+import {
+	keepPrintedVisible,
+	ownerWithBuild,
+	plateBlock,
+	row,
+	setGroupBy,
+	SHOTS_ON,
+	shot
+} from './helpers';
 import { badgeOf, chooseStatus } from './status-helpers';
 import type { Page } from '@playwright/test';
 
@@ -19,13 +27,13 @@ import type { Page } from '@playwright/test';
  *   (the part's own list); finishing with a number chosen logs it directly, finishing a print of all
  *   that are left asks the number first.
  *
- * Set TIRE_SHOTS_DIR to also write screenshots there (phone and desktop, light and dark).
+ * Set SHOTS_DIR to also write screenshots (TIRE_SHOTS_W and TIRE_SHOTS_SCHEME pick the width and theme).
  */
 
 const TIRES = 'tires';
 const N = 16;
 const PLATE = 23;
-const SHOTS = process.env.TIRE_SHOTS_DIR;
+const SHOTS = 'tire-counts-printer';
 const SHOT_W = Number(process.env.TIRE_SHOTS_W ?? 1440);
 const SHOT_SCHEME = process.env.TIRE_SHOTS_SCHEME === 'dark' ? 'dark' : 'light';
 
@@ -36,7 +44,7 @@ test.beforeAll(async () => {
 	await mock.start();
 });
 test.beforeEach(async ({ page }) => {
-	if (!SHOTS) return;
+	if (!SHOTS_ON) return;
 	await page.setViewportSize({ width: SHOT_W, height: SHOT_W < 600 ? 844 : 900 });
 	await page.emulateMedia({ colorScheme: SHOT_SCHEME });
 });
@@ -108,10 +116,10 @@ const count = (page: Page, kind: 'link' | 'change' | 'log') =>
 	sheet(page, kind).getByTestId(`copies-pick-${kind}-count`);
 const card = (page: Page) => page.getByTestId('now-card').filter({ hasText: `Plate ${PLATE}` });
 
-async function shot(page: Page, name: string) {
-	if (!SHOTS) return;
+async function snap(page: Page, name: string) {
+	if (!SHOTS_ON) return;
 	await page.evaluate(() => document.fonts.ready);
-	await page.screenshot({ path: `${SHOTS}/${name}-${SHOT_W}-${SHOT_SCHEME}.png`, fullPage: true });
+	await shot(page, `${SHOTS}/${name}-${SHOT_W}-${SHOT_SCHEME}.png`, { fullPage: true });
 }
 
 /** The Overview shows the unlinked job; "Link to plate…" > Plate 23 opens the number question. */
@@ -144,7 +152,7 @@ test('Linking a job to the tires plate asks how many and links exactly that many
 		await expect(dlg.getByTestId('copies-pick-link-confirm'), bad).toBeDisabled();
 	}
 	await count(page, 'link').fill('2');
-	await shot(page, 'overview-link-count-sheet');
+	await snap(page, 'overview-link-count-sheet');
 
 	// Cancel: nothing is linked and the chooser is back to "Link to plate…"
 	await dlg.getByRole('button', { name: 'Cancel', exact: true }).last().click();
@@ -172,7 +180,7 @@ test('Linking a job to the tires plate asks how many and links exactly that many
 	await expect(card(page).getByTestId('now-copies-change')).toBeVisible();
 	// no separator dot before the Change… button
 	await expect(card(page).getByTestId('now-pieces')).not.toContainText('·');
-	await shot(page, 'now-card-2-of-16');
+	await snap(page, 'now-card-2-of-16');
 
 	// Finish: the log prompt holds 2 (the job's number) and logs 2 of 16.
 	mock.set({ printStatus: 9, machineStatus: [0], progress: 100 });
@@ -387,7 +395,7 @@ test('A job linked by its file name shows 16 of 16, can be changed, and the log 
 	const j = (await jobs(page, buildId)).jobs[0];
 	expect(j).toMatchObject({ plateNumber: PLATE, partSlugs: [TIRES] });
 	expect(j.comps ?? null).toBeNull();
-	await shot(page, 'now-card-auto-16-of-16');
+	await snap(page, 'now-card-auto-16-of-16');
 
 	// Finish: the prompt asks "how many", prefilled with all that are left; 3 are logged.
 	mock.set({ printStatus: 9, machineStatus: [0], progress: 100, file: 'Plate 23 tires.gcode' });
@@ -437,7 +445,7 @@ test('Without a printer: Change… on the card, and finishing an all-tires print
 		timeout: 15_000
 	});
 	expect((await view(page, buildId)).state[TIRES].printingComps).toEqual(first(5));
-	await shot(page, 'now-card-no-printer-5-of-16');
+	await snap(page, 'now-card-no-printer-5-of-16');
 
 	// A number was chosen: Printed goes straight to the log sheet, for exactly those 5.
 	await card(page).getByTestId('plate-log-result').click();

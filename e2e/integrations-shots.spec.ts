@@ -1,10 +1,13 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { ownerWithBuild } from './helpers';
+import { ownerWithBuild, SHOTS_ON, shot } from './helpers';
 import { gotoIntegrations } from './integrations-helpers';
 
 /** r49 screenshots (not assertions about looks): Integrations and the Printers view, 390/1440, light/dark. */
-const DIR = 'data/r49-shots-integrations';
+const DIR = 'r49-shots-integrations';
+// Its only checks (empty states, chooser, form, printer cards) are covered by integrations.spec.ts and
+// printers.spec.ts; this file exists for the pictures.
+test.skip(!SHOTS_ON, 'set SHOTS_DIR to write screenshots');
 let mock: MockSdcp;
 test.beforeAll(async () => {
 	mock = new MockSdcp();
@@ -29,7 +32,7 @@ test('integrations and printers shots', async ({ page }) => {
 				await page.setViewportSize({ width: w, height: h });
 				await page.emulateMedia({ colorScheme: scheme });
 				await page.waitForTimeout(300);
-				await page.screenshot({ path: `${DIR}/${name}-${w}-${scheme}.png`, fullPage: full });
+				await shot(page, `${DIR}/${name}-${w}-${scheme}.png`, { fullPage: full });
 			}
 		await page.emulateMedia({ colorScheme: 'light' });
 	};

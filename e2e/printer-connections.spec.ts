@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { ownerWithBuild } from './helpers';
+import { ownerWithBuild, SHOTS_ON, shot } from './helpers';
 import { gotoIntegrations } from './integrations-helpers';
 
 /**
@@ -168,13 +168,13 @@ test('a Snapmaker U1 on Klipper shows the paxx12 camera hint and fills the strea
 	await expect(page.getByTestId('pf-camera-url')).toHaveValue(
 		'http://192.0.2.7/webcam/stream.mjpg?fps=15'
 	);
-	const dir = process.env.U1_SHOTS;
-	if (dir) {
+	const dir = 'printer-connections';
+	if (SHOTS_ON) {
 		await hint.scrollIntoViewIfNeeded();
-		await page.screenshot({ path: `${dir}/u1-hint-390-light.png` });
+		await shot(page, `${dir}/u1-hint-390-light.png`);
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await hint.scrollIntoViewIfNeeded();
-		await page.screenshot({ path: `${dir}/u1-hint-1440-light.png` });
+		await shot(page, `${dir}/u1-hint-1440-light.png`);
 	}
 	// Another model: no hint.
 	await page.getByLabel('Model (optional)').selectOption({ label: 'Not set' });

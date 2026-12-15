@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { keepPrintedVisible, ownerWithBuild, row, setGroupBy } from './helpers';
+import { keepPrintedVisible, ownerWithBuild, row, setGroupBy, SHOTS_ON, shot } from './helpers';
 import { badgeOf, chooseStatus, confirmWhere } from './status-helpers';
 import type { Page } from '@playwright/test';
 
@@ -11,7 +11,7 @@ import type { Page } from '@playwright/test';
 const TIRES = 'tires';
 const PLATE = 23;
 const N = 16;
-const SHOTS = process.env.PLAN_SHOTS_DIR;
+const SHOTS = 'plan-partial-plate';
 
 const originOf = (page: Page) => new URL(page.url()).origin;
 const settled = (page: Page) => page.waitForLoadState('networkidle');
@@ -85,9 +85,9 @@ test('2 of 16 tires Printing: the other 14 are still planned, after the running 
 	await expect(unit.locator('.plv-when')).not.toContainText('· now to');
 	await expect(unit.locator('.plv-when')).toContainText(/ · .+ to /);
 
-	if (SHOTS) {
+	if (SHOTS_ON) {
 		await page.evaluate(() => document.fonts.ready);
-		await page.screenshot({ path: `${SHOTS}/plan-partial-plate-1440.png`, fullPage: true });
+		await shot(page, `${SHOTS}/plan-partial-plate-1440.png`, { fullPage: true });
 	}
 
 	// the Print tab still shows 2 printing and the other 14 not yet done

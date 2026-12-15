@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { invite, joinViaInvite, ownerWithBuild, uniqueEmail } from './helpers';
+import { invite, joinViaInvite, ownerWithBuild, uniqueEmail, SHOTS_ON, shot } from './helpers';
 import { gotoIntegrations } from './integrations-helpers';
 
 /**
@@ -97,10 +97,7 @@ test('the chooser renders every option from the options endpoint with its two la
 		expect(h).toBeGreaterThanOrEqual(44);
 		expect(h).toBeLessThanOrEqual(64);
 	}
-	await page.screenshot({
-		path: 'data/r49-shots-integrations/chooser-390-light.png',
-		fullPage: true
-	});
+	await shot(page, 'r49-shots-integrations/chooser-390-light.png', { fullPage: true });
 	await page.setViewportSize({ width: 1440, height: 900 });
 	for (const h of await heights()) {
 		expect(h).toBeGreaterThanOrEqual(44);
@@ -109,12 +106,7 @@ test('the chooser renders every option from the options endpoint with its two la
 	// The whole chooser fits one desktop screen.
 	const box = (await chooser.boundingBox())!;
 	expect(box.y + box.height).toBeLessThanOrEqual(900);
-	if (process.env.TMT_SHOT_DIR) {
-		await page.screenshot({
-			path: `${process.env.TMT_SHOT_DIR}/chooser-1440-light.png`,
-			fullPage: true
-		});
-	}
+	await shot(page, 'r49-shots-integrations/chooser-1440-light.png', { fullPage: true });
 	await page.setViewportSize({ width: 390, height: 844 });
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	await page.getByRole('button', { name: 'Cancel' }).first().click();
@@ -158,10 +150,7 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	await has('pf-host', 'pf-port', 'pf-mainboardId', 'pf-discover', 'pf-test', 'pf-camera-url');
 	await hasNot('pf-shareLink', 'pf-kind', 'pf-link-type', 'pf-apiKey', 'pf-accessCode');
 	await steps(/#elegoo-sdcp$/);
-	await page.screenshot({
-		path: 'data/r49-shots-integrations/form-elegoo-390-light.png',
-		fullPage: true
-	});
+	await shot(page, 'r49-shots-integrations/form-elegoo-390-light.png', { fullPage: true });
 	await cancel();
 
 	await open('klipper-lan');
@@ -169,10 +158,7 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	await hasNot('pf-shareLink', 'pf-mainboardId', 'pf-discover', 'pf-accessCode');
 	await expect(page.getByTestId('pf-apiKey')).not.toHaveAttribute('required', '');
 	await steps(/#klipper-moonraker$/);
-	await page.screenshot({
-		path: 'data/r49-shots-integrations/form-klipper-390-light.png',
-		fullPage: true
-	});
+	await shot(page, 'r49-shots-integrations/form-klipper-390-light.png', { fullPage: true });
 	await cancel();
 
 	await open('snapmaker-u1-lan');
@@ -188,20 +174,14 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	await expect(page.getByTestId('pf-apiKey')).toHaveAttribute('required', '');
 	await hasNot('pf-shareLink', 'pf-discover');
 	await steps(/#octoprint$/);
-	await page.screenshot({
-		path: 'data/r49-shots-integrations/form-octoprint-390-light.png',
-		fullPage: true
-	});
+	await shot(page, 'r49-shots-integrations/form-octoprint-390-light.png', { fullPage: true });
 	await cancel();
 
 	await open('bambu-lan');
 	await has('pf-host', 'pf-accessCode', 'pf-serial', 'pf-camera-unsupported');
 	await hasNot('pf-camera-url', 'pf-shareLink', 'pf-apiKey', 'pf-discover', 'pf-link-type');
 	await steps(/#bambu-lab-lan-mode$/);
-	await page.screenshot({
-		path: 'data/r49-shots-integrations/form-bambu-390-light.png',
-		fullPage: true
-	});
+	await shot(page, 'r49-shots-integrations/form-bambu-390-light.png', { fullPage: true });
 	await cancel();
 
 	// OctoEverywhere: one card, a "Printer type" select inside, no address or port.
@@ -212,8 +192,7 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	await hasNot('pf-host', 'pf-port', 'pf-camera-url', 'pf-discover', 'pf-apiKey', 'pf-mainboardId');
 	await expect(page.getByTestId('pf-shareLink')).toHaveAttribute('required', '');
 	await steps(/#through-an-octoeverywhere-shared-link$/);
-	await page.screenshot({
-		path: 'data/r49-shots-integrations/form-octoeverywhere-elegoo-390-light.png',
+	await shot(page, 'r49-shots-integrations/form-octoeverywhere-elegoo-390-light.png', {
 		fullPage: true
 	});
 	await hasNot('pf-experimental'); // Elegoo has been run on a real printer
@@ -222,8 +201,7 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	await hasNot('pf-experimental'); // Klipper through a link has been run on a real printer
 	await expect(page.getByTestId('pf-apiKey')).not.toHaveAttribute('required', '');
 	await steps(/#klipper-moonraker-through-an-octoeverywhere-shared-link$/);
-	await page.screenshot({
-		path: 'data/r49-shots-integrations/form-octoeverywhere-klipper-390-light.png',
+	await shot(page, 'r49-shots-integrations/form-octoeverywhere-klipper-390-light.png', {
 		fullPage: true
 	});
 	await type.selectOption({ label: 'OctoPrint' });
@@ -251,10 +229,7 @@ test('choosing an option shows only its fields and its setup steps', async ({ pa
 	);
 	await expect(page.getByLabel('Model (optional)')).toBeVisible();
 	await steps(/#a-printer-that-is-not-connected$/);
-	await page.screenshot({
-		path: 'data/r49-shots-integrations/form-manual-390-light.png',
-		fullPage: true
-	});
+	await shot(page, 'r49-shots-integrations/form-manual-390-light.png', { fullPage: true });
 	await cancel();
 });
 
@@ -354,7 +329,7 @@ test('an Elegoo printer is switched to Centauri Carbon (COSMOS) and keeps its ro
 	page
 }) => {
 	test.setTimeout(90_000);
-	const shots = process.env.TMT_SHOT_DIR;
+	const shots = 'r49-shots-integrations';
 	await page.setViewportSize({ width: 390, height: 844 });
 	const { chapterUrl } = await ownerWithBuild(page, 'ig-switch');
 	await gotoIntegrations(page, chapterUrl);
@@ -407,10 +382,10 @@ test('an Elegoo printer is switched to Centauri Carbon (COSMOS) and keeps its ro
 	await expect(page.getByTestId('pf-port')).toHaveAttribute('placeholder', '7125');
 	await expect(page.getByTestId('pf-mainboardId')).toHaveCount(0);
 	await expect(page.getByTestId('pf-discover')).toHaveCount(0);
-	if (shots) {
-		await page.screenshot({ path: `${shots}/edit-switch-390-light.png`, fullPage: true });
+	if (SHOTS_ON) {
+		await shot(page, `${shots}/edit-switch-390-light.png`, { fullPage: true });
 		await page.setViewportSize({ width: 1440, height: 900 });
-		await page.screenshot({ path: `${shots}/edit-switch-1440-light.png`, fullPage: true });
+		await shot(page, `${shots}/edit-switch-1440-light.png`, { fullPage: true });
 		await page.setViewportSize({ width: 390, height: 844 });
 	}
 	// Undo, then do it for real.
@@ -444,10 +419,10 @@ test('an Elegoo printer is switched to Centauri Carbon (COSMOS) and keeps its ro
 	await page.getByTestId('pf-switch-type').selectOption({ label: 'Not connected' });
 	await expect(page.getByTestId('pf-switch-text')).toContainText('will no longer be contacted');
 	await expect(page.getByTestId('pf-host')).toHaveCount(0);
-	if (shots) {
-		await page.screenshot({ path: `${shots}/switch-not-connected-390-light.png`, fullPage: true });
+	if (SHOTS_ON) {
+		await shot(page, `${shots}/switch-not-connected-390-light.png`, { fullPage: true });
 		await page.setViewportSize({ width: 1440, height: 900 });
-		await page.screenshot({ path: `${shots}/switch-not-connected-1440-light.png`, fullPage: true });
+		await shot(page, `${shots}/switch-not-connected-1440-light.png`, { fullPage: true });
 		await page.setViewportSize({ width: 390, height: 844 });
 	}
 	await page.getByTestId('pf-save').click();
@@ -470,7 +445,7 @@ test('an OctoEverywhere link printer switches to another link type and reuses it
 	page
 }) => {
 	test.setTimeout(90_000);
-	const shots = process.env.TMT_SHOT_DIR;
+	const shots = 'r49-shots-integrations';
 	await page.setViewportSize({ width: 390, height: 844 });
 	const { chapterUrl } = await ownerWithBuild(page, 'ig-linkswitch');
 	await gotoIntegrations(page, chapterUrl);
@@ -495,10 +470,10 @@ test('an OctoEverywhere link printer switches to another link type and reuses it
 		/Saved link is reused/
 	);
 	await expect(page.getByTestId('pf-shareLink')).not.toHaveAttribute('required', '');
-	if (shots) {
-		await page.screenshot({ path: `${shots}/switch-link-390-light.png`, fullPage: true });
+	if (SHOTS_ON) {
+		await shot(page, `${shots}/switch-link-390-light.png`, { fullPage: true });
 		await page.setViewportSize({ width: 1440, height: 900 });
-		await page.screenshot({ path: `${shots}/switch-link-1440-light.png`, fullPage: true });
+		await shot(page, `${shots}/switch-link-1440-light.png`, { fullPage: true });
 		await page.setViewportSize({ width: 390, height: 844 });
 	}
 	await page.getByTestId('pf-save').click();
@@ -577,10 +552,7 @@ test('the Printers view: empty state with a way to Integrations; viewers are tol
 	await expect(page.getByTestId('printers-manage')).toHaveText('Add or manage printers');
 	await expect(page.getByTestId('add-printer')).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-	await page.screenshot({
-		path: 'data/r49-shots-integrations/printers-empty-390-light.png',
-		fullPage: true
-	});
+	await shot(page, 'r49-shots-integrations/printers-empty-390-light.png', { fullPage: true });
 	await page.goto(chapterUrl);
 	const viewerEmail = uniqueEmail('ig-empty');
 	const link = await invite(page, viewerEmail, 'viewer');
@@ -611,8 +583,5 @@ test('the Spoolman card: steps, own-network label, address field; no overflow at
 	await expect(page.getByTestId('integrations-unavailable')).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	await card.scrollIntoViewIfNeeded();
-	await page.screenshot({
-		path: 'data/r49-shots-integrations/spoolman-390-light.png',
-		fullPage: true
-	});
+	await shot(page, 'r49-shots-integrations/spoolman-390-light.png', { fullPage: true });
 });
