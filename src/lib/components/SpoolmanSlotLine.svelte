@@ -1,6 +1,8 @@
 <script lang="ts" module>
 	/** Builds whose Spoolman stock was refreshed during this page load (the server throttles too). */
 	const refreshedBuilds: Record<string, true | undefined> = {};
+	/** What each mounted slot of a build shows right now (role -> stock fingerprint), sent with the refresh. */
+	const rendered: Record<string, Record<string, string> | undefined> = {};
 </script>
 
 <script lang="ts">
@@ -11,6 +13,7 @@
 		linkSpoolmanFilament
 	} from '#lib/client/api.ts';
 	import { fmt } from '#lib/domain/index.ts';
+	import { stockFingerprint } from '#lib/domain/spoolman.ts';
 	import type { FilamentRole } from '#lib/domain/types.ts';
 	import SpoolmanFilamentPicker from './SpoolmanFilamentPicker.svelte';
 
@@ -42,10 +45,16 @@
 	const linked = $derived(sp?.filamentId != null);
 	// Once per build per page load, when a slot is linked: have the server re-read Spoolman so the stock
 	// is current (weights may change elsewhere). Reload the build only when the stock really changed.
+	// The request carries what this page rendered: the server compares its cache with that, not with
+	// what an overlapping refresh (a link made just before a reload) already cached.
 	$effect(() => {
-		if (!workspaceConfigured || !linked || refreshedBuilds[buildId]) return;
+		if (!workspaceConfigured || !linked) return;
+		(rendered[buildId] ??= {})[slot.key] = stockFingerprint(sp?.stock);
+		if (refreshedBuilds[buildId]) return;
 		refreshedBuilds[buildId] = true;
-		void buildSpoolman(buildId)
+		// Wait one microtask: the other slots of the page register their figures in the same flush.
+		void Promise.resolve()
+			.then(() => buildSpoolman(buildId, false, { ...rendered[buildId] }))
 			.then((r) => (r.changed ? onchange?.() : undefined))
 			.catch(() => {});
 	});

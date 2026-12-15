@@ -181,7 +181,7 @@ test.describe('Spoolman filaments (#59)', () => {
 		// Let that finish before the weight changes: if it lands after, it caches 700 g itself, the
 		// reloaded page then finds nothing changed and keeps the 900 g it was rendered with.
 		const firstRefresh = page.waitForResponse(
-			(r) => r.request().method() === 'GET' && /\/api\/builds\/[^/]+\/spoolman$/.test(r.url())
+			(r) => r.request().method() === 'GET' && /\/api\/builds\/[^/]+\/spoolman(\?|$)/.test(r.url())
 		);
 		const tile = await linkOnOverview(page, buildId, role, 'Cobalt Blue');
 		await expect(tile.getByTestId('spoolman-stock')).toHaveText('900 g left');

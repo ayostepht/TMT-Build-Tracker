@@ -146,6 +146,22 @@ export function readSpoolmanStock(
 	};
 }
 
+/**
+ * What a slot's stock line shows, as one comparable string (not the fetch time: that moves on every
+ * refresh). The page sends it back with its Spoolman refresh so the server can tell whether the
+ * page is out of date against the cache, whoever wrote the cache last. '' = nothing cached.
+ */
+export function stockFingerprint(
+	stock:
+		| Pick<SpoolmanStockView, 'remainingG' | 'currentSpoolRemainingG' | 'initialG' | 'stale'>
+		| null
+		| undefined
+): string {
+	return stock
+		? JSON.stringify([stock.remainingG, stock.currentSpoolRemainingG, stock.initialG, stock.stale])
+		: '';
+}
+
 // ---- Spare -------------------------------------------------------------------------------------
 
 export interface HaveInput {
