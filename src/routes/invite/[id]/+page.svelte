@@ -9,9 +9,9 @@
 	const back = $derived(encodeURIComponent(`/invite/${encodeURIComponent(data.invitation.id)}`));
 </script>
 
-{#snippet invited()}{#if data.invitation.email}the email address <b data-testid="invited-email"
-			>{data.invitation.email}</b
-		>{:else}the email address that was invited{/if}{/snippet}
+{#snippet hint()}{#if data.invitation.emailHint}<p class="muted" data-testid="invite-email-hint">
+			Use the address that was invited: {data.invitation.emailHint}
+		</p>{/if}{/snippet}
 
 <svelte:head><title>Join {data.invitation.team} · TMT Build Tracker</title></svelte:head>
 
@@ -32,16 +32,19 @@
 		{:else if !data.signedIn}
 			{#if data.publicMode}
 				<p class="muted">
-					Sign in with the Google or GitHub account that uses {@render invited()}.
+					Sign in with the Google or GitHub account that uses the invited email address.
 				</p>
+				{@render hint()}
 				<a class="btn primary" href={resolve(`/login?redirect=${back}`)}>Sign in</a>
 			{:else if data.signup === 'closed'}
 				<p class="muted">
-					Sign in with {@render invited()}. Sign-up is closed on this server.
+					Sign in with the email address that was invited. Sign-up is closed on this server.
 				</p>
+				{@render hint()}
 				<a class="btn primary" href={resolve(`/login?redirect=${back}`)}>Sign in</a>
 			{:else}
-				<p class="muted">Sign in or create an account with {@render invited()}.</p>
+				<p class="muted">Sign in or create an account with the email address that was invited.</p>
+				{@render hint()}
 				<a class="btn primary" href={resolve(`/login?redirect=${back}`)}>Sign in</a>
 				<a class="btn" href={resolve(`/signup?redirect=${back}`)}>Create account</a>
 			{/if}
@@ -54,6 +57,7 @@
 			<div class="error" role="alert">
 				You are signed in as {data.userEmail}, but this invitation was sent to a different address.
 			</div>
+			{@render hint()}
 		{:else}
 			<form method="post" action="?/accept" use:enhance>
 				<button class="btn primary">Accept</button>

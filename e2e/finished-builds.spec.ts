@@ -1,11 +1,10 @@
-import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { createBuild, createChapter, openNav, signUp, uniqueEmail } from './helpers';
+import { createBuild, createChapter, openNav, signUp, uniqueEmail, shot } from './helpers';
 
 // A finished build (phase `done`, nothing left to print) is quiet in the lists: out of the nav Builds
 // menu, in a closed "Finished (n)" group on the workspace page, after the active ones on /builds.
-const SHOTS = '.playwright-mcp/finished-builds';
+const SHOTS = 'finished-builds';
 const settled = (page: Page) => page.waitForLoadState('networkidle');
 const stamp = () => Date.now().toString(36);
 
@@ -36,7 +35,7 @@ async function handOff(page: Page, buildId: string) {
 	const r = await api(page, 'POST', `/api/builds/${buildId}/handoff`, {});
 	expect(r.status()).toBe(200);
 	await page.goto(`/builds/${buildId}`);
-	await expect(page.getByTestId('build-phase')).toHaveText('done');
+	await expect(page.getByTestId('build-phase')).toHaveText('Handed off');
 }
 
 /** A fresh owner with a chapter; returns the chapter's URL. */
@@ -118,7 +117,7 @@ test('workspace: the finished build sits in a closed group, the active one stays
 	// The finished card still opens its build.
 	await cardNamed(page, finished).getByRole('link', { name: finished, exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`/builds/${finishedId}$`));
-	await expect(page.getByTestId('build-phase')).toHaveText('done');
+	await expect(page.getByTestId('build-phase')).toHaveText('Handed off');
 });
 
 test('nav menu lists the active build only, and keeps All builds and New build', async ({
@@ -175,8 +174,8 @@ test('a part printed again brings the finished build back among the active ones'
 	await settled(page);
 	await expect(page.getByTestId('finished-builds')).toHaveCount(0);
 	await expect(cardNamed(page, finished)).toBeVisible();
-	await expect(cardNamed(page, finished)).toContainText('printing');
-	await expect(cardNamed(page, finished)).not.toContainText('done');
+	await expect(cardNamed(page, finished)).toContainText('Printing');
+	await expect(cardNamed(page, finished)).not.toContainText('Handed off');
 
 	const panel = await openMenu(page);
 	await expect(panel.getByRole('link', { name: new RegExp(finished) })).toBeVisible();
@@ -185,17 +184,16 @@ test('a part printed again brings the finished build back among the active ones'
 	await expect(page.getByTestId('builds-finished-label')).toHaveCount(0);
 
 	await page.goto(`/builds/${finishedId}`);
-	await expect(page.getByTestId('build-phase')).toHaveText('printing');
+	await expect(page.getByTestId('build-phase')).toHaveText('Printing');
 	await page.getByRole('link', { name: 'Activity', exact: true }).click();
 	await expect(page.locator('.activity')).toContainText('moved back to the printing phase');
 
 	// The Finish tab for the record (looked at once by hand; kept as a screenshot).
-	mkdirSync(SHOTS, { recursive: true });
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.goto(`/builds/${finishedId}/finish#handoff`);
 	await settled(page);
-	await page.screenshot({ path: `${SHOTS}/reopened-finish-tab-1440-light.png` });
+	await shot(page, `${SHOTS}/reopened-finish-tab-1440-light.png`);
 });
 
 test('undoing a print log on a finished build moves it back to printing', async ({ page }) => {
@@ -235,7 +233,7 @@ test('undoing a print log on a finished build moves it back to printing', async 
 	expect(undo.status()).toBe(200);
 
 	await page.goto(`/builds/${id}`);
-	await expect(page.getByTestId('build-phase')).toHaveText('printing');
+	await expect(page.getByTestId('build-phase')).toHaveText('Printing');
 	await page.getByRole('link', { name: 'Activity', exact: true }).click();
 	await expect(page.locator('.activity')).toContainText('moved back to the printing phase');
 	await page.goto(chapterUrl);
@@ -275,7 +273,6 @@ test('phone: no horizontal overflow with the finished group open, and screenshot
 	page
 }) => {
 	test.setTimeout(120_000);
-	mkdirSync(SHOTS, { recursive: true });
 	const { chapterUrl, active, finished } = await chapterWithBoth(page, 'shots');
 
 	for (const width of [390, 360]) {
@@ -303,10 +300,10 @@ test('phone: no horizontal overflow with the finished group open, and screenshot
 			await page.goto(chapterUrl);
 			await settled(page);
 			await expect(cardNamed(page, active)).toBeVisible();
-			await page.screenshot({ path: `${SHOTS}/finished-builds-${width}-${scheme}-closed.png` });
+			await shot(page, `${SHOTS}/finished-builds-${width}-${scheme}-closed.png`);
 			await page.getByTestId('finished-builds-toggle').click();
 			await expect(cardNamed(page, finished)).toBeVisible();
-			await page.screenshot({ path: `${SHOTS}/finished-builds-${width}-${scheme}-open.png` });
+			await shot(page, `${SHOTS}/finished-builds-${width}-${scheme}-open.png`);
 		}
 	}
 
@@ -319,6 +316,6 @@ test('phone: no horizontal overflow with the finished group open, and screenshot
 		await page.goto(chapterUrl);
 		await settled(page);
 		await openMenu(page);
-		await page.screenshot({ path: `${SHOTS}/finished-builds-${width}-light-menu.png` });
+		await shot(page, `${SHOTS}/finished-builds-${width}-light-menu.png`);
 	}
 });

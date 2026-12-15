@@ -8,7 +8,24 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Changed
 
-- **Invitations show the invited email address.** The invite page names the address the invitation was sent to, and the sign-up and sign-in forms you reach from it start with that address filled in. Role names on the invite page are capitalised.
+- **Invitations show a hint of the invited address.** The invite page, and the sign-up and sign-in pages you reach from it, say which address to use with most of it hidden (for example "s•••@gmail.com"), so you can tell which of your addresses was invited. Role names on the invite page are capitalised.
+- **A new build starts with no filament on hand.** Each color now says how much is short ("Needs 4.41 kg, no spools entered · short 4.41 kg") until you enter what you have, instead of assuming you own the recommended spools. Next to the spools field, "Need about 5 spools" with an "I have 5" button fills in the kit's recommendation in one tap. A color marked "Not on hand" is shown as not on hand only, never also as short. Builds you already have keep the spools you entered.
+- **A failed print's reprint comes first.** A plate waiting for a reprint is planned before plates not yet started, on a printer that can print it (oldest failure first). A plate you moved by hand keeps its place. The chapter page's "Next on …" and the Print tab's "Next up on …" now always name the same plate.
+- **Option notes are visible.** In setup and Design → Options, the note under each option (for example that it needs a big enough printer bed) is shown under its name instead of behind an "i".
+- **Members page.** The role menu is a full-size control that says "Role changed" when it saves, roles read Owner, Editor and Viewer (also on the invite page), you no longer see "Remove" on your own row, and members who can't invite see who can.
+- Build phases read as words (Design, Plates, Printing, Assembly, Handoff, Handed off) in the build header, the build lists and Settings.
+
+### Fixed
+
+- The 3D chair keeps your zoom and angle when you change a color, an option or a part's slot; it no longer jumps back to the whole chair.
+- Save, Delete and Move buttons in build and draft Settings can't be pressed twice while they work, and confirm dialogs for deleting or removing use the red button.
+- The Overview shows the deliver-by date and how many parts have no weight, and moving a build to a chapter says before you confirm that its members can see and work on it.
+- Viewers no longer see a "setup steps" button that leads nowhere, and members who can't delete a build are told that only an owner can.
+- Finish says "Ready to assemble" only once every part is printed, and the "Start from a design" menu in setup fits on a phone.
+- **Clearer wording around printers.** The Plan and the setup wizard now say printers are added on the Integrations page, where that happens. A printer card with no schedule says in view that the printer counts as always attended, so plates may be planned overnight. The Printers page shows when a print ran as "2 h ago" instead of a full date and time, and print states as "Printing" or "Finished". The automatic print logging setting says that only chapter owners can change it, as before.
+- **Times read the same everywhere.** The Plan, the Now printing card and the unlogged-print notice show clock times in your device's format (for example 1:10 AM or 01:10), instead of the Plan always using a 24-hour clock.
+- **One Spoolman prompt instead of one per colour.** In setup step 3 and on the Design tab, a workspace without Spoolman shows "Connect Spoolman" once under the colour list, as the Overview does.
+- **Studio drafts for viewers.** Rename and Delete are disabled, with the reason, on drafts in a workspace where you are a viewer, instead of failing when pressed.
 
 ## [0.12.1] - 2026-12-15
 

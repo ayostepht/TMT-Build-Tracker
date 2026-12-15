@@ -1,11 +1,10 @@
 import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { test } from './fixtures';
-import { ownerWithBuild } from './helpers';
+import { ownerWithBuild, SHOTS_ON, shot } from './helpers';
 
-// Screenshots of the Design tab slot panel with Spoolman (#59). Runs only with SLOT_SHOTS=1.
-test.skip(!process.env.SLOT_SHOTS, 'set SLOT_SHOTS=1');
-const OUT =
-	'/tmp/claude-0/-home-user-TMT-Build-Tracker/0e9eb5cc-24bd-5946-8841-8e112b3af45b/scratchpad/shots-spoolman';
+// Screenshots of the Design tab slot panel with Spoolman (#59). Runs only with SHOTS_DIR set.
+test.skip(!SHOTS_ON, 'set SHOTS_DIR to write screenshots');
+const OUT = 'shots-spoolman';
 
 test('slot panel shots', async ({ browser }) => {
 	test.setTimeout(180_000);
@@ -38,7 +37,7 @@ test('slot panel shots', async ({ browser }) => {
 					.locator('li.slot[data-role="primary"]')
 					.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 				await page.waitForTimeout(300);
-				await page.screenshot({ path: `${OUT}/slotpanel-${tag}-${w}-${scheme}.png` });
+				await shot(page, `${OUT}/slotpanel-${tag}-${w}-${scheme}.png`);
 			}
 		};
 		await shoot('unconfigured');

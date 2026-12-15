@@ -113,7 +113,16 @@ test.describe('Spoolman filaments (#59)', () => {
 		// Before Spoolman is set up the slot only offers to connect it.
 		await page.goto(`/builds/${buildId}`);
 		await page.waitForLoadState('networkidle');
-		await expect(page.getByTestId('spoolman-line-off')).toBeVisible();
+		await expect(page.getByTestId('spoolman-line-off')).toHaveCount(1);
+		await expect(page.getByTestId('spoolman-link')).toHaveCount(0);
+
+		// The Design tab shows the same prompt once under the list, not once per colour.
+		await page.goto(`/builds/${buildId}/design`);
+		await page.getByRole('tab', { name: 'Colors' }).click();
+		expect(
+			await page.locator('section[aria-label="Filament slots"] li.slot').count()
+		).toBeGreaterThan(1);
+		await expect(page.getByTestId('spoolman-line-off')).toHaveCount(1);
 		await expect(page.getByTestId('spoolman-link')).toHaveCount(0);
 
 		await connect(page, chapterUrl);
@@ -168,8 +177,15 @@ test.describe('Spoolman filaments (#59)', () => {
 		mock.addSpool({ id: 1, filament_id: 1, initial_weight: 1000, used_weight: 100 });
 		await connect(page, chapterUrl);
 		await page.getByTestId('spoolman-kept-other').check();
+		// Linking makes the page ask the server to re-read Spoolman once (GET /api/builds/:id/spoolman).
+		// Let that finish before the weight changes: if it lands after, it caches 700 g itself, the
+		// reloaded page then finds nothing changed and keeps the 900 g it was rendered with.
+		const firstRefresh = page.waitForResponse(
+			(r) => r.request().method() === 'GET' && /\/api\/builds\/[^/]+\/spoolman$/.test(r.url())
+		);
 		const tile = await linkOnOverview(page, buildId, role, 'Cobalt Blue');
 		await expect(tile.getByTestId('spoolman-stock')).toHaveText('900 g left');
+		await firstRefresh;
 		mock.spools.get(1)!.used_weight = 300;
 		await page.reload();
 		await page.waitForLoadState('networkidle');

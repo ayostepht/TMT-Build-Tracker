@@ -1,7 +1,17 @@
 import { expect, test } from './fixtures';
-import { openNav, signUp, uniqueEmail, TUNED_LAYOUT } from './helpers';
+import {
+	createChapter,
+	invite,
+	joinViaInvite,
+	openNav,
+	signUp,
+	uniqueEmail,
+	TUNED_LAYOUT,
+	SHOTS_ON,
+	shot
+} from './helpers';
 
-const SHOTS = 'data/shots-studio';
+const SHOTS = 'shots-studio';
 
 test('studio: draft, recolor, plates, hidden from builds, make it a build', async ({ page }) => {
 	await signUp(page, 'Stella Studio', uniqueEmail('studio'));
@@ -26,7 +36,7 @@ test('studio: draft, recolor, plates, hidden from builds, make it a build', asyn
 	const tabs = page.getByRole('navigation', { name: 'Build sections' });
 	await expect(tabs.getByRole('link')).toHaveText(['Design', 'Files', 'Settings']);
 	await expect(page.getByText('Draft 1').first()).toBeVisible();
-	await page.screenshot({ path: `${SHOTS}/e2e-draft-design.png` });
+	await shot(page, `${SHOTS}/e2e-draft-design.png`);
 
 	// Recolor: move the wings to the first slot.
 	await page.getByRole('tab', { name: 'Parts' }).click();
@@ -50,7 +60,7 @@ test('studio: draft, recolor, plates, hidden from builds, make it a build', asyn
 	await page.getByTestId('plate-layout').selectOption({ label: TUNED_LAYOUT });
 	await expect(page.getByTestId('layout-name')).toContainText("MakeGood's");
 	await expect(page.getByRole('button', { name: /Log a print/ })).toHaveCount(0);
-	await page.screenshot({ path: `${SHOTS}/e2e-draft-files.png` });
+	await shot(page, `${SHOTS}/e2e-draft-files.png`);
 
 	// Not in the Builds menu before promotion.
 	await page.getByTestId('builds-menu').click();
@@ -92,6 +102,8 @@ test('studio: draft, recolor, plates, hidden from builds, make it a build', asyn
 });
 
 test('studio: screenshots (phone, desktop, wide; light and dark)', async ({ page }) => {
+	test.skip(!SHOTS_ON, 'set SHOTS_DIR to write screenshots');
+	// Creating a draft and the tuned layout are asserted by the tests above; this one is for the pictures.
 	await signUp(page, 'Shot Studio', uniqueEmail('studio-shots'));
 	await page.waitForLoadState('networkidle');
 	await page.goto('/studio');
@@ -116,19 +128,19 @@ test('studio: screenshots (phone, desktop, wide; light and dark)', async ({ page
 			const tag = `${w}-${scheme}`;
 			await page.goto('/studio');
 			await page.waitForLoadState('networkidle');
-			await page.screenshot({ path: `${SHOTS}/studio-${tag}.png` });
+			await shot(page, `${SHOTS}/studio-${tag}.png`);
 			await page.goto(`/builds/${id}/design`);
 			await page.waitForLoadState('networkidle');
-			await page.screenshot({ path: `${SHOTS}/draft-design-${tag}.png` });
+			await shot(page, `${SHOTS}/draft-design-${tag}.png`);
 			await page.goto(`/builds/${id}/files`);
 			await page.waitForLoadState('networkidle');
-			await page.screenshot({ path: `${SHOTS}/draft-files-${tag}.png` });
+			await shot(page, `${SHOTS}/draft-files-${tag}.png`);
 			await page.goto(`/builds/${id}/settings`);
 			await page.waitForLoadState('networkidle');
-			await page.screenshot({ path: `${SHOTS}/draft-settings-${tag}.png` });
+			await shot(page, `${SHOTS}/draft-settings-${tag}.png`);
 			await openNav(page);
 			await page.getByTestId('builds-menu').click();
-			await page.screenshot({ path: `${SHOTS}/builds-menu-empty-${tag}.png` });
+			await shot(page, `${SHOTS}/builds-menu-empty-${tag}.png`);
 			await page.keyboard.press('Escape');
 		}
 	}
@@ -189,4 +201,38 @@ test('studio draft: lock a part, apply a palette, remove an added color', async 
 	await expect(red).toHaveCount(0);
 	await page.getByRole('tab', { name: 'Parts' }).click();
 	await expect(partRow('wing-left')).toContainText('Primary');
+});
+
+test('studio: a viewer sees a workspace draft with Rename and Delete disabled and why', async ({
+	page,
+	browser
+}) => {
+	await signUp(page, 'Olive Owner', uniqueEmail('studio-ro'));
+	const chapterName = `Studio ${Date.now().toString(36)}`;
+	await createChapter(page, chapterName);
+	const chapterUrl = page.url();
+	await page.goto('/studio');
+	await page.waitForLoadState('networkidle');
+	await page.getByTestId('new-draft').click();
+	await page.getByLabel('Keep it in').selectOption({ label: chapterName });
+	await page.getByTestId('create-draft').click();
+	await expect(page).toHaveURL(/\/builds\/[^/]+\/design/);
+	// The owner can still rename and delete it.
+	await page.goto('/studio');
+	await expect(page.getByTestId('rename-draft').first()).toBeEnabled();
+	await expect(page.getByTestId('draft-readonly')).toHaveCount(0);
+
+	await page.goto(chapterUrl);
+	const email = uniqueEmail('studio-viewer');
+	const link = await invite(page, email, 'viewer');
+	const viewer = await joinViaInvite(browser, link, 'Vera Viewer', email);
+	await viewer.page.goto('/studio');
+	await viewer.page.waitForLoadState('networkidle');
+	await expect(viewer.page.getByTestId('open-draft')).toHaveCount(1);
+	await expect(viewer.page.getByTestId('rename-draft')).toBeDisabled();
+	await expect(viewer.page.getByTestId('delete-draft')).toBeDisabled();
+	await expect(viewer.page.getByTestId('draft-readonly')).toContainText(
+		'only owners and editors can rename or delete it'
+	);
+	await viewer.context.close();
 });

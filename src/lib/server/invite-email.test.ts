@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, runMigrations, type Db } from './db';
 import { invitation, organization, user } from './db/schema';
-import { inviteIdFromRedirect, invitedEmailFromRedirect } from './invite-email';
+import { inviteIdFromRedirect, invitedEmailHintFromRedirect, maskEmail } from './invite-email';
 
 describe('inviteIdFromRedirect', () => {
 	it('reads the id from the invite page path', () => {
@@ -23,7 +23,35 @@ describe('inviteIdFromRedirect', () => {
 	});
 });
 
-describe('invitedEmailFromRedirect', () => {
+describe('maskEmail', () => {
+	it('keeps the first character, three dots and the domain', () => {
+		expect(maskEmail('sam@gmail.com')).toBe('s\u2022\u2022\u2022@gmail.com');
+		expect(maskEmail('sa@gmail.com')).toBe('s\u2022\u2022\u2022@gmail.com');
+	});
+	it('shows only the dots for a one-character local part', () => {
+		expect(maskEmail('s@gmail.com')).toBe('\u2022\u2022\u2022@gmail.com');
+	});
+	it('uses the same three dots for a long local part', () => {
+		expect(maskEmail('stephanie.tanner.longname@gmail.com')).toBe('s\u2022\u2022\u2022@gmail.com');
+	});
+	it('handles plus-addresses, subdomains and uppercase', () => {
+		expect(maskEmail('s+tag@x.org')).toBe('s\u2022\u2022\u2022@x.org');
+		expect(maskEmail('sam@mail.chapter.example.org')).toBe(
+			's\u2022\u2022\u2022@mail.chapter.example.org'
+		);
+		expect(maskEmail('SAM@Gmail.COM')).toBe('S\u2022\u2022\u2022@Gmail.COM');
+	});
+	it('counts code points, so an astral character is one character', () => {
+		expect(maskEmail('\u{1F600}@x.org')).toBe('\u2022\u2022\u2022@x.org');
+		expect(maskEmail('\u{1F600}a@x.org')).toBe('\u{1F600}\u2022\u2022\u2022@x.org');
+	});
+	it('gives dots only for malformed input, without throwing', () => {
+		for (const v of ['no-at-sign', '', '@x.org', 'sam@', null, undefined, 'a@b@c'])
+			expect(maskEmail(v)).toBe('\u2022\u2022\u2022');
+	});
+});
+
+describe('invitedEmailHintFromRedirect', () => {
 	let db: Db;
 	const now = new Date('2026-01-10T00:00:00Z');
 	beforeEach(() => {
@@ -58,11 +86,13 @@ describe('invitedEmailFromRedirect', () => {
 		add('old', 'pending', new Date('2026-01-01T00:00:00Z'));
 		add('used', 'accepted', new Date('2026-01-20T00:00:00Z'));
 	});
-	it('gives the address of a pending, unexpired invitation only', () => {
-		expect(invitedEmailFromRedirect(db, '/invite/ok', now)).toBe('ok@example.test');
-		expect(invitedEmailFromRedirect(db, '/invite/old', now)).toBeNull();
-		expect(invitedEmailFromRedirect(db, '/invite/used', now)).toBeNull();
-		expect(invitedEmailFromRedirect(db, '/invite/nope', now)).toBeNull();
-		expect(invitedEmailFromRedirect(db, '/builds/ok', now)).toBeNull();
+	it('gives the masked address of a pending, unexpired invitation only', () => {
+		const hint = invitedEmailHintFromRedirect(db, '/invite/ok', now);
+		expect(hint).toBe('o\u2022\u2022\u2022@example.test');
+		expect(hint).not.toContain('ok@');
+		expect(invitedEmailHintFromRedirect(db, '/invite/old', now)).toBeNull();
+		expect(invitedEmailHintFromRedirect(db, '/invite/used', now)).toBeNull();
+		expect(invitedEmailHintFromRedirect(db, '/invite/nope', now)).toBeNull();
+		expect(invitedEmailHintFromRedirect(db, '/builds/ok', now)).toBeNull();
 	});
 });

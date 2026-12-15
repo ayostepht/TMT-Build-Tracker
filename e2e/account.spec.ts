@@ -8,11 +8,13 @@ import {
 	joinViaInvite,
 	signInAsAdmin,
 	signUp,
-	uniqueEmail
+	uniqueEmail,
+	SHOTS_ON,
+	shot
 } from './helpers';
 
 // Own users only: nothing shared with other specs is touched.
-const SHOTS = process.env.ACCOUNT_SHOTS;
+const SHOTS = 'account';
 
 // Needs an empty database (the first account is the site admin): run alone with ACCOUNT_FRESH_DB=1.
 test('the last site admin cannot delete the account', async ({ page, browser }) => {
@@ -33,13 +35,13 @@ test('the last site admin cannot delete the account', async ({ page, browser }) 
 	await expect(page.getByTestId('delete-site-block')).toContainText('only site admin');
 	await expect(page.getByTestId('delete-account-confirm')).toHaveCount(0);
 	await expect(page.getByTestId('admin-candidates')).toContainText('Sam Second');
-	if (SHOTS)
+	if (SHOTS_ON)
 		for (const [w, h] of [
 			[390, 844],
 			[1440, 900]
 		] as const) {
 			await page.setViewportSize({ width: w, height: h });
-			await page.screenshot({ path: `${SHOTS}/handover-dialog-${w}.png` });
+			await shot(page, `${SHOTS}/handover-dialog-${w}.png`);
 		}
 	// hand over, then the normal confirmation continues in the same dialog
 	await page.getByTestId('admin-search').fill('Sam');
@@ -48,13 +50,13 @@ test('the last site admin cannot delete the account', async ({ page, browser }) 
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('site-admins')).toContainText('Sam Second');
 	await expect(page.getByTestId('site-admins')).toContainText('Fiona First');
-	if (SHOTS)
+	if (SHOTS_ON)
 		for (const [w, h] of [
 			[390, 844],
 			[1440, 900]
 		] as const) {
 			await page.setViewportSize({ width: w, height: h });
-			await page.getByTestId('site-admins').screenshot({ path: `${SHOTS}/site-admins-${w}.png` });
+			await shot(page.getByTestId('site-admins'), `${SHOTS}/site-admins-${w}.png`);
 		}
 	await page.getByTestId('delete-account-open').click();
 	await page.getByTestId('delete-confirm-email').fill(email);
@@ -79,13 +81,13 @@ test('export my data, then delete my account', async ({ page, browser }) => {
 	await page.waitForLoadState('networkidle');
 	await expect(page.getByRole('heading', { level: 1, name: 'Ada Account' })).toBeVisible();
 
-	if (SHOTS) {
+	if (SHOTS_ON) {
 		for (const [w, h] of [
 			[390, 844],
 			[1440, 900]
 		] as const) {
 			await page.setViewportSize({ width: w, height: h });
-			await page.screenshot({ path: `${SHOTS}/account-${w}.png`, fullPage: true });
+			await shot(page, `${SHOTS}/account-${w}.png`, { fullPage: true });
 		}
 	}
 
@@ -112,7 +114,7 @@ test('export my data, then delete my account', async ({ page, browser }) => {
 	await expect(page).toHaveURL(/\/account/);
 	await openDelete.click();
 	await expect(dlg).toBeVisible();
-	if (SHOTS) await page.screenshot({ path: `${SHOTS}/account-dialog.png` });
+	if (SHOTS_ON) await shot(page, `${SHOTS}/account-dialog.png`);
 	const confirm = page.getByTestId('delete-account-confirm');
 	await expect(confirm).toBeDisabled();
 	await page.getByTestId('delete-confirm-email').fill(email);

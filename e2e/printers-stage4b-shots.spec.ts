@@ -1,14 +1,14 @@
 import { MockCamera } from '../src/lib/server/printers/mock-camera';
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { createBuild, ownerWithBuild } from './helpers';
+import { createBuild, ownerWithBuild, SHOTS_ON, shot } from './helpers';
 import { chooseStatus } from './status-helpers';
 
-// Visual guard for the Stage 4 second wave (printer components). Runs only with
-// STAGE4_SHOTS=before|after; files land in the gitignored .playwright-mcp/stage4b-printers/.
-const PHASE = process.env.STAGE4_SHOTS;
-const DIR = `.playwright-mcp/${process.env.STAGE4_SHOTS_DIR ?? 'stage4b-printers'}/${PHASE}`;
-test.skip(!PHASE, 'set STAGE4_SHOTS=before|after');
+// Visual guard for the Stage 4 second wave (printer components). Runs only with SHOTS_DIR set; pictures land in
+// <SHOTS_DIR>/stage4b-printers/<phase>/ (STAGE4_SHOTS=before|after names the phase, default after).
+const PHASE = process.env.STAGE4_SHOTS || 'after'; // before | after
+const DIR = `stage4b-printers/${PHASE}`;
+test.skip(!SHOTS_ON, 'set SHOTS_DIR to write screenshots');
 
 test('stage 4b printers screenshots', async ({ page, browser }) => {
 	test.setTimeout(300_000);
@@ -56,9 +56,9 @@ test('stage 4b printers screenshots', async ({ page, browser }) => {
 				{ w: 1440, h: 900 }
 			]) {
 				await page.setViewportSize({ width: w, height: h });
-				const shot = async (name: string, full = true) => {
+				const snap = async (name: string, full = true) => {
 					await page.waitForTimeout(400);
-					await page.screenshot({ path: `${DIR}/${name}-${w}-${scheme}.png`, fullPage: full });
+					await shot(page, `${DIR}/${name}-${w}-${scheme}.png`, { fullPage: full });
 				};
 				// A fresh build per round so "Start on <printer>" is offered again.
 				const id =
@@ -78,44 +78,44 @@ test('stage 4b printers screenshots', async ({ page, browser }) => {
 				await page.waitForLoadState('networkidle');
 				sdcp.printing('ECC_0.4_tmt_4691_Overture PETG HF_0.2_11h1m.gcode', 37);
 				await expect(page.getByTestId('expected-confirm')).toBeVisible({ timeout: 20_000 });
-				await shot('overview-confirm');
+				await snap('overview-confirm');
 				await page.getByTestId('expected-confirm-go').click();
 				await expect(page.getByTestId('printer-live')).toBeVisible({ timeout: 15_000 });
 				await expect(page.getByTestId('camera-img')).toBeVisible({ timeout: 15_000 });
-				await shot('overview-live');
+				await snap('overview-live');
 				await page.getByTestId('camera-img').click();
 				await expect(page.getByTestId('camera-lightbox-img')).toBeVisible();
-				await shot('lightbox', false);
+				await snap('lightbox', false);
 				await page.keyboard.press('Escape');
 				await page.getByTestId('camera-toggle').click();
-				await shot('overview-camera-collapsed');
+				await snap('overview-camera-collapsed');
 				await page.getByTestId('camera-toggle').click();
 				await chooseStatus(
 					page.getByTestId('now-card').getByTestId('plate-more').first(),
 					'To print'
 				);
 				await expect(page.getByTestId('link-plate')).toBeVisible({ timeout: 15_000 });
-				await shot('overview-unlinked');
+				await snap('overview-unlinked');
 
 				// Printers page: status cards and recent prints only
 				await page.goto(`/teams/${slug}/printers`);
 				await expect(page.getByTestId('printer-card')).toBeVisible();
 				await expect(page.getByTestId('job-list')).toBeVisible({ timeout: 15_000 });
-				await shot('printers');
+				await snap('printers');
 
 				// Integrations: rows, chooser, edit form, remove confirm
 				await page.goto(`/teams/${slug}/integrations`);
 				await page.waitForLoadState('networkidle');
 				await expect(page.getByTestId('printer-row')).toBeVisible();
-				await shot('integrations');
+				await snap('integrations');
 				await page.getByRole('button', { name: 'Add a printer' }).click();
-				await shot('printers-add');
+				await snap('printers-add');
 				await page.getByRole('button', { name: 'Cancel' }).click();
 				await page.getByRole('button', { name: 'Edit', exact: true }).click();
-				await shot('printers-edit');
+				await snap('printers-edit');
 				await page.getByRole('button', { name: 'Cancel' }).click();
 				await page.getByRole('button', { name: 'Remove…' }).click();
-				await shot('printers-remove-confirm');
+				await snap('printers-remove-confirm');
 				await page.getByTestId('ask-cancel').click();
 				idle();
 			}

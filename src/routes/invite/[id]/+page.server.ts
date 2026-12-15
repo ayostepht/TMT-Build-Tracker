@@ -4,6 +4,7 @@ import { getAuth } from '#lib/server/auth-instance.ts';
 import { effectiveSignup, mayUseInvitations } from '#lib/server/auth-policy.ts';
 import { appMode, signupMode } from '#lib/server/config.ts';
 import { getDb } from '#lib/server/db/index.ts';
+import { maskEmail } from '#lib/server/invite-email.ts';
 import { invitation, organization, user } from '#lib/server/db/schema.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -47,12 +48,16 @@ export const load: PageServerLoad = ({ params, locals }) => {
 			inviter: inv.inviter,
 			status,
 			slug: inv.slug,
-			// Shown while the invitation can still be used (whoever holds the link, as for the sign-in
-			// prefill); afterwards only to the person it was sent to.
+			// The full address only for the signed-in person it was sent to.
 			email:
-				status === 'pending' ||
-				(locals.user && locals.user.email.toLowerCase() === inv.email.toLowerCase())
+				locals.user && locals.user.email.toLowerCase() === inv.email.toLowerCase()
 					? inv.email
+					: null,
+			// Everyone else gets a masked hint, only while the invitation can still be used.
+			emailHint:
+				status === 'pending' &&
+				!(locals.user && locals.user.email.toLowerCase() === inv.email.toLowerCase())
+					? maskEmail(inv.email)
 					: null
 		},
 		signedIn: !!locals.user,

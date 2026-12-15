@@ -1,8 +1,8 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { ownerWithBuild } from './helpers';
+import { ownerWithBuild, shot } from './helpers';
 
-const SHOTS = process.env.R48_SHOTS ?? 'data/r48-shots-printers';
+const SHOTS = 'r48-shots-printers';
 
 let mock: MockSdcp;
 test.beforeAll(async () => {
@@ -77,17 +77,17 @@ test('Recent prints lists plate-linked and running jobs; other unlinked prints s
 	});
 	await expect(page.getByTestId('job-list')).toContainText('vase-test.gcode');
 	await expect(other.locator('summary')).toHaveText('Other prints on this printer (1)');
-	await page.screenshot({ path: `${SHOTS}/recent-closed-390-light.png`, fullPage: true });
+	await shot(page, `${SHOTS}/recent-closed-390-light.png`, { fullPage: true });
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.screenshot({ path: `${SHOTS}/recent-closed-1440-light.png`, fullPage: true });
+	await shot(page, `${SHOTS}/recent-closed-1440-light.png`, { fullPage: true });
 
 	// 4. Opening the disclosure shows the older print, still linkable.
 	await other.locator('summary').click();
 	await expect(other.getByText('scratch-test.gcode')).toBeVisible();
 	await expect(other.getByTestId('link-plate')).toBeVisible({ timeout: 15_000 });
-	await page.screenshot({ path: `${SHOTS}/recent-open-1440-light.png`, fullPage: true });
+	await shot(page, `${SHOTS}/recent-open-1440-light.png`, { fullPage: true });
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.screenshot({ path: `${SHOTS}/recent-open-390-light.png`, fullPage: true });
+	await shot(page, `${SHOTS}/recent-open-390-light.png`, { fullPage: true });
 
 	// 5. The build page never lists the finished unlinked print.
 	const view = await (await page.request.get(`/api/builds/${buildId}/printer-jobs`)).json();

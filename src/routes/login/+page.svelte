@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import AppMark from '#lib/components/AppMark.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -7,8 +6,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	// The invited address when the visitor came from an invitation link; still editable.
-	let email = $state(untrack(() => data.invitedEmail ?? ''));
+	let email = $state('');
 	let password = $state('');
 	let error = $state('');
 	let busy = $state(false);
@@ -86,6 +84,11 @@
 				<label class="field"
 					>Email<input type="email" bind:value={email} required autocomplete="email" /></label
 				>
+				{#if data.invitedEmailHint}
+					<p class="muted" data-testid="invite-email-hint">
+						Use the address that was invited: {data.invitedEmailHint}
+					</p>
+				{/if}
 				<label class="field"
 					>Password<input
 						type="password"

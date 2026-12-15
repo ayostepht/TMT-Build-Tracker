@@ -8,9 +8,10 @@ import { buildPlatePlans, member, organization, printers, templates, user } from
 import { templateSeeds } from '../seed';
 import { seedTemplates } from '../seed/run';
 import { plateSig } from '#lib/domain/plate-sig.ts';
-import { assignPlanned } from './actions';
+import { assignPlanned, setPartStatus } from './actions';
 import { createBuild } from './create';
 import { livePlannedPrinters } from './plan-live';
+import { nextUpByPrinter } from '../../components/landing/next-up.ts';
 import { clearPlanUnitsCache } from './plan-units';
 import { loadBuildView } from './view';
 
@@ -125,5 +126,18 @@ describe('livePlannedPrinters and attachPlan', () => {
 		clearPlanUnitsCache();
 		expect(livePlannedPrinters(db, 'org1').size).toBe(0);
 		expect(view().plates.every((p) => !p.plannedPrinterId)).toBe(true);
+	});
+
+	it("a plate waiting for a reprint is first in its printer's queue, and carries the plan rank", () => {
+		const last = view().plates.at(-1)!;
+		setPartStatus(db, b, 'owner', last.parts[0], { status: 'Reprint' });
+		clearPlanUnitsCache('org1');
+		const v = view();
+		const pl = v.plates.find((p) => p.number === last.number)!;
+		expect(pl.plannedPrinterId).toBeTruthy();
+		expect(pl.plannedRank).toBe(0);
+		expect(nextUpByPrinter(v).find((e) => e.printer === pl.plannedPrinterId)?.plate.number).toBe(
+			last.number
+		);
 	});
 });

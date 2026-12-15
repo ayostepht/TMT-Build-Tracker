@@ -7,6 +7,8 @@
 	import RemoveColorDialog from './RemoveColorDialog.svelte';
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
 	import SpoolmanSlotLine from '#lib/components/SpoolmanSlotLine.svelte';
+	import SpoolSuggestion from '#lib/components/SpoolSuggestion.svelte';
+	import SpoolmanConnectLine from '#lib/components/SpoolmanConnectLine.svelte';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -53,6 +55,7 @@
 	);
 
 	const statOf = (f: FilamentRole) => stats.find((s) => s.role === f.key);
+	const linkedOf = (s: FilamentStat | undefined) => !!s && s.haveSource !== 'app';
 	const partCount = (f: FilamentRole) => designParts(view).filter((p) => p.role === f.key).length;
 	const totalG = $derived(stats.reduce((a, s) => a + s.total, 0));
 	const shortCount = $derived(draft ? 0 : stats.filter((s) => s.short && s.total > 0).length);
@@ -102,7 +105,8 @@
 		{#each sortRoles(view.filaments, (x) => x.key) as f (f.key)}
 			{@const s = statOf(f)}
 			{@const grams = s?.total ?? 0}
-			{@const spare = s ? s.spareG : 0}
+			{@const gone = !!s?.notOnHand}
+			{@const noStock = !linkedOf(s) && !gone && stockKg(f) <= 0}
 			{@const linked = !draft && !!s && s.haveSource !== 'app'}
 			<li
 				class="slot"
@@ -139,20 +143,26 @@
 						<span class="muted">{f.material} · {partCount(f)} parts · {fmt(grams)} g</span>
 					</button>
 					<div class="need" class:short={!draft && s?.short && grams > 0}>
-						Needs {fmtSpools(grams / 1000)} kg{#if !draft}{#if linked && s}{#if s.haveSource === 'unknown'},
-									Spoolman stock unknown{:else}, have {fmtSpools(s.haveGrams / 1000)} kg in Spoolman{/if}{:else},
-								have {fmtSpools(stockKg(f))} kg{/if}{/if}
-						{#if grams > 0 && !draft && !(linked && s?.haveSource === 'unknown')}
-							{#if spare < 0}<span class="flag">short</span>{:else}<span class="ok">ok</span>{/if}
+						Needs {fmtSpools(grams / 1000)} kg{#if !draft}{#if gone}, not on hand{:else if linked && s}{#if s.haveSource === 'unknown'},
+									Spoolman stock unknown{:else}, have {fmtSpools(s.haveGrams / 1000)} kg in Spoolman{/if}{:else if noStock},
+								no spools entered{:else}, have {fmtSpools(stockKg(f))} kg{/if}{/if}
+						{#if grams > 0 && !draft && !gone && !(linked && s?.haveSource === 'unknown')}
+							{#if s?.short}·
+								<span class="flag"
+									>short {fmtSpools(s.shortByGrams / 1000)} kg{s.shortByGrams < grams - 0.5
+										? ' to print'
+										: ''}</span
+								>{:else}·
+								<span class="ok">ok</span>{/if}
 						{/if}
 					</div>
-					{#if !draft}
+					{#if !draft && canEdit && grams > 0}<SpoolSuggestion role={f.key} />{/if}
+					{#if !draft && view.spoolman?.configured}
 						<SpoolmanSlotLine
 							buildId={view.build.id}
 							slot={f}
 							workspaceConfigured={view.spoolman?.configured ?? false}
 							{canEdit}
-							{integrationsHref}
 							onchange={() => ctx.refresh()}
 						/>
 					{/if}
@@ -181,6 +191,10 @@
 			</li>
 		{/each}
 	</ul>
+
+	{#if !draft && !view.spoolman?.configured && integrationsHref && view.filaments.length}
+		<SpoolmanConnectLine href={integrationsHref} />
+	{/if}
 
 	{#if canEdit}
 		<button type="button" class="btn" onclick={() => onadd?.()}>Add a color</button>
