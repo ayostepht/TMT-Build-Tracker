@@ -34,6 +34,21 @@ describe('custom filaments client', () => {
 		expect(e.message).toBe('Already there');
 		expect(e.status).toBe(409);
 	});
+	it('409 with existingId but no message falls back to "Already exists"', async () => {
+		fetchMock.mockResolvedValue(json(409, { existingId: 'f9' }));
+		const e = await createCustomFilament('o', input).catch((x) => x);
+		expect(e).toBeInstanceOf(DuplicateError);
+		expect(e.message).toBe('Already exists');
+		expect(e.existingId).toBe('f9');
+		expect(e.status).toBe(409);
+	});
+	it('409 with a server message keeps the server message', async () => {
+		fetchMock.mockResolvedValue(json(409, { error: 'Same brand and color', existingId: 'f9' }));
+		const e = await createCustomFilament('o', input).catch((x) => x);
+		expect(e).toBeInstanceOf(DuplicateError);
+		expect(e.message).toBe('Same brand and color');
+		expect(e.existingId).toBe('f9');
+	});
 	it('409 without existingId is a plain ApiError', async () => {
 		fetchMock.mockResolvedValue(json(409, { error: 'Conflict' }));
 		const e = await createCustomFilament('o', input).catch((x) => x);

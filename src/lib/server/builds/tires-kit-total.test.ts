@@ -7,12 +7,15 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import type { ArrangedPlate } from '#lib/domain/arrange.ts';
 import { catalogPrinter } from '#lib/printers/catalog.ts';
 import { printerFromCatalog } from '#lib/printers/printer.ts';
 import { openDb, runMigrations, type Db } from '../db';
+import * as schema from '../db/schema';
 import {
 	buildPlates,
 	member,
@@ -48,16 +51,24 @@ process.env.DATABASE_URL = join(mkdtempSync(join(tmpdir(), 'tmt-tires-total-')),
 const T = 'tires';
 const cc = printerFromCatalog(catalogPrinter('elegoo-centauri-carbon')!, 0);
 
-beforeEach(() => {
-	db = openDb(':memory:');
-	runMigrations(db);
-	seedTemplates(db, templateSeeds);
-	templateId = db.select({ id: templates.id }).from(templates).get()!.id;
-	db.insert(organization)
+/**
+ * Migrating and seeding a database (the 17 template parts, their geometry and layouts) is the costly part of
+ * a fresh start, and every test needs one. Do it once, serialize the seeded database, and let each test open
+ * its own private copy of those bytes: no test sees another's changes, and nothing is left to wall-clock luck.
+ */
+let seeded: Buffer;
+beforeAll(() => {
+	const base = openDb(':memory:');
+	runMigrations(base);
+	seedTemplates(base, templateSeeds);
+	const tid = base.select({ id: templates.id }).from(templates).get()!.id;
+	base
+		.insert(organization)
 		.values({ id: orgId, name: 'Chapter', slug: 'chapter', createdAt: new Date() })
 		.run();
-	db.insert(user).values({ id: 'owner', name: 'Olive', email: 'o@example.test' }).run();
-	db.insert(member)
+	base.insert(user).values({ id: 'owner', name: 'Olive', email: 'o@example.test' }).run();
+	base
+		.insert(member)
 		.values({
 			id: 'm1',
 			organizationId: orgId,
@@ -66,7 +77,22 @@ beforeEach(() => {
 			createdAt: new Date()
 		})
 		.run();
+	const client = (base as unknown as { $client: Database.Database }).$client;
+	seeded = client.serialize();
+	client.close();
+	seededTemplateId = tid;
 });
+let seededTemplateId: string;
+
+/** A fresh, seeded database with the chapter, its owner and the template. */
+function freshDb() {
+	const client = new Database(seeded);
+	client.pragma('foreign_keys = ON');
+	db = drizzle(client, { schema }) as Db;
+	templateId = seededTemplateId;
+}
+
+beforeEach(freshDb);
 
 const mk = () =>
 	createBuild(
@@ -168,24 +194,42 @@ const TWO_PLATES = [
 	{ parts: [T], tires: 8, runs: 1, gramsPerPrint: 450.5 }
 ];
 
+/**
+ * Each arranger run costs about 0.5-2 s on an idle machine and several times that on a loaded one (`mk`,
+ * `kitPlan` and `fallback` each run the real arranger; measured with load averages of 15-45). One test per
+ * install keeps every test to a few runs, and the 30 s test timeout (set for this file) is headroom for a busy machine, not an
+ * allowance for slow code: a test that needs more than that is broken, not slow.
+ */
+vi.setConfig({ testTimeout: 30_000 });
+
+const installEntries = Object.entries(installs);
+const packEntries = installEntries.filter(([k]) => k !== 'seed');
+
+/** What a seed install plans (kit layout printing the tires once): computed once, by whichever test needs it first. */
+let seedBaseline:
+	{ fallback: ReturnType<typeof tiresOf>; kit: ReturnType<typeof tiresOf> } | undefined;
+function baselineOnce() {
+	if (seedBaseline) return seedBaseline;
+	beforeEachReset();
+	layoutTiresRuns(1);
+	const seedId = mk();
+	return (seedBaseline = {
+		fallback: tiresOf(fallback(seedId).result.plates),
+		kit: tiresOf(kitPlan(seedId).result.plates)
+	});
+}
+
 describe('planner 4 plans all 16 tires on every install', () => {
-	it('the kit totals are what the build view counts', () => {
-		for (const setup of Object.values(installs)) {
-			beforeEachReset();
+	for (const [name, setup] of installEntries)
+		it(`the kit totals are what the build view counts: ${name}`, () => {
 			setup();
 			expect(kitTotalsOf(db, templateId).get(T)).toBe(16);
 			expect(view(mk()).parts.find((p) => p.slug === T)!.copies).toBe(16);
-		}
-	});
+		});
 
 	// a layout that prints the tires plate once (the H series': all 16 on one plate) and the plain arranger
-	it('kit layout printing the tires once and the fallback arranger: the same plates on a seed and a kit pack install', () => {
-		layoutTiresRuns(1);
-		const seedId = mk();
-		const seed = {
-			fallback: tiresOf(fallback(seedId).result.plates),
-			kit: tiresOf(kitPlan(seedId).result.plates)
-		};
+	it('kit layout printing the tires once and the fallback arranger: a seed install', () => {
+		const seed = baselineOnce();
 		// the kit layout keeps the tires alone on their plates
 		expect(seed.kit.plates).toEqual(TWO_PLATES);
 		expect(seed.kit.tires).toBe(16);
@@ -196,18 +240,22 @@ describe('planner 4 plans all 16 tires on every install', () => {
 			[8, 1]
 		]);
 		expect(seed.fallback.tires).toBe(16);
-		for (const [name, setup] of Object.entries(installs).filter(([k]) => k !== 'seed')) {
+	});
+
+	for (const [name, setup] of packEntries)
+		it(`kit layout printing the tires once and the fallback arranger: the same plates on a seed and on ${name}`, () => {
+			const seed = baselineOnce();
 			beforeEachReset();
 			layoutTiresRuns(1);
 			setup();
 			const id = mk();
-			expect(tiresOf(kitPlan(id).result.plates), name).toEqual(seed.kit);
+			const kit = kitPlan(id).result.plates;
+			expect(tiresOf(kit), name).toEqual(seed.kit);
 			expect(tiresOf(fallback(id).result.plates), name).toEqual(seed.fallback);
 			// nothing else moved: the other plates are the ones planner 3 plans
 			const rest = (pl: ArrangedPlate[]) => signature(pl.filter((p) => !p.parts.includes(T)));
-			expect(rest(kitPlan(id).result.plates), name).toBe(rest(kitPlan(id, 3).result.plates));
-		}
-	});
+			expect(rest(kit), name).toBe(rest(kitPlan(id, 3).result.plates));
+		});
 
 	it('what the version 3 planner made of the same kit pack install: one plate of 8, 901 g', () => {
 		layoutTiresRuns(1);
@@ -221,33 +269,33 @@ describe('planner 4 plans all 16 tires on every install', () => {
 });
 
 describe('what stays as it was', () => {
-	it('a kit layout whose tires plate prints twice: one plate of 8, runs 2, 450.5 g per print (all installs)', () => {
-		for (const setup of [PACK_NO_RUNS, PACK_RUNS_2]) {
-			beforeEachReset();
+	for (const [name, setup] of [
+		['no stored runs', PACK_NO_RUNS],
+		['runs 2', PACK_RUNS_2]
+	] as const)
+		it(`a kit layout whose tires plate prints twice: one plate of 8, runs 2, 450.5 g per print (kit pack, ${name})`, () => {
 			setup();
 			const id = mk();
-			const t = tiresOf(kitPlan(id).result.plates);
+			const plan = kitPlan(id).result;
+			const t = tiresOf(plan.plates);
 			expect(t.plates).toEqual([{ parts: [T], tires: 8, runs: 2, gramsPerPrint: 450.5 }]);
 			expect(t.tires).toBe(16);
 			expect(t.grams).toBe(901);
-			expect(JSON.stringify(kitPlan(id).result)).toBe(JSON.stringify(kitPlan(id, 3).result));
-		}
-	});
+			expect(JSON.stringify(plan)).toBe(JSON.stringify(kitPlan(id, 3).result));
+		});
 
-	it('a seed install plans the same under 3 and 4 (kit layout of runs 1 and 2, and the fallback)', () => {
-		for (const runs of [1, 2]) {
-			beforeEachReset();
+	for (const runs of [1, 2])
+		it(`a seed install plans the same under 3 and 4 (kit layout of runs ${runs}, and the fallback)`, () => {
 			layoutTiresRuns(runs);
 			const id = mk();
-			expect(JSON.stringify(kitPlan(id).result), `kit layout, runs ${runs}`).toBe(
-				JSON.stringify(kitPlan(id, 3).result)
-			);
+			const k4 = kitPlan(id).result;
+			const k3 = kitPlan(id, 3).result;
+			expect(JSON.stringify(k4), `kit layout, runs ${runs}`).toBe(JSON.stringify(k3));
 			expect(JSON.stringify(fallback(id).result), `fallback, runs ${runs}`).toBe(
 				JSON.stringify(fallback(id, 3).result)
 			);
-			expect(signature(kitPlan(id).result.plates)).toBe(signature(kitPlan(id, 3).result.plates));
-		}
-	});
+			expect(signature(k4.plates)).toBe(signature(k3.plates));
+		});
 
 	it('planner 3 and older never get the total, whatever is passed', () => {
 		layoutTiresRuns(1);
@@ -290,26 +338,8 @@ describe('what stays as it was', () => {
 	});
 });
 
-/** Start the next install of a loop from a fresh, seeded database (`beforeEach` only runs between tests). */
-function beforeEachReset() {
-	db = openDb(':memory:');
-	runMigrations(db);
-	seedTemplates(db, templateSeeds);
-	templateId = db.select({ id: templates.id }).from(templates).get()!.id;
-	db.insert(organization)
-		.values({ id: orgId, name: 'Chapter', slug: 'chapter', createdAt: new Date() })
-		.run();
-	db.insert(user).values({ id: 'owner', name: 'Olive', email: 'o@example.test' }).run();
-	db.insert(member)
-		.values({
-			id: 'm1',
-			organizationId: orgId,
-			userId: 'owner',
-			role: 'owner',
-			createdAt: new Date()
-		})
-		.run();
-}
+/** Start the next install from a fresh, seeded database (`beforeEach` already gives each test one). */
+const beforeEachReset = freshDb;
 
 // ---- stored arrangements
 
