@@ -8,6 +8,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Changed
 
+- **Invitations show a hint of the invited address.** The invite page, and the sign-up and sign-in pages you reach from it, say which address to use with most of it hidden (for example "s•••@gmail.com"), so you can tell which of your addresses was invited. Role names on the invite page are capitalised.
 - **A new build starts with no filament on hand.** Each color now says how much is short ("Needs 4.41 kg, no spools entered · short 4.41 kg") until you enter what you have, instead of assuming you own the recommended spools. Next to the spools field, "Need about 5 spools" with an "I have 5" button fills in the kit's recommendation in one tap. A color marked "Not on hand" is shown as not on hand only, never also as short. Builds you already have keep the spools you entered.
 - **A failed print's reprint comes first.** A plate waiting for a reprint is planned before plates not yet started, on a printer that can print it (oldest failure first). A plate you moved by hand keeps its place. The chapter page's "Next on …" and the Print tab's "Next up on …" now always name the same plate.
 - **Option notes are visible.** In setup and Design → Options, the note under each option (for example that it needs a big enough printer bed) is shown under its name instead of behind an "i".

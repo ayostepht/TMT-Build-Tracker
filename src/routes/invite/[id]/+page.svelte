@@ -9,6 +9,8 @@
 	const back = $derived(encodeURIComponent(`/invite/${encodeURIComponent(data.invitation.id)}`));
 </script>
 
+{#snippet hint()}<span data-testid="invite-email-hint">{data.invitation.emailHint}</span>{/snippet}
+
 <svelte:head><title>Join {data.invitation.team} · TMT Build Tracker</title></svelte:head>
 
 <main id="main" class="wrap" tabindex="-1">
@@ -28,16 +30,24 @@
 		{:else if !data.signedIn}
 			{#if data.publicMode}
 				<p class="muted">
-					Sign in with the Google or GitHub account that uses the invited email address.
+					{#if data.invitation.emailHint}Sign in with the Google or GitHub account that uses the
+						address that was invited: {@render hint()}.{:else}Sign in with the Google or GitHub
+						account that uses the invited email address.{/if}
 				</p>
 				<a class="btn primary" href={resolve(`/login?redirect=${back}`)}>Sign in</a>
 			{:else if data.signup === 'closed'}
 				<p class="muted">
-					Sign in with the email address that was invited. Sign-up is closed on this server.
+					{#if data.invitation.emailHint}Sign in with the address that was invited: {@render hint()}.
+					{:else}Sign in with the email address that was invited.{/if}
+					Sign-up is closed on this server.
 				</p>
 				<a class="btn primary" href={resolve(`/login?redirect=${back}`)}>Sign in</a>
 			{:else}
-				<p class="muted">Sign in or create an account with the email address that was invited.</p>
+				<p class="muted">
+					{#if data.invitation.emailHint}Sign in or create an account with the address that was
+						invited: {@render hint()}.{:else}Sign in or create an account with the email address
+						that was invited.{/if}
+				</p>
 				<a class="btn primary" href={resolve(`/login?redirect=${back}`)}>Sign in</a>
 				<a class="btn" href={resolve(`/signup?redirect=${back}`)}>Create account</a>
 			{/if}
@@ -48,7 +58,8 @@
 			</div>
 		{:else if data.wrongAccount}
 			<div class="error" role="alert">
-				You are signed in as {data.userEmail}, but this invitation was sent to a different address.
+				You are signed in as {data.userEmail}, but this invitation was sent to a different address{#if data.invitation.emailHint}
+					(it was sent to {@render hint()}){/if}.
 			</div>
 		{:else}
 			<form method="post" action="?/accept" use:enhance>
