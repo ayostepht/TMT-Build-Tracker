@@ -6,8 +6,18 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Changed
+
+- **Option notes are visible.** In setup and Design → Options, the note under each option (for example that it needs a big enough printer bed) is shown under its name instead of behind an "i".
+- **Members page.** The role menu is a full-size control that says "Role changed" when it saves, roles read Owner, Editor and Viewer (also on the invite page), you no longer see "Remove" on your own row, and members who can't invite see who can.
+- Build phases read as words (Design, Plates, Printing, Assembly, Handoff, Handed off) in the build header, the build lists and Settings.
+
 ### Fixed
 
+- Save, Delete and Move buttons in build and draft Settings can't be pressed twice while they work, and confirm dialogs for deleting or removing use the red button.
+- The Overview shows the deliver-by date and how many parts have no weight, and moving a build to a chapter says before you confirm that its members can see and work on it.
+- Viewers no longer see a "setup steps" button that leads nowhere, and members who can't delete a build are told that only an owner can.
+- Finish says "Ready to assemble" only once every part is printed, and the "Start from a design" menu in setup fits on a phone.
 - **Clearer wording around printers.** The Plan and the setup wizard now say printers are added on the Integrations page, where that happens. A printer card with no schedule says in view that the printer counts as always attended, so plates may be planned overnight. The Printers page shows when a print ran as "2 h ago" instead of a full date and time, and print states as "Printing" or "Finished". The automatic print logging setting says that only chapter owners can change it, as before.
 - **Times read the same everywhere.** The Plan, the Now printing card and the unlogged-print notice show clock times in your device's format (for example 1:10 AM or 01:10), instead of the Plan always using a 24-hour clock.
 - **One Spoolman prompt instead of one per colour.** In setup step 3 and on the Design tab, a workspace without Spoolman shows "Connect Spoolman" once under the colour list, as the Overview does.
