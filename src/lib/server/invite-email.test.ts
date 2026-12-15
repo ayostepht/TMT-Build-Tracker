@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, runMigrations, type Db } from './db';
 import { invitation, organization, user } from './db/schema';
+import { safeRedirect } from './teams';
 import { inviteIdFromRedirect, invitedEmailHintFromRedirect, maskEmail } from './invite-email';
 
 describe('inviteIdFromRedirect', () => {
@@ -25,21 +26,21 @@ describe('inviteIdFromRedirect', () => {
 
 describe('maskEmail', () => {
 	it('keeps the first character, three dots and the domain', () => {
-		expect(maskEmail('sam@gmail.com')).toBe('s\u2022\u2022\u2022@gmail.com');
-		expect(maskEmail('sa@gmail.com')).toBe('s\u2022\u2022\u2022@gmail.com');
+		expect(maskEmail('sam@example.com')).toBe('s\u2022\u2022\u2022@example.com');
+		expect(maskEmail('sa@example.com')).toBe('s\u2022\u2022\u2022@example.com');
 	});
 	it('shows only the dots for a one-character local part', () => {
-		expect(maskEmail('s@gmail.com')).toBe('\u2022\u2022\u2022@gmail.com');
+		expect(maskEmail('s@example.com')).toBe('\u2022\u2022\u2022@example.com');
 	});
 	it('uses the same three dots for a long local part', () => {
-		expect(maskEmail('stephanie.tanner.longname@gmail.com')).toBe('s\u2022\u2022\u2022@gmail.com');
+		expect(maskEmail('a.very.long.local.part@example.com')).toBe('a\u2022\u2022\u2022@example.com');
 	});
 	it('handles plus-addresses, subdomains and uppercase', () => {
 		expect(maskEmail('s+tag@x.org')).toBe('s\u2022\u2022\u2022@x.org');
 		expect(maskEmail('sam@mail.chapter.example.org')).toBe(
 			's\u2022\u2022\u2022@mail.chapter.example.org'
 		);
-		expect(maskEmail('SAM@Gmail.COM')).toBe('S\u2022\u2022\u2022@Gmail.COM');
+		expect(maskEmail('SAM@Example.COM')).toBe('S\u2022\u2022\u2022@Example.COM');
 	});
 	it('counts code points, so an astral character is one character', () => {
 		expect(maskEmail('\u{1F600}@x.org')).toBe('\u2022\u2022\u2022@x.org');
@@ -94,5 +95,28 @@ describe('invitedEmailHintFromRedirect', () => {
 		expect(invitedEmailHintFromRedirect(db, '/invite/used', now)).toBeNull();
 		expect(invitedEmailHintFromRedirect(db, '/invite/nope', now)).toBeNull();
 		expect(invitedEmailHintFromRedirect(db, '/builds/ok', now)).toBeNull();
+	});
+	it('never throws on malformed escapes or an encoded NUL, as /login and /signup call it', () => {
+		for (const raw of [
+			'/invite/%E0%A4%A',
+			'/invite/%',
+			'/invite/%00',
+			'/invite/ok%00',
+			'/invite/%zz',
+			'/invite/%C0%AE'
+		]) {
+			const to = safeRedirect(raw);
+			expect(() => invitedEmailHintFromRedirect(db, to, now)).not.toThrow();
+			expect(invitedEmailHintFromRedirect(db, to, now)).toBeNull();
+		}
+		// And the query-string decoding the pages start from.
+		for (const q of ['%E0%A4%A', '%00', '%', '/invite/%00', '/invite/%E0%A4%A'])
+			expect(() =>
+				invitedEmailHintFromRedirect(
+					db,
+					safeRedirect(new URL(`http://x/login?redirect=${q}`).searchParams.get('redirect')),
+					now
+				)
+			).not.toThrow();
 	});
 });
