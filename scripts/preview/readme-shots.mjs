@@ -1,7 +1,9 @@
 // Retakes the README screenshots (docs/images/screenshot-*.png) from the local preview with
 // sample data (`npm run preview:demo`). Invented data only. Light theme, device scale factor 2.
 //
-//   node scripts/preview/readme-shots.mjs [--base http://localhost:5190] [--out docs/images]
+//   node scripts/preview/readme-shots.mjs [--base http://localhost:5190] [--out docs/images] [--only printers]
+//
+// --only <name> retakes just the pictures whose file name contains <name>.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -16,6 +18,8 @@ const opt = (name, fallback) => {
 };
 const base = opt('--base', 'http://localhost:5190');
 const out = resolve(root, opt('--out', 'docs/images'));
+const only = opt('--only', '');
+const want = (file) => file.includes(only);
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch();
@@ -51,7 +55,7 @@ async function buildUrl(page) {
 }
 
 const shot = (page, name, clip) =>
-	page.screenshot({ path: join(out, name), clip, fullPage: Boolean(clip) });
+	!want(name) || page.screenshot({ path: join(out, name), clip, fullPage: Boolean(clip) });
 
 try {
 	// ---- desktop
@@ -92,12 +96,16 @@ try {
 		height: 545
 	});
 
-	// 4. Integrations: the printer chooser above the existing printers.
-	await d.goto(`${base}/teams/demo-chapter/integrations`);
-	await d.getByRole('button', { name: 'Add a printer' }).click();
-	await d.getByText('What kind of printer?').waitFor();
-	await d.waitForTimeout(500);
-	await shot(d, 'screenshot-integrations.png', { x: 0, y: 0, width: 1440, height: 840 });
+	// 4. Printers: the chapter's printer list with status, progress and temperatures.
+	if (want('screenshot-printers.png')) {
+		await d.goto(`${base}/teams/demo-chapter/printers`);
+		await d
+			.getByRole('heading', { name: /printers/i })
+			.first()
+			.waitFor();
+		await d.waitForTimeout(1500);
+		await shot(d, 'screenshot-printers.png', { x: 0, y: 0, width: 1440, height: 840 });
+	}
 	await d.context().close();
 
 	// ---- phone

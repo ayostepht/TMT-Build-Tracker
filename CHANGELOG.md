@@ -18,6 +18,10 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Fixed
 
+- The Members tab leaves the same space under the chapter tabs as Builds and Printers, instead of starting right against them.
+- The setup wizard's Back / Continue bar fits on narrow phones (360 px) and no longer makes the page scroll sideways.
+- The Plan's timeline dates and the weekdays in its reasons ("fits Wed morning") follow your device's language and format, like its clock times already did.
+- The README shows the Printers tab instead of the old Integrations page.
 - The 3D chair keeps your zoom and angle when you change a color, an option or a part's slot; it no longer jumps back to the whole chair.
 - Save, Delete and Move buttons in build and draft Settings can't be pressed twice while they work, and confirm dialogs for deleting or removing use the red button.
 - The Overview shows the deliver-by date and how many parts have no weight, and moving a build to a chapter says before you confirm that its members can see and work on it.
