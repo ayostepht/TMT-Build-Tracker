@@ -1,15 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import { roleLabel } from '#lib/domain/role-labels.ts';
 	import Dialog from '#lib/components/design/share/Dialog.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const isOwner = $derived(data.role === 'owner');
 	const inviteUrl = (id: string) => `${page.url.origin}/invite/${id}`;
-	/** Role ids stay lower-case in forms and the database; people read them capitalised. */
-	const ROLE_LABEL: Record<string, string> = { owner: 'Owner', editor: 'Editor', viewer: 'Viewer' };
-	const roleLabel = (r: string | null) => (r ? (ROLE_LABEL[r] ?? r) : '');
 
 	/** "Role changed" confirmation after a role select saves; clears itself after a few seconds. */
 	let roleChanged = $state(false);
