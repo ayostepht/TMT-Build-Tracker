@@ -7,6 +7,18 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r110** (published `edge` 1fff341, digest `sha256:394e989884fa…015da811df`, 2026-12-15 17:05 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261215-170540-1fff341.db`, health ok): #302 (invitations show a masked
+  hint of the invited address) and #309 (a Spoolman weight no longer stays stale after a
+  reload; reprints are planned first across the whole workspace). Not checked by the
+  maintainer yet.
+- **r109** (published `edge` a98206d, digest `sha256:3f5ab10e3a86…f44e08dd58`, 2026-12-15 16:07 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261215-160706-a98206d.db`, health ok): #305 (the 3D chair keeps the
+  maker's camera after a change), #307 (load-sensitive tests) and #308 (failed saves shown
+  where the maker is looking, the offline strip, "Log result" above the camera on phones,
+  part names in "Which part?"). Not checked by the maintainer yet.
 - **r108** (published `edge` da47bab, digest `sha256:9d18a8aee74e…5a90fd1363`, 2026-12-15 12:40 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261215-124050-da47bab.db`, health ok): one batched deploy of #298
@@ -14,7 +26,7 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
   labels, busy buttons), #301 (Printers wording, one clock format, one Spoolman prompt,
   Studio drafts for viewers), #303 (e2e screenshots opt-in, changelog union merge) and #304
   (new builds start with no filament on hand; a failed print's reprint is planned first).
-  Not checked by the maintainer yet.
+  Checked by the maintainer with r107 (2026-12-15: "passed").
 - **r107** (published `edge` bc9f85f, digest `sha256:88603be36114…82937fccbeb3`, 2026-12-15 05:43 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261215-054333-bc9f85f.db`, health ok, version 0.12.1): the 0.12.1 release
