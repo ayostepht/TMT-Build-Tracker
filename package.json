@@ -31,6 +31,7 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"filaments:update": "node scripts/update-filaments.mjs",
+		"drift": "node scripts/edition-drift.mjs",
 		"db:push": "drizzle-kit push",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",
