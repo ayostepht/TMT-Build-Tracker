@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch; the test copy is on r107 = `edge` bc9f85f, the release commit)._
+_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at 0a39a13; the test copy is on r108 = `edge` da47bab)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -25,6 +25,38 @@ done. Keep it under ~150 lines.
    "Handoff doc"); STATUS, this repository's deploy history and the architecture doc stay
    in git and are updated in batches. **A `planner` agent** owns the print planner and
    Stats since the same day (`.claude/agents/planner.md`).
+   **On `edge` since 0.12.1 (2026-12-15, no migration in any; r108 holds all but #305; not
+   yet checked on the test copy, r107 included).**
+   _#304:_ a new build or draft starts with 0 spools; `recommendedSpools` is only a
+   suggestion ("Need about N spools · I have N", `SpoolSuggestion.svelte`). A colour with no
+   spools is short by what is left to print; a Not on hand colour is never also short
+   (`FilamentStat.notOnHand`). A plate waiting for a reprint is planned first among the
+   automatically placed plates on an eligible printer, oldest failure first; hand moves and
+   "print after" anchors win; build priority still decides across builds. The chapter card
+   and the Print tab both read `Plate.plannedRank` from the live plan.
+   _#300:_ option notes are visible text; Members page roles (Owner, Editor, Viewer,
+   `domain/role-labels.ts`) with "Role changed"; phase labels in `domain/phase-labels.ts`;
+   busy states on Settings buttons; sentences for viewers and non-owners. Owed: the activity
+   sentence still prints the lower-case phase; `DESIGN.md` needs the option card refreshed.
+   _#301:_ Printers wording, the no-schedule line, `JOB_STATUS_LABEL`, relative job times,
+   one `clockTime` helper (Plan, Now card, unlogged notice), one `SpoolmanConnectLine` per
+   list, Studio drafts carry `canEdit`. Open: the timeline axis and the weekday in planner
+   reasons ignore the viewer's locale.
+   _#305:_ the 3D view no longer reloads or refits when the server returns the same model;
+   the camera frames itself only until the maker moves it, "Reset view" frames the whole
+   chair. Not on the test copy yet.
+   _#299:_ `src/lib/client/api.ts` is a barrel over `src/lib/client/api/*.ts`; new calls go
+   in the module for their area; every client fetch goes through `core.ts` except `sendRaw`
+   (XHR, upload progress; it does not clear caches on a 401).
+   _#303:_ e2e screenshots are opt-in (`shot()` in `e2e/helpers.ts`, `SHOTS_DIR`); the root
+   `CHANGELOG.md` merges by union (check it after a release cut).
+   _#298:_ `npm run drift -- --other <hosted checkout>` reports per-file drift between the
+   editions (`scripts/edition-drift.intended.json`, six entries to confirm). First
+   measurement: 846 `src` files in both, 390 identical, 40 mechanical only; most drift is
+   feature drift. Suggested first area to converge: `src/lib/domain` with `src/lib/client`.
+   _Open:_ pull request #302 (draft) shows and prefills the invited email, held for a
+   product decision. E2E runs from parallel worktrees need their own `E2E_PORT`
+   (5173-5199).
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,
    Impeccable `init`: users, purpose, principles) and `DESIGN.md` with
    `.impeccable/design.json` (#259, Impeccable `document`: the visual system as built). Refresh
