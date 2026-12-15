@@ -6,6 +6,11 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Changed
+
+- **A new build starts with no filament on hand.** Each color now says how much is short ("Needs 4.41 kg, no spools entered · short 4.41 kg") until you enter what you have, instead of assuming you own the recommended spools. Next to the spools field, "Need about 5 spools" with an "I have 5" button fills in the kit's recommendation in one tap. A color marked "Not on hand" is shown as not on hand only, never also as short. Builds you already have keep the spools you entered.
+- **A failed print's reprint comes first.** A plate waiting for a reprint is planned before plates not yet started, on a printer that can print it (oldest failure first). A plate you moved by hand keeps its place. The chapter page's "Next on …" and the Print tab's "Next up on …" now always name the same plate.
+
 ## [0.12.1] - 2026-12-15
 
 **Upgrading:** back up your `/data` folder first, as for any update. This release has no database migrations, so nothing in your data changes, and going back to 0.12.0 is possible without restoring the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).

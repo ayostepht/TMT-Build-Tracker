@@ -146,11 +146,13 @@
 									Spoolman stock unknown{:else}, have {fmtSpools(s.haveGrams / 1000)} kg in Spoolman{/if}{:else if noStock},
 								no spools entered{:else}, have {fmtSpools(stockKg(f))} kg{/if}{/if}
 						{#if grams > 0 && !draft && !gone && !(linked && s?.haveSource === 'unknown')}
-							{#if s?.short}<span class="flag"
+							{#if s?.short}·
+								<span class="flag"
 									>short {fmtSpools(s.shortByGrams / 1000)} kg{s.shortByGrams < grams - 0.5
 										? ' to print'
 										: ''}</span
-								>{:else}<span class="ok">ok</span>{/if}
+								>{:else}·
+								<span class="ok">ok</span>{/if}
 						{/if}
 					</div>
 					{#if !draft && canEdit && grams > 0}<SpoolSuggestion role={f.key} />{/if}
