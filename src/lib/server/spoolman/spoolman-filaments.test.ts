@@ -32,6 +32,7 @@ import {
 import { startMockSpoolman, type MockSpoolman } from './mock-spoolman';
 import { withSpoolmanLock } from './lock';
 import { rankFilaments } from './suggest';
+import { stockFingerprint } from '#lib/domain/spoolman.ts';
 
 let mock: MockSpoolman;
 const factory = (u: string) => new SpoolmanClient(u, 2000);
@@ -545,5 +546,48 @@ describe('stock refresh on load', () => {
 		mock.spools.get(1)!.used_weight = 500;
 		const r1 = await refreshBuildSpoolman(db, buildId, 'editor', factory, { throttleMs: 30_000 });
 		expect(r1.changed).toBe(true);
+	});
+});
+
+describe('changed is measured against what the page rendered', () => {
+	const rendered = () => ({
+		[role]: stockFingerprint(
+			loadBuildView(db, buildId, 'owner')!.filaments.find((f) => f.key === role)!.spoolman!.stock
+		)
+	});
+
+	it('an overlapping refresh that cached the new weight does not hide it from the next one', async () => {
+		await link(); // cache holds 1030 g
+		const seen = rendered(); // the page rendered this
+		mock.spools.get(2)!.used_weight = 300; // changed in Spoolman
+		// The refresh that was in flight before the reload lands: it caches the new figure.
+		await refreshBuildSpoolman(db, buildId, 'editor', factory);
+		// The reloaded page's own refresh finds the cache already current, but not what it shows.
+		const r = await refreshBuildSpoolman(db, buildId, 'editor', factory, { seen });
+		expect(r.changed).toBe(true);
+		// Without `seen` the old rule still applies: this call changed nothing.
+		expect((await refreshBuildSpoolman(db, buildId, 'editor', factory)).changed).toBe(false);
+	});
+
+	it('is false when the page shows the current figures, and a throttled viewer still sees a difference', async () => {
+		await link();
+		expect(
+			(await refreshBuildSpoolman(db, buildId, 'editor', factory, { seen: rendered() })).changed
+		).toBe(false);
+		const seen = rendered();
+		mock.spools.get(2)!.used_weight = 300;
+		await refreshBuildSpoolman(db, buildId, 'editor', factory);
+		const v = await refreshBuildSpoolman(db, buildId, 'viewer', factory, {
+			throttleMs: 30_000,
+			seen
+		});
+		expect(v).toMatchObject({ skipped: true, changed: true });
+	});
+
+	it('a slot the page did not report counts as changed', async () => {
+		await link();
+		expect((await refreshBuildSpoolman(db, buildId, 'editor', factory, { seen: {} })).changed).toBe(
+			true
+		);
 	});
 });

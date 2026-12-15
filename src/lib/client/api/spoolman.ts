@@ -44,16 +44,23 @@ export const testSpoolman = (org: string, spoolmanUrl?: string) =>
 		organizationId: org,
 		spoolmanUrl
 	});
-export const buildSpoolman = (buildId: string, all = false) =>
+const spoolmanQuery = (all: boolean, seen?: Record<string, string>) => {
+	const q = new URLSearchParams();
+	if (all) q.set('all', '1');
+	if (seen) q.set('seen', JSON.stringify(seen));
+	return q.size ? `?${q}` : '';
+};
+/** `seen`: the stock fingerprint the page rendered per slot (`stockFingerprint`), so `changed` is measured against it. */
+export const buildSpoolman = (buildId: string, all = false, seen?: Record<string, string>) =>
 	call<{
 		configured: boolean;
 		autoDeduct: boolean;
 		linked: Record<string, SpoolDto | null>;
 		spools: SpoolDto[];
-		/** The server re-fetched linked filaments and their cached stock differs from before. */
+		/** The cached stock differs from what the page rendered (`seen`), or, without `seen`, from before this refresh. */
 		changed?: boolean;
 		error?: string;
-	}>('GET', `${b(buildId)}/spoolman${all ? '?all=1' : ''}`);
+	}>('GET', `${b(buildId)}/spoolman${spoolmanQuery(all, seen)}`);
 export interface SpoolmanSpoolStockDto {
 	id: number;
 	remainingG: number | null;
