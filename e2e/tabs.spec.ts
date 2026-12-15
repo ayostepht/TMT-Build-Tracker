@@ -41,3 +41,29 @@ test('build tab bar: order, active tab in view, screenshots', async ({ page }) =
 		}
 	}
 });
+
+// Members leaves the same space under the chapter tab bar that Builds does (it once touched the rule).
+for (const width of [390, 1440]) {
+	test(`Members leaves the space under the chapter tabs that Builds has at ${width} px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		const { chapterUrl } = await ownerWithBuild(page, `mem-gap-${width}`);
+		/** Distance from the tab bar's bottom edge to the top of the first thing in the page. */
+		const gap = async (path: string, name: string) => {
+			await page.goto(`${chapterUrl}${path}`);
+			const first = page.getByRole('heading', { level: 2, name, exact: true });
+			await expect(first).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			const nav = await page.getByRole('navigation', { name: 'Chapter sections' }).boundingBox();
+			const box = await first.boundingBox();
+			return Math.round(box!.y - (nav!.y + nav!.height));
+		};
+		const builds = await gap('', 'Builds');
+		const members = await gap('/members', 'Members');
+		expect(members, 'Members gap under the tab bar').toBeGreaterThanOrEqual(builds - 4);
+		expect(members, 'Members gap under the tab bar').toBeLessThanOrEqual(builds + 4);
+		await page.emulateMedia({ colorScheme: 'light' });
+		await shot(page, `${SHOTS}/members-${width}.png`);
+	});
+}

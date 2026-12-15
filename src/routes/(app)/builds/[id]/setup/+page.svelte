@@ -378,6 +378,9 @@
 <style>
 	.wizard {
 		display: grid;
+		/* One column no wider than the page: an implicit auto column grows to the widest child's
+		   minimum width, and the bar's -16px margins then push it past the screen. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 16px;
 		min-width: 0;
 	}
