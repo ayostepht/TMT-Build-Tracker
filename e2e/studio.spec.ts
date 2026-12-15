@@ -1,5 +1,15 @@
 import { expect, test } from './fixtures';
-import { openNav, signUp, uniqueEmail, TUNED_LAYOUT, SHOTS_ON, shot } from './helpers';
+import {
+	createChapter,
+	invite,
+	joinViaInvite,
+	openNav,
+	signUp,
+	uniqueEmail,
+	TUNED_LAYOUT,
+	SHOTS_ON,
+	shot
+} from './helpers';
 
 const SHOTS = 'shots-studio';
 
@@ -191,4 +201,38 @@ test('studio draft: lock a part, apply a palette, remove an added color', async 
 	await expect(red).toHaveCount(0);
 	await page.getByRole('tab', { name: 'Parts' }).click();
 	await expect(partRow('wing-left')).toContainText('Primary');
+});
+
+test('studio: a viewer sees a workspace draft with Rename and Delete disabled and why', async ({
+	page,
+	browser
+}) => {
+	await signUp(page, 'Olive Owner', uniqueEmail('studio-ro'));
+	const chapterName = `Studio ${Date.now().toString(36)}`;
+	await createChapter(page, chapterName);
+	const chapterUrl = page.url();
+	await page.goto('/studio');
+	await page.waitForLoadState('networkidle');
+	await page.getByTestId('new-draft').click();
+	await page.getByLabel('Keep it in').selectOption({ label: chapterName });
+	await page.getByTestId('create-draft').click();
+	await expect(page).toHaveURL(/\/builds\/[^/]+\/design/);
+	// The owner can still rename and delete it.
+	await page.goto('/studio');
+	await expect(page.getByTestId('rename-draft').first()).toBeEnabled();
+	await expect(page.getByTestId('draft-readonly')).toHaveCount(0);
+
+	await page.goto(chapterUrl);
+	const email = uniqueEmail('studio-viewer');
+	const link = await invite(page, email, 'viewer');
+	const viewer = await joinViaInvite(browser, link, 'Vera Viewer', email);
+	await viewer.page.goto('/studio');
+	await viewer.page.waitForLoadState('networkidle');
+	await expect(viewer.page.getByTestId('open-draft')).toHaveCount(1);
+	await expect(viewer.page.getByTestId('rename-draft')).toBeDisabled();
+	await expect(viewer.page.getByTestId('delete-draft')).toBeDisabled();
+	await expect(viewer.page.getByTestId('draft-readonly')).toContainText(
+		'only owners and editors can rename or delete it'
+	);
+	await viewer.context.close();
 });

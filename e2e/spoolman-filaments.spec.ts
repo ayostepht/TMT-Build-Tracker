@@ -113,7 +113,16 @@ test.describe('Spoolman filaments (#59)', () => {
 		// Before Spoolman is set up the slot only offers to connect it.
 		await page.goto(`/builds/${buildId}`);
 		await page.waitForLoadState('networkidle');
-		await expect(page.getByTestId('spoolman-line-off')).toBeVisible();
+		await expect(page.getByTestId('spoolman-line-off')).toHaveCount(1);
+		await expect(page.getByTestId('spoolman-link')).toHaveCount(0);
+
+		// The Design tab shows the same prompt once under the list, not once per colour.
+		await page.goto(`/builds/${buildId}/design`);
+		await page.getByRole('tab', { name: 'Colors' }).click();
+		expect(
+			await page.locator('section[aria-label="Filament slots"] li.slot').count()
+		).toBeGreaterThan(1);
+		await expect(page.getByTestId('spoolman-line-off')).toHaveCount(1);
 		await expect(page.getByTestId('spoolman-link')).toHaveCount(0);
 
 		await connect(page, chapterUrl);
