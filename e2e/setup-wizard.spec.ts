@@ -60,6 +60,10 @@ test('new build walks the setup wizard: template, options, colors, files, export
 	await expect(page.getByTestId('design-workspace')).toBeVisible();
 	await expect(page.getByTestId('no-model').or(page.locator('canvas').first())).toBeVisible();
 	await page.waitForLoadState('networkidle');
+	// No Spoolman here: the connect prompt shows once under the colour list, not once per colour.
+	await page.getByRole('tab', { name: 'Colors' }).click();
+	expect(await page.locator('[data-role]').count()).toBeGreaterThan(1);
+	await expect(page.getByTestId('spoolman-line-off')).toHaveCount(1);
 	// Options live in the wizard's own step, so the embedded designer has no Options tab and
 	// opens on Colors.
 	await expect(page.getByTestId('design-tab-options')).toHaveCount(0);

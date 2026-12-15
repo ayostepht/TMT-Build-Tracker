@@ -7,6 +7,7 @@
 	import RemoveColorDialog from './RemoveColorDialog.svelte';
 	import { getBuildCtx } from '#lib/components/build-context.svelte.ts';
 	import SpoolmanSlotLine from '#lib/components/SpoolmanSlotLine.svelte';
+	import SpoolmanConnectLine from '#lib/components/SpoolmanConnectLine.svelte';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -146,13 +147,12 @@
 							{#if spare < 0}<span class="flag">short</span>{:else}<span class="ok">ok</span>{/if}
 						{/if}
 					</div>
-					{#if !draft}
+					{#if !draft && view.spoolman?.configured}
 						<SpoolmanSlotLine
 							buildId={view.build.id}
 							slot={f}
 							workspaceConfigured={view.spoolman?.configured ?? false}
 							{canEdit}
-							{integrationsHref}
 							onchange={() => ctx.refresh()}
 						/>
 					{/if}
@@ -181,6 +181,10 @@
 			</li>
 		{/each}
 	</ul>
+
+	{#if !draft && !view.spoolman?.configured && integrationsHref && view.filaments.length}
+		<SpoolmanConnectLine href={integrationsHref} />
+	{/if}
 
 	{#if canEdit}
 		<button type="button" class="btn" onclick={() => onadd?.()}>Add a color</button>
