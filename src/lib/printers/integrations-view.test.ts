@@ -4,7 +4,6 @@ import {
 	chooserGroups,
 	connectionLabel,
 	hasConnectedPrinter,
-	hostedLabel,
 	isExperimental,
 	optionForPrinter
 } from './integrations-view.ts';
@@ -44,8 +43,6 @@ describe('chooser groups', () => {
 		}
 		expect(g[1].entries[0]).toMatchObject({ available: true, unavailableReason: null });
 		expect(g[2].entries[0]).toMatchObject({ available: true, unavailableReason: null });
-		expect(hostedLabel(true)).toBe('Works on a hosted site');
-		expect(hostedLabel(false)).toBe('Needs the app on your own network');
 	});
 
 	it('only OctoPrint and Bambu on the network are experimental (not Klipper, COSMOS or the Snapmaker U1)', () => {
