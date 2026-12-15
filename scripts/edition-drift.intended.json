@@ -1,0 +1,170 @@
+[
+	{
+		"pattern": "src/routes/(site)/**",
+		"side": "there",
+		"reason": "Hosted public pages before sign-in: landing page, /demo, /privacy, /terms (the maintainer named the pre-sign-up landing page as something that stays different; hosted architecture.md, Map).",
+		"confirm": false
+	},
+	{
+		"pattern": "src/lib/components/site/**",
+		"side": "there",
+		"reason": "Landing page parts (header, footer, hero chair, social meta) used only by the hosted (site) pages.",
+		"confirm": false
+	},
+	{
+		"pattern": "e2e/{login,providers-copy,signed-out,social-preview,way-home}.spec.ts",
+		"side": "there",
+		"reason": "Specs of the hosted landing page, its social previews and the SSO-only sign-in (their header comments say so); the self-hosted edition has neither.",
+		"confirm": false
+	},
+	{
+		"pattern": "src/routes/(app)/workspace/**",
+		"side": "there",
+		"reason": "Hosted: a signed-in visitor to the landing page at / is redirected to /workspace, which redirects to the active team.",
+		"confirm": false
+	},
+	{
+		"pattern": "src/routes/(app)/+page.server.ts",
+		"side": "here",
+		"reason": "Self-hosted: / is the signed-in root and redirects to the active team; there is no landing page.",
+		"confirm": false
+	},
+	{
+		"pattern": "src/lib/server/db/**",
+		"side": "both",
+		"reason": "Storage layer: SQLite (better-sqlite3, synchronous) here, Postgres (postgres-js, asynchronous) there. Drizzle schema, helpers and their tests cannot be shared.",
+		"confirm": false
+	},
+	{
+		"pattern": "src/lib/server/db/**",
+		"side": "here",
+		"reason": "SQLite-only: the frozen release fixtures, baseline and upgrade-from-release tests, print_runs.created_at test.",
+		"confirm": false
+	},
+	{
+		"pattern": "src/lib/server/db/**",
+		"side": "there",
+		"reason": "Postgres-only: test database harness, pool config, Supabase lockdown, migration tests.",
+		"confirm": false
+	},
+	{
+		"pattern": "e2e/{db.ts,reset-db.mjs}",
+		"side": "there",
+		"reason": "Hosted e2e harness: direct access to and reset of the Postgres e2e database.",
+		"confirm": false
+	},
+	{
+		"pattern": "src/lib/sign-in-providers*",
+		"side": "there",
+		"reason": "Hosted signs in with Google, GitHub or Discord only; self-hosted has email/password and optional OIDC (each repository's CLAUDE.md).",
+		"confirm": false
+	},
+	{
+		"pattern": "src/routes/login/**",
+		"side": "both",
+		"reason": "Sign-in page: providers only there, email/password and OIDC here.",
+		"confirm": false
+	},
+	{
+		"pattern": "src/lib/server/auth-*",
+		"side": "there",
+		"reason": "Hosted SSO test support (auth-e2e, auth-sso, auth-test-helpers).",
+		"confirm": false
+	},
+	{
+		"pattern": "src/lib/server/auth-modes.test.ts",
+		"side": "here",
+		"reason": "Self-hosted sign-in modes (password, OIDC).",
+		"confirm": false
+	},
+	{
+		"pattern": "src/routes/signup/**",
+		"side": "here",
+		"reason": "Self-hosted sign-up form (email/password); the hosted site has no form.",
+		"confirm": false
+	},
+	{
+		"pattern": "src/routes/signup/**",
+		"side": "there",
+		"reason": "Hosted: no sign-up form, GET only redirects to /login (comment in the file).",
+		"confirm": false
+	},
+	{
+		"pattern": "src/routes/reset-password/**",
+		"side": "here",
+		"reason": "Password reset: the hosted site has no passwords.",
+		"confirm": false
+	},
+	{
+		"pattern": "src/lib/server/*password*",
+		"side": "here",
+		"reason": "Password reset code and CLI: the hosted site has no passwords (hosted public-site-db-port.md).",
+		"confirm": false
+	},
+	{
+		"pattern": "src/routes/{privacy,terms}/**",
+		"side": "here",
+		"reason": "Self-hosted privacy and terms pages for operators who run public mode; hosted has its own under (site). Whether the two sets could be one is not decided.",
+		"confirm": true
+	},
+	{
+		"pattern": "{src/lib/server/demo/**,src/lib/components/demo/**,e2e/demo.spec.ts}",
+		"side": "there",
+		"reason": "Hosted demo sandbox (demo users, seeded sample build, cleanup). Exists only there; that it must stay there is inferred.",
+		"confirm": true
+	},
+	{
+		"pattern": "{src/**/gallery/**,src/**/*gallery*,e2e/gallery.spec.ts,src/routes/api/designs/[id]/**}",
+		"side": "there",
+		"reason": "Shared design gallery (gallery.ts, gallery routes and components, share/copy/gallery-hide API). Exists only there; a port to self-hosted is a product decision, so this may not be permanent.",
+		"confirm": true
+	},
+	{
+		"pattern": "{src/lib/server/analytics*,src/lib/analytics-path.ts,src/lib/components/Analytics.svelte,src/lib/server/turnstile*,src/lib/server/client-ip-cloudflare.test.ts}",
+		"side": "there",
+		"reason": "Hosted services: cookieless analytics, Turnstile bot check on sign-in, Cloudflare client address. Self-hosted could still want some of them; inferred.",
+		"confirm": true
+	},
+	{
+		"pattern": "src/lib/team-wording*",
+		"side": "there",
+		"reason": "Hosted wording helper (Better Auth 'organization' becomes 'team'). The team/chapter wording is otherwise spread through many UI and server files, not a module, so it cannot be listed by pattern.",
+		"confirm": true
+	},
+	{
+		"pattern": "{src/**/spoolman/**,src/lib/components/Spool*.svelte,src/lib/domain/spool-split.ts,src/routes/api/builds/[id]/filaments/[role]/spool/**,src/routes/(app)/teams/[slug]/integrations/**}",
+		"side": "here",
+		"reason": "Spoolman integration (client, routes, spool pickers, deduction split, the integrations page); Spoolman was dropped from the hosted edition (hosted public-site-db-port.md).",
+		"confirm": false
+	},
+	{
+		"pattern": "src/routes/api/printers/discover/**",
+		"side": "here",
+		"reason": "LAN printer discovery (SDCP broadcast); the hosted edition has no LAN printers.",
+		"confirm": false
+	},
+	{
+		"pattern": "src/lib/server/printers/**",
+		"side": "here",
+		"reason": "LAN printer support without a hosted counterpart: Bambu adapter, Snapmaker camera wake, discovery, mocks and their tests. Hosted reaches printers only through OctoEverywhere links. Some of these tests may cover logic that is also shared.",
+		"confirm": true
+	},
+	{
+		"pattern": "e2e/printer*",
+		"side": "here",
+		"reason": "Specs of LAN printers and cameras. Inferred from file names; some (linked jobs, live resume) may apply to link printers too.",
+		"confirm": true
+	},
+	{
+		"pattern": "src/lib/server/printers/moonraker-link-mock.ts",
+		"side": "there",
+		"reason": "Test mock of a Klipper printer behind an OctoEverywhere link (header comment).",
+		"confirm": false
+	},
+	{
+		"pattern": "src/lib/server/edition-drift.test.ts",
+		"side": "here",
+		"reason": "test for the self-hosted-only drift report tool",
+		"confirm": false
+	}
+]
