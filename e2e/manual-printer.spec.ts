@@ -7,15 +7,16 @@ import {
 	plateBlock,
 	rows,
 	setGroupBy,
-	uniqueEmail
+	uniqueEmail,
+	shot
 } from './helpers';
 import { chooseStatus, plateMenu, toPrintPlates } from './status-helpers';
 import type { Page } from '@playwright/test';
 
 // r49 tracking: a "Not connected" printer in "Where is it printing?", the Printer select in the log
 // sheet (prefilled from where the plate was started) and the quiet "Connect a printer" hint.
-// Shots (invented names only) in data/r49-shots-tracking/ (gitignored).
-const DIR = 'data/r49-shots-tracking';
+// Shots (invented names only, SHOTS_DIR set) in r49-shots-tracking/.
+const DIR = 'r49-shots-tracking';
 
 async function orgOf(page: Page, buildId: string) {
 	return (
@@ -187,7 +188,7 @@ test('shots: dialog with a connected and a not-connected printer, log sheet, hin
 			await page.setViewportSize({ width: w, height: h });
 			await page.goto(`/builds/${buildId}/print`);
 			await expect(page.getByTestId('printer-hint')).toBeVisible();
-			await page.screenshot({ path: `${DIR}/hint-${w}-light.png` });
+			await shot(page, `${DIR}/hint-${w}-light.png`);
 		}
 		const r = await page.request.post('/api/printers', {
 			data: {
@@ -221,14 +222,14 @@ test('shots: dialog with a connected and a not-connected printer, log sheet, hin
 			expect(labels[0]).toContain('Shop CC1');
 			expect(labels[1]).toContain('Garage printer');
 			expect(labels[1]).toContain('not connected');
-			await page.screenshot({ path: `${DIR}/dialog-${w}-light.png` });
+			await shot(page, `${DIR}/dialog-${w}-light.png`);
 			await dlg.locator('input[type="radio"]').nth(1).check();
 			await dlg.getByTestId('where-confirm').click();
 			await expect(dlg).toBeHidden();
 			await openLog(page);
 			const sheet = page.getByRole('dialog');
 			await expect(sheet.getByTestId('log-printer')).toHaveValue('Garage printer');
-			await page.screenshot({ path: `${DIR}/log-sheet-${w}-light.png` });
+			await shot(page, `${DIR}/log-sheet-${w}-light.png`);
 			await sheet.getByRole('button', { name: 'Cancel', exact: true }).last().click();
 			await expect(sheet).toBeHidden();
 			// Back to To print for the next viewport.

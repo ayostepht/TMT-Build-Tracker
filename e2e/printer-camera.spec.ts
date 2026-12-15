@@ -3,9 +3,9 @@ import { MockCamera } from '../src/lib/server/printers/mock-camera';
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
 import { newClientContext } from './fixtures';
-import { ownerWithBuild, signUp, uniqueEmail } from './helpers';
+import { ownerWithBuild, signUp, uniqueEmail, shot } from './helpers';
 
-const SHOTS = 'data/shots-camera';
+const SHOTS = 'shots-camera';
 const FILE = 'Plate 1 - Handle Left.gcode';
 
 let sdcp: MockSdcp;
@@ -95,7 +95,7 @@ test.describe('on a phone', () => {
 		expect(Math.abs(box!.width / box!.height - 16 / 9)).toBeLessThan(0.05);
 		expect(box!.width).toBeGreaterThan(280); // the card's full width at 390 px
 		await tile.scrollIntoViewIfNeeded();
-		await page.screenshot({ path: `${SHOTS}/e2e-tile-390.png` });
+		await shot(page, `${SHOTS}/e2e-tile-390.png`);
 
 		// Snapshot refresh: a new frame URL within ~5 s, and the server answers JPEG + no-store.
 		const first = await img.getAttribute('src');
@@ -138,12 +138,12 @@ test.describe('on a phone', () => {
 			await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 			expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 			await tile.scrollIntoViewIfNeeded();
-			await page.screenshot({ path: 'data/shots-camera-collapse/e2e-collapse-expanded-390.png' });
+			await shot(page, 'shots-camera-collapse/e2e-collapse-expanded-390.png');
 			await toggle.click();
 			await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 			await expect(tile.getByTestId('camera-img')).toHaveCount(0);
 			await expect(tile.getByTestId('camera-live')).toHaveCount(0);
-			await page.screenshot({ path: 'data/shots-camera-collapse/e2e-collapse-collapsed-390.png' });
+			await shot(page, 'shots-camera-collapse/e2e-collapse-collapsed-390.png');
 			await page.waitForTimeout(500); // let an in-flight request settle
 			const reqs: string[] = [];
 			const onReq = (r: { url(): string }) => {
@@ -177,7 +177,7 @@ test.describe('on a phone', () => {
 			'alt',
 			'Live camera: Cam Centauri, enlarged'
 		);
-		await page.screenshot({ path: `${SHOTS}/e2e-lightbox-390.png` });
+		await shot(page, `${SHOTS}/e2e-lightbox-390.png`);
 		await page.keyboard.press('Escape');
 		await expect(page.getByTestId('camera-lightbox-img')).toBeHidden();
 		// Focus is back on the button that opened it.
@@ -195,7 +195,7 @@ test.describe('on a phone', () => {
 		await expect(tile.getByTestId('camera-error')).toBeVisible({ timeout: 15_000 });
 		await expect(tile.getByTestId('camera-error')).toContainText('Camera unavailable');
 		await expect(tile.getByTestId('camera-img')).toHaveCount(0);
-		await page.screenshot({ path: `${SHOTS}/e2e-error-390.png` });
+		await shot(page, `${SHOTS}/e2e-error-390.png`);
 
 		// Fixed again + Retry: the picture comes back.
 		await page.request.patch(`/api/printers/${printer.id}`, {
@@ -255,7 +255,7 @@ test('printer settings: camera override, auto default placeholder, test preview,
 		)
 		.toBe(640);
 	await page.getByTestId('pf-camera').scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS}/e2e-settings-390.png` });
+	await shot(page, `${SHOTS}/e2e-settings-390.png`);
 
 	// SSRF: another host is refused by Test and by Save, and nothing is stored.
 	const before = cam.total;

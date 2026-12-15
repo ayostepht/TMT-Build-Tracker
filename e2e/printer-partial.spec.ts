@@ -1,10 +1,10 @@
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { expect, test } from './fixtures';
-import { ownerWithBuild } from './helpers';
+import { ownerWithBuild, shot } from './helpers';
 
 /** A stopped print on a multi-part plate is confirmed as Partial: tick the parts that printed OK. */
 
-const SHOTS = process.env.SHOTS_DIR ?? 'data/shots-46-printers';
+const SHOTS = 'printer-partial';
 let mock: MockSdcp;
 test.beforeAll(async () => {
 	mock = new MockSdcp();
@@ -75,10 +75,10 @@ test('confirm a stopped job as Partial with per-part results', async ({ page }) 
 	await prompt.getByTestId(`partial-part-${plate.parts[0]}`).check();
 	await expect(prompt.getByTestId('confirm-log')).toBeEnabled();
 	await prompt.scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS}/confirm-partial-390-light.png` });
+	await shot(page, `${SHOTS}/confirm-partial-390-light.png`);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await prompt.scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS}/confirm-partial-1440-light.png` });
+	await shot(page, `${SHOTS}/confirm-partial-1440-light.png`);
 
 	await prompt.getByTestId('confirm-grams-kept').fill('21');
 	await prompt.getByTestId('confirm-grams-lost').fill('4');

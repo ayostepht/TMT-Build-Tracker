@@ -1,8 +1,8 @@
 import { expect, test } from './fixtures';
-import { arrangeForCentauri, ownerWithBuild } from './helpers';
+import { arrangeForCentauri, ownerWithBuild, SHOTS_ON, shot } from './helpers';
 
-// Screenshots land in a gitignored folder.
-const SHOTS = '.playwright-mcp/stage2-plates';
+// Screenshots are written only when SHOTS_DIR is set.
+const SHOTS = 'stage2-plates';
 
 test('Files: printed plates collapse behind a remembered toggle; per-plate export in one tap', async ({
 	page
@@ -50,7 +50,7 @@ test('Files: printed plates collapse behind a remembered toggle; per-plate expor
 	const heightAfter = await page.evaluate(() => document.documentElement.scrollHeight);
 	console.log(`files height: all unprinted ${heightBefore}px, printed collapsed ${heightAfter}px`);
 	expect(heightAfter).toBeLessThan(heightBefore);
-	await page.screenshot({ path: `${SHOTS}/collapsed-1440-light.png`, fullPage: true });
+	await shot(page, `${SHOTS}/collapsed-1440-light.png`, { fullPage: true });
 
 	// Open: one compact row per printed plate; the choice survives a reload.
 	await toggle.click();
@@ -59,7 +59,7 @@ test('Files: printed plates collapse behind a remembered toggle; per-plate expor
 	await page.reload();
 	await page.waitForLoadState('networkidle');
 	await expect(page.getByTestId('plate-row')).toHaveCount(n);
-	await page.screenshot({ path: `${SHOTS}/rows-1440-light.png`, fullPage: true });
+	await shot(page, `${SHOTS}/rows-1440-light.png`, { fullPage: true });
 
 	// Details expands a row into the full card.
 	await page
@@ -99,24 +99,26 @@ test('Files: printed plates collapse behind a remembered toggle; per-plate expor
 	).toHaveAttribute('href', /flavor=bambu/);
 	await page.goto(`/builds/${buildId}/files`);
 	await expect(page.getByTestId('export-flavor')).toHaveValue('bambu');
-	await page.screenshot({ path: `${SHOTS}/export-1440-light.png`, fullPage: false });
+	await shot(page, `${SHOTS}/export-1440-light.png`, { fullPage: false });
 
-	// Phone and dark shots.
-	for (const scheme of ['light', 'dark'] as const) {
-		await page.emulateMedia({ colorScheme: scheme });
-		for (const [w, h] of [
-			[390, 844],
-			[1440, 900]
-		] as const) {
-			await page.setViewportSize({ width: w, height: h });
-			await page.goto(`/builds/${buildId}/files`);
-			await page.waitForLoadState('networkidle');
-			await page.screenshot({ path: `${SHOTS}/collapsed-${w}-${scheme}.png`, fullPage: true });
-			await page.getByTestId('printed-plates-toggle').click();
-			await page.getByTestId('printed-plates-toggle').scrollIntoViewIfNeeded();
-			await page.evaluate(() => window.scrollBy(0, -70));
-			await page.screenshot({ path: `${SHOTS}/rows-${w}-${scheme}.png` });
-			await page.getByTestId('printed-plates-toggle').click();
+	// Phone and dark shots (pictures only; the next step sets its own viewport and loads the page again).
+	if (SHOTS_ON) {
+		for (const scheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme: scheme });
+			for (const [w, h] of [
+				[390, 844],
+				[1440, 900]
+			] as const) {
+				await page.setViewportSize({ width: w, height: h });
+				await page.goto(`/builds/${buildId}/files`);
+				await page.waitForLoadState('networkidle');
+				await shot(page, `${SHOTS}/collapsed-${w}-${scheme}.png`, { fullPage: true });
+				await page.getByTestId('printed-plates-toggle').click();
+				await page.getByTestId('printed-plates-toggle').scrollIntoViewIfNeeded();
+				await page.evaluate(() => window.scrollBy(0, -70));
+				await shot(page, `${SHOTS}/rows-${w}-${scheme}.png`);
+				await page.getByTestId('printed-plates-toggle').click();
+			}
 		}
 	}
 

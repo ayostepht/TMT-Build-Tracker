@@ -16,10 +16,11 @@ import {
 	signUp,
 	startBuild,
 	toSetupStep,
-	uniqueEmail
+	uniqueEmail,
+	shot
 } from './helpers';
 
-const SHOTS = 'data/shots-m7';
+const SHOTS = 'printers-m7';
 const FILE = 'Plate 1 - Handle Left.gcode';
 
 let mock: MockSdcp;
@@ -79,7 +80,7 @@ test('printer: add, test connection, live status, job links to a plate, finish, 
 	await expect(card.getByTestId('printer-file')).toHaveText(FILE);
 	// Elapsed time sits on the same line as the file name now.
 	await expect(card).toContainText(/elapsed/);
-	await page.screenshot({ path: `${SHOTS}/printers-390-light.png`, fullPage: true });
+	await shot(page, `${SHOTS}/printers-390-light.png`, { fullPage: true });
 
 	// Build page: the job linked itself to plate 1 (file name) and shows live progress.
 	await page.goto(`/builds/${buildId}`);
@@ -94,20 +95,20 @@ test('printer: add, test connection, live status, job links to a plate, finish, 
 	await expect(live.getByTestId('live-pct')).toHaveText('55%', { timeout: 15_000 });
 	await expect(live.getByTestId('live-left')).toContainText('min left');
 	await live.scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS}/now-printing-390-light.png` });
+	await shot(page, `${SHOTS}/now-printing-390-light.png`);
 	await page.emulateMedia({ colorScheme: 'dark' });
-	await page.screenshot({ path: `${SHOTS}/now-printing-390-dark.png` });
+	await shot(page, `${SHOTS}/now-printing-390-dark.png`);
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.screenshot({ path: `${SHOTS}/now-printing-1440-dark.png` });
+	await shot(page, `${SHOTS}/now-printing-1440-dark.png`);
 	await page.emulateMedia({ colorScheme: 'light' });
-	await page.screenshot({ path: `${SHOTS}/now-printing-1440-light.png` });
+	await shot(page, `${SHOTS}/now-printing-1440-light.png`);
 
 	// Finish: a "Confirm print log" prompt, pre-filled; logging it creates the run.
 	mock.set({ printStatus: 9, machineStatus: [0], progress: 100 });
 	const prompt = page.getByTestId('confirm-print-log');
 	await expect(prompt).toBeVisible({ timeout: 15_000 });
 	await expect(prompt.getByTestId('confirm-result')).toHaveValue('Success');
-	await page.screenshot({ path: `${SHOTS}/confirm-log-1440-light.png` });
+	await shot(page, `${SHOTS}/confirm-log-1440-light.png`);
 	await prompt.getByTestId('confirm-grams').fill('38');
 	await prompt.getByTestId('confirm-log').click();
 	await expect(prompt).toBeHidden({ timeout: 15_000 });
@@ -212,17 +213,17 @@ test('spoolman: link a spool to a filament, see it on the tiles, grams deducted 
 	await page.getByTestId('spool-search').fill('cobalt');
 	await page.getByTestId('spool-option').first().scrollIntoViewIfNeeded();
 	await page.getByTestId('spool-link').scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS}/spoolman-link-390-light.png` });
+	await shot(page, `${SHOTS}/spoolman-link-390-light.png`);
 	await page.getByTestId('spool-option').first().click();
 	await expect(row).toContainText('Cobalt Blue');
 	await expect(row).toContainText('900 g left');
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await page.getByTestId('spool-link').scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS}/spoolman-link-390-dark.png` });
+	await shot(page, `${SHOTS}/spoolman-link-390-dark.png`);
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.getByTestId('spool-link').scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS}/spoolman-link-1440-light.png` });
+	await shot(page, `${SHOTS}/spoolman-link-1440-light.png`);
 
 	// Overview tile shows remaining grams.
 	await page.goto(`/builds/${buildId}`);
@@ -234,7 +235,7 @@ test('spoolman: link a spool to a filament, see it on the tiles, grams deducted 
 	await expect(
 		firstTile.getByTestId('spool-remaining').or(firstTile.getByTestId('spoolman-stock')).first()
 	).toContainText('900 g left');
-	await page.screenshot({ path: `${SHOTS}/spoolman-tiles-1440-light.png`, fullPage: true });
+	await shot(page, `${SHOTS}/spoolman-tiles-1440-light.png`, { fullPage: true });
 
 	// Logging a run deducts from the spool (Handle Left is on the first role).
 	const v0 = await (await page.request.get(`/api/builds/${buildId}/view`)).json();
@@ -309,7 +310,7 @@ test('plate layout picker lists the workspace printers first; adding one is on I
 	await expect(page.getByTestId('team-printer').locator('option:checked')).toContainText(
 		'Bench Centauri'
 	);
-	await page.screenshot({ path: `data/shots-bed/setup-team-printer-390.png`, fullPage: true });
+	await shot(page, `printers-bed/setup-team-printer-390.png`, { fullPage: true });
 	await page.getByTestId('arrange-bed').click();
 	await expect(page.getByTestId('layout-name')).toHaveText('Arranged for Bench Centauri');
 });
@@ -327,7 +328,7 @@ test('top nav Printers reaches the printers page from a build; a personal worksp
 	const wsMenu = page.getByTestId('workspace-settings-panel');
 	await expect(wsMenu.getByTestId('ws-integrations')).toBeVisible();
 	await expect(wsMenu.getByTestId('ws-members')).toHaveCount(0);
-	await page.screenshot({ path: `data/shots-nav/menu-settings-1440-light.png` });
+	await shot(page, `printers-nav/menu-settings-1440-light.png`);
 	await page.keyboard.press('Escape');
 	// Phone: the same items sit in the menu panel and the header never overflows.
 	for (const w of [360, 390]) {
@@ -338,7 +339,7 @@ test('top nav Printers reaches the printers page from a build; a personal worksp
 		const panel = page.getByTestId('workspace-settings-panel');
 		await expect(panel.getByRole('link', { name: 'Integrations' })).toBeVisible();
 		await expect(panel.getByRole('link', { name: 'Members' })).toHaveCount(0);
-		await page.screenshot({ path: `data/shots-nav/menu-account-${w}-light.png` });
+		await shot(page, `printers-nav/menu-account-${w}-light.png`);
 		await page.keyboard.press('Escape');
 	}
 	// The first Escape closed the submenu; a second one closes the phone panel itself.
@@ -349,17 +350,17 @@ test('top nav Printers reaches the printers page from a build; a personal worksp
 	// From the build, the top nav leads to the printers page.
 	await page.goto(`/builds/${buildId}`);
 	await page.waitForLoadState('networkidle');
-	await page.screenshot({ path: `data/shots-nav/nav-390-light.png` });
+	await shot(page, `printers-nav/nav-390-light.png`);
 	await openNav(page);
 	await page.getByTestId('builds-menu').click();
-	await page.screenshot({ path: `data/shots-nav/menu-builds-390-light.png` });
+	await shot(page, `printers-nav/menu-builds-390-light.png`);
 	await page.keyboard.press('Escape');
 	await page.emulateMedia({ colorScheme: 'dark' });
-	await page.screenshot({ path: `data/shots-nav/nav-390-dark.png` });
+	await shot(page, `printers-nav/nav-390-dark.png`);
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.screenshot({ path: `data/shots-nav/nav-1440-dark.png` });
+	await shot(page, `printers-nav/nav-1440-dark.png`);
 	await page.emulateMedia({ colorScheme: 'light' });
-	await page.screenshot({ path: `data/shots-nav/nav-1440-light.png` });
+	await shot(page, `printers-nav/nav-1440-light.png`);
 	await page.getByTestId('nav-printers').click();
 	await expect(page).toHaveURL(/\/teams\/[^/]+\/printers$/);
 	await expect(page.getByRole('heading', { name: 'Printers', level: 2 })).toBeVisible();
@@ -394,7 +395,7 @@ test('per-part plate: link a job to one rim color, Now printing shows it, Change
 	page
 }) => {
 	test.setTimeout(150_000);
-	const SHOTS_RUN = 'data/shots-run-choice';
+	const SHOTS_RUN = 'shots-run-choice';
 	await page.setViewportSize({ width: 390, height: 844 });
 	const { buildId } = await ownerWithBuild(page, 'runchoice');
 	const org = (
@@ -430,7 +431,7 @@ test('per-part plate: link a job to one rim color, Now printing shows it, Change
 	await expect(chooser).toContainText('Which run?');
 	await expect(page.getByTestId('link-run')).toHaveValue('rims-1-4');
 	await expect(chooser.locator('option').first()).toContainText('0 of 2 done');
-	await page.screenshot({ path: `${SHOTS_RUN}/chooser-390.png` });
+	await shot(page, `${SHOTS_RUN}/chooser-390.png`);
 	await page.getByTestId('link-run').selectOption('rims-2-3');
 	await page.getByTestId('link-run-go').click();
 
@@ -443,13 +444,13 @@ test('per-part plate: link a job to one rim color, Now printing shows it, Change
 	const before = await live.getByTestId('live-part-text').innerText();
 
 	// Layout at phone widths: the card uses the full content width and nothing spills out of it.
-	const SHOTS_NOW = 'data/shots-mobile-now';
-	const tag = process.env.SHOT_TAG ?? 'after';
+	const SHOTS_NOW = 'shots-mobile-now';
+	const tag = process.env.SHOT_TAG || 'after';
 	for (const w of [390, 360]) {
 		await page.setViewportSize({ width: w, height: 844 });
 		await expect(live).toBeVisible();
 		await page.getByTestId('now-card').scrollIntoViewIfNeeded();
-		await page.screenshot({ path: `${SHOTS_NOW}/${tag}-${w}.png` });
+		await shot(page, `${SHOTS_NOW}/${tag}-${w}.png`);
 		const m = await page.evaluate(() => {
 			const card = document.querySelector('[data-testid="now-card"]')!.getBoundingClientRect();
 			const wrap = document.querySelector('.wrap')!;
@@ -475,7 +476,7 @@ test('per-part plate: link a job to one rim color, Now printing shows it, Change
 	}
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.getByTestId('now-card').scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS_NOW}/${tag}-1440.png` });
+	await shot(page, `${SHOTS_NOW}/${tag}-1440.png`);
 	await page.setViewportSize({ width: 390, height: 844 });
 
 	// Change to the other color: Printing moves with it.
@@ -486,10 +487,10 @@ test('per-part plate: link a job to one rim color, Now printing shows it, Change
 	expect(await state('rims-2-3')).not.toBe('Printing');
 
 	await live.scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS_RUN}/now-printing-390.png` });
+	await shot(page, `${SHOTS_RUN}/now-printing-390.png`);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await live.scrollIntoViewIfNeeded();
-	await page.screenshot({ path: `${SHOTS_RUN}/now-printing-1440.png` });
+	await shot(page, `${SHOTS_RUN}/now-printing-1440.png`);
 
 	// Stopped print, prompt dismissed, nothing logged: the part is no longer Printing.
 	mock.set({ printStatus: 8, machineStatus: [0] });
@@ -584,7 +585,7 @@ test('Now printing shows the live printer box and camera tile at 390 and 1440, a
 	page
 }) => {
 	test.setTimeout(150_000);
-	const SHOTS_CAM = 'data/cam-fix';
+	const SHOTS_CAM = 'cam-fix';
 	await page.setViewportSize({ width: 390, height: 844 });
 	const { buildId } = await ownerWithBuild(page, 'camfix');
 	const org = (
@@ -655,7 +656,7 @@ test('Now printing shows the live printer box and camera tile at 390 and 1440, a
 		await live.scrollIntoViewIfNeeded();
 		await expect(live).toBeVisible();
 		await expect(page.getByTestId('camera-tile')).toBeVisible();
-		await page.screenshot({ path: `${SHOTS_CAM}/now-printing-${w}.png` });
+		await shot(page, `${SHOTS_CAM}/now-printing-${w}.png`);
 	}
 	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
 });
@@ -751,7 +752,7 @@ test('unlinked print: chooser; "Start on <printer>" before the print starts turn
 	page
 }) => {
 	test.setTimeout(150_000);
-	const SHOTS_EXP = process.env.EXPECTED_SHOTS ?? 'data/shots-expected';
+	const SHOTS_EXP = 'shots-expected';
 	await page.setViewportSize({ width: 390, height: 844 });
 	const { buildId } = await ownerWithBuild(page, 'confirmprint');
 	const org = (
@@ -811,9 +812,9 @@ test('unlinked print: chooser; "Start on <printer>" before the print starts turn
 	await expect(ask).toContainText('is printing on Confirm Centauri?');
 	await expect(page.getByTestId('link-plate')).toHaveCount(0);
 	expect(await page.getByTestId('printer-live').count()).toBe(0);
-	await page.screenshot({ path: `${SHOTS_EXP}/confirm-390.png` });
+	await shot(page, `${SHOTS_EXP}/confirm-390.png`);
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.screenshot({ path: `${SHOTS_EXP}/confirm-1440.png` });
+	await shot(page, `${SHOTS_EXP}/confirm-1440.png`);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await ask.getByTestId('expected-confirm-go').click();
 	await expect(page.getByTestId('printer-live')).toBeVisible({ timeout: 15_000 });
@@ -988,7 +989,7 @@ test('Printers page: a running unlinked job can be linked there; Stop monitoring
 	page
 }) => {
 	test.setTimeout(150_000);
-	const SHOTS_PP = process.env.STAGE2_SHOTS ?? 'data/shots-stage2';
+	const SHOTS_PP = 'shots-stage2';
 	await page.setViewportSize({ width: 390, height: 844 });
 	const { chapterUrl, buildId } = await ownerWithBuild(page, 'pagelink');
 	const org = (
@@ -1018,14 +1019,14 @@ test('Printers page: a running unlinked job can be linked there; Stop monitoring
 	await expect(page.getByTestId('job-list')).toContainText('Not linked to a plate');
 	const choose = row.getByTestId('link-plate');
 	await expect(choose).toBeVisible({ timeout: 15_000 });
-	await page.screenshot({ path: `${SHOTS_PP}/printers-unlinked-390-light.png`, fullPage: true });
+	await shot(page, `${SHOTS_PP}/printers-unlinked-390-light.png`, { fullPage: true });
 	await page.emulateMedia({ colorScheme: 'dark' });
-	await page.screenshot({ path: `${SHOTS_PP}/printers-unlinked-390-dark.png`, fullPage: true });
+	await shot(page, `${SHOTS_PP}/printers-unlinked-390-dark.png`, { fullPage: true });
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.screenshot({ path: `${SHOTS_PP}/printers-unlinked-1440-light.png`, fullPage: true });
+	await shot(page, `${SHOTS_PP}/printers-unlinked-1440-light.png`, { fullPage: true });
 	await page.emulateMedia({ colorScheme: 'dark' });
-	await page.screenshot({ path: `${SHOTS_PP}/printers-unlinked-1440-dark.png`, fullPage: true });
+	await shot(page, `${SHOTS_PP}/printers-unlinked-1440-dark.png`, { fullPage: true });
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.setViewportSize({ width: 390, height: 844 });
 	await choose.selectOption({ index: 1 });
@@ -1040,13 +1041,13 @@ test('Printers page: a running unlinked job can be linked there; Stop monitoring
 	await gotoIntegrations(page, chapterUrl);
 	await page.getByRole('button', { name: 'Stop monitoring' }).click();
 	await expect(page.getByTestId('row-state')).toHaveText('Monitoring stopped');
-	await page.screenshot({ path: `${SHOTS_PP}/printer-monitoring-stopped-390-light.png` });
+	await shot(page, `${SHOTS_PP}/printer-monitoring-stopped-390-light.png`);
 	await page.emulateMedia({ colorScheme: 'dark' });
-	await page.screenshot({ path: `${SHOTS_PP}/printer-monitoring-stopped-390-dark.png` });
+	await shot(page, `${SHOTS_PP}/printer-monitoring-stopped-390-dark.png`);
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.screenshot({ path: `${SHOTS_PP}/printer-monitoring-stopped-1440-dark.png` });
+	await shot(page, `${SHOTS_PP}/printer-monitoring-stopped-1440-dark.png`);
 	await page.emulateMedia({ colorScheme: 'light' });
-	await page.screenshot({ path: `${SHOTS_PP}/printer-monitoring-stopped-1440-light.png` });
+	await shot(page, `${SHOTS_PP}/printer-monitoring-stopped-1440-light.png`);
 	await expect(page.getByRole('button', { name: 'Resume monitoring' })).toBeVisible();
 	await page.getByRole('button', { name: 'Resume monitoring' }).click();
 	await expect(page.getByRole('button', { name: 'Stop monitoring' })).toBeVisible();

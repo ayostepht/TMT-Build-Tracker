@@ -1,0 +1,5 @@
+# Every pull request adds a line to the same "Unreleased" list in the root CHANGELOG.md, so
+# merging edge into a branch used to conflict. `union` keeps both sides' lines instead.
+# Caveat: it never reports a conflict, so after a merge check the list by eye (a rewrite of
+# the same lines, or a release cut that moves the heading, still needs a human look).
+/CHANGELOG.md merge=union
