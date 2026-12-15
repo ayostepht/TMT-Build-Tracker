@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-14 (0.12.0 is the published release: tag `v0.12.0` on `main` 54c317e; item 0 below describes it and the release routine; `edge` is the default branch; the test copy is on r104 = `edge` e2f9efe)._
+_Last updated: 2026-12-14 (0.12.0 is the published release: tag `v0.12.0` on `main` 54c317e; item 0 below describes it and the release routine; `edge` is the default branch; the test copy is on r106 = `edge` 6e996b4)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -16,8 +16,8 @@ done. Keep it under ~150 lines.
    frozen fixture `fixtures/v0.12.0/` (journal 0000 to 0010, with a manual pin on one plan
    row). Contents since 0.11.0: #246, #248, #250, #251, #253, #256, #257, #259, #261, #263,
    #265, #268, #270, #272, #274, #277, #278, #280, #281 and #283. On `edge` after it, for the
-   next release: #285, #287, #288. Known gap in 0.12.0: a custom piece that replaces kit
-   parts leaves their place empty in the 3D chair (fix in progress). The release before was
+   next release: #285, #287, #288, #291, #292. Known gap in 0.12.0: a custom piece that
+   replaces kit parts leaves their place empty in the 3D chair (fixed on `edge` by #291). The release before was
    0.11.0 (2026-12-11, `main` 846c215, digest `sha256:448073ba389f…`, migrations 0008 and
    0009, fixture `fixtures/v0.11.0/`).
    **Design documents (edge only, listed in `.github/main-exclude.txt`):** `PRODUCT.md` (#257,

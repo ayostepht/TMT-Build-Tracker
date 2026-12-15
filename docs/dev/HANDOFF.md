@@ -194,21 +194,27 @@ _Updated 2026-12-14. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
    `0.12` and `sha-54c317e` share digest `sha256:d4c2648bb078…` (amd64 and arm64). STATUS
    item 0 has the details. Next for the release line: item 7 of the overnight list,
    dependency updates, one pull request alone; and a 0.12.1 once the fix below is in.
-   **In flight: thread "Fix: one-piece handle draws nothing in the chair"** (a facilitator,
-   branch `fix/one-piece-handle-preview`, started 2026-12-14). The maintainer on the test
-   copy: "When I add the beta one piece handle to design studio it doesn't render anything
-   in its place", then "It is a custom part, not the H series 1 piece, but the beta custom
-   1 piece". Goal: a custom piece that replaces kit parts keeps the replaced shapes drawn
-   in the chair, in its colour, unmarked (the rule of 2026-12-13 behind #278, which only
-   covers the kit's variant options). The thread reproduces first and comes back before any
-   schema or shared-type change. The gap is in 0.12.0.
+   **Fixed since the release, on `edge`:** #291 (c82c055; maintainer on the test copy:
+   "When I add the beta one piece handle to design studio it doesn't render anything in its
+   place", "It is a custom part, not the H series 1 piece, but the beta custom 1 piece"): a
+   custom piece that replaces kit parts keeps the replaced shapes drawn in the chair, in its
+   filament colour, unmarked; a tap opens a reduced sheet for the custom part
+   (`domain/custom-standins.ts`). #292 (6e996b4): the "Replaces kit parts" list stays open
+   while parts are ticked (`CustomReplacesPicker`: `open` is a starting state only), also
+   in the saved-part edit form. Both display only, no migration. Open question for the
+   maintainer: what the chair draws when the kit's own one-piece handle has a model and
+   the build marks it Not printing (recommended: the multi-part shapes, so there is never
+   a gap). Not checked against the real kit model: the kit option "One piece, H2 series".
 
-2. **Test copy: r104 = `edge` e2f9efe** (2026-12-14 16:55 UTC, `deploy-test` hook, no
-   migration, journal 11; rollback: restore `tmt-backup-pre-20261214-165522-e2f9efe.db` and
-   pin the r103 digest `sha256:aec500cc4dd0…`). One batched deploy of #285, #287 and #288
-   after the maintainer said "r103 passes". **The maintainer has checked everything up to
-   and including r104** (2026-12-14: "r103 passes", "104 passes"). Nothing on `edge` is
-   held back from the test copy.
+2. **Test copy: r106 = `edge` 6e996b4** (2026-12-15 03:16 UTC, `deploy-test` hook, no
+   migration, journal 11; rollback: restore `tmt-backup-pre-20261215-031602-6e996b4.db` and
+   pin the r105 digest `sha256:97e2757456bd…`). It holds #292 on top of r105 (#291,
+   deployed on its own on 2026-12-14 18:08 UTC because the maintainer was waiting for it;
+   the merge pause it caused is lifted). **The maintainer has checked everything up to and
+   including r105** (2026-12-14: "r103 passes", "104 passes"; 2026-12-15: "All passed",
+   said after the hosted go-live and taken by the coordinator to cover r105 as well; the
+   maintainer was told so). r106 is not checked yet: in "Add a custom part" tick several
+   parts under "Replaces kit parts" without the list closing.
 
 3. **Design work goes through the Impeccable skill** (maintainer, 2026-12-12; `CLAUDE.md`
    "Conventions"), with rendered prototypes before any large UI change is implemented.
@@ -348,28 +354,23 @@ _Updated 2026-12-14. Rewrite in place; see "Handoff doc" in `CLAUDE.md`. Durable
      used but undefined in `landing/LandingBoard.svelte` and `landing/NextUpCard.svelte`;
      `PlanAgenda` asks for font weight 800 without a font file; `--scrim-strong` is unused.
 
-4. **Hosted:** the live site runs `main` c808d08 (twenty-first deploy, 2026-12-11); hosted
-   `main` is 9d121b6. Ports (maintainer, 2026-12-14: "identify and spin up appropriate
-   threads to work on any needed porting to hosted. They can merge but do not ping unraid
-   to update so I can verify first"): the coordinator merges them into hosted `main`. Each
-   merge publishes `latest`, which the live site would pick up at its next pull for any
-   reason. **Merged, not live:** G1 server and planner follow-ups (#248 to #251, #253) as
-   hosted #106; G3 stand-in parts (#274 and the stand-in part of #278) as #107; G2 planner
-   manual moves (#256, migration `0006`, two nullable columns) as #108; the port of #283 as
-   #110. **Running:** G4 design refresh (#261 to #272 and the rest of #278 and #280) in the
-   thread "Hosted port G4: design refresh", branch `port/design-refresh`; it stalled
-   overnight waiting on its e2e run and was restarted on 2026-12-14 16:50 UTC; no pull
-   request yet. **Go-ahead for the live site** (maintainer, 2026-12-14): "Ready for hosted
-   to go live when the UI refresh is ready". So: when G4 is merged with all three checks
-   green, write the READY block from hosted HANDOFF item 0a (it covers #106, #107, #108,
-   #110 and G4) and quote that sentence in it. Not ported yet: #285, #287, #288, and the
-   handle fix above when it lands. Coordinator's decisions for the ports: G2 ignores the
-   rows saved by "Accept plan" and never deletes them (hosted forbids deleting user rows
-   without a yes); G4 keeps the hosted palette and leaves the hosted-only screens as they
-   are; no WebKit job in hosted CI. Hosted threads open pull requests with
-   `gh pr create --repo` for the hosted repository, not with the T3 pull-request tool (it
-   once pushed a branch to this repository instead; that branch is deleted). Hosted's own
-   HANDOFF and STATUS are updated when no hosted code pull request is in flight.
+4. **Hosted:** the live site runs `main` a6612b0 (twenty-second deploy, 2026-12-15 01:49
+   UTC, migration `0006_plan_manual_pins`), which carries every port up to this
+   repository's 0.12.0: hosted #106 (#248 to #251, #253), #107 (#274 and the stand-in part
+   of #278), #108 (#256), #110 (#283) and #111 (the design refresh, #261 to #272 and the
+   rest of #278 and #280, on the hosted palette). The maintainer gave the go-ahead
+   (2026-12-14: "Ready for hosted to go live when the UI refresh is ready") and checked it
+   signed in (2026-12-15: "All passed"). Hosted `main` is ahead of the live site by docs
+   only. **Not ported yet:** #285, #287, #288, #291 and #292; the earlier instruction for
+   ports stands (maintainer, 2026-12-14: "They can merge but do not ping unraid to update so
+   I can verify first"). Notes for the next ports: hosted threads are started with a
+   worktree of the hosted repository and open pull requests with `gh pr create --repo` for
+   it, not with the T3 pull-request tool; a hosted docs merge right behind a code merge
+   cancels the code commit's image run, so wait for the image first; hosted forbids deleting
+   user rows without a yes; no WebKit job in hosted CI. Open there: a hosted `DESIGN.md`,
+   the hosted-only screens' captions and text glyphs, and two fixes made in #111 that are
+   candidates to port back here (`PartDetailsSheet`'s select at desktop width, the swatch
+   picker's detail line at 390 px).
 
 5. **Closed choices** (maintainer, 2026-12-13: "Whatever you and the designer think"): the
    planner's kept defaults stay as they are; the unweighed hint stays off the phone header

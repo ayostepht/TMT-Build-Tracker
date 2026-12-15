@@ -7,6 +7,17 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r106** (published `edge` 6e996b4, digest `sha256:b7fd887dc989…a0087c79ba`, 2026-12-15 03:16 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261215-031602-6e996b4.db`, health ok): #292, the "Replaces kit parts"
+  list in "Add a custom part" and in the saved-part edit form stays open while parts are
+  ticked. Not yet checked by the maintainer.
+- **r105** (published `edge` c82c055, digest `sha256:97e2757456bd…9192c870285c`, 2026-12-14 18:08 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261214-180823-c82c055.db`, health ok): #291, deployed on its own for a
+  gap the maintainer reported: a custom piece that replaces kit parts keeps the replaced
+  shapes in the 3D chair, in its colour; a tap opens a reduced sheet for the custom part.
+  Checked by the maintainer (2026-12-15: "All passed").
 - **r104** (published `edge` e2f9efe, digest `sha256:9df01d5499bb…e12f8ac2f5`, 2026-12-14 16:55 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261214-165522-e2f9efe.db`, health ok): #285, #287 and #288, one batched
