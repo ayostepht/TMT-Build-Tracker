@@ -352,13 +352,31 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
+	/* Same look as the app's form selects (label.field select in app.css). */
 	.ps-sel {
-		max-width: 13rem;
+		justify-self: end;
+		max-width: 16rem;
 		min-width: 0;
+		padding: var(--sp-4) var(--sp-5);
+		border: 1px solid var(--field-line);
+		border-radius: var(--r-md);
+		background: var(--paper);
+		font-size: var(--fs-base);
+		text-overflow: ellipsis;
+	}
+	@media (max-width: 760px) {
+		.ps-set:has(.ps-sel) {
+			grid-template-columns: minmax(0, 1fr);
+			row-gap: var(--sp-3);
+		}
+		.ps-sel {
+			justify-self: stretch;
+			max-width: none;
+		}
 	}
 	@media (pointer: coarse) {
 		.ps-sel {
-			font-size: 16px;
+			min-height: 40px;
 		}
 	}
 	.ps-danger {

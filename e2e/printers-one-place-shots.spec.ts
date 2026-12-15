@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
+import { startMockSpoolman, type MockSpoolman } from '../src/lib/server/spoolman/mock-spoolman';
 import { MockCamera } from '../src/lib/server/printers/mock-camera';
 import { MockSdcp } from '../src/lib/server/printers/mock-sdcp';
 import { clientIp, expect, test } from './fixtures';
@@ -55,6 +56,7 @@ test('printers one place screenshots', async ({ page, browser }) => {
 	cam.frames = [await scratch.screenshot({ type: 'jpeg', quality: 70 })];
 	await scratch.close();
 	await cam.start();
+	const spool: MockSpoolman = await startMockSpoolman();
 	const opened: BrowserContext[] = [];
 	try {
 		// Chapter A: two printers. Chapter B: no printers (the empty states).
@@ -88,6 +90,12 @@ test('printers one place screenshots', async ({ page, browser }) => {
 		const resting = await make('Garage Centauri', sdcp2.port);
 		await page.goto(`${chapterA}/printers`);
 		await page.waitForLoadState('networkidle');
+		// The second printer first prints a file nobody linked to a plate: it ends up under
+		// "Prints not linked to a plate" with its "Link to plate…" control.
+		sdcp2.printing('benchy.gcode', 8);
+		await expect(page.getByTestId('job-list')).toContainText('benchy.gcode', { timeout: 20_000 });
+		idle(sdcp2);
+		await expect(page.getByTestId('other-jobs')).toBeVisible({ timeout: 20_000 });
 		// The second printer prints plate 2 to the end: linked, finished, nobody logged it yet.
 		sdcp2.printing('Plate 2 - Handle Right.gcode', 30);
 		await expect(page.getByTestId('job-list')).toContainText('Plate 2', { timeout: 20_000 });
@@ -121,6 +129,14 @@ test('printers one place screenshots', async ({ page, browser }) => {
 
 		const ownerState = await page.context().storageState();
 		const viewerState = await viewerA.context.storageState();
+
+		const setSpoolman = async (url: string | null) => {
+			const r = await page.request.put('/api/spoolman', {
+				data: { organizationId: org, spoolmanUrl: url },
+				headers: { origin: new URL(page.url()).origin }
+			});
+			expect(r.ok(), await r.text()).toBe(true);
+		};
 
 		const pictures = async (look: Look, scheme: 'light' | 'dark') => {
 			const tag = `${look.label}-${scheme}`;
@@ -156,14 +172,27 @@ test('printers one place screenshots', async ({ page, browser }) => {
 			await expect(o.getByTestId('printer-unlogged')).toBeVisible();
 			await settle(o);
 			await take(o, 'list');
+			// The disclosure of prints nobody linked, opened: its row offers "Link to plate…".
+			await o.getByTestId('other-jobs').locator('summary').click();
+			await expect(o.getByTestId('other-job-list').getByTestId('link-plate')).toBeVisible();
+			// Back to the top so the sticky bars sit where they do on a fresh page in the full-page picture.
+			await o.evaluate(() => {
+				(document.activeElement as HTMLElement | null)?.blur();
+				window.scrollTo(0, 0);
+			});
+			await settle(o);
+			await take(o, 'list-unlinked');
 
 			await o.goto(`${chapterA}/printers#spoolman`);
 			await expect(o.getByTestId('spoolman-sheet')).toBeVisible();
 			await settle(o);
 			await take(o, 'spoolman-sheet', false);
 
+			// Now the chapter has a Spoolman: each printer's settings get a "Spoolman weights" row.
+			await setSpoolman(spool.url.replace(/^https?:\/\//, ''));
 			await o.goto(`${chapterA}/printers/${printing}`);
 			await expect(o.getByTestId('printer-settings')).toBeVisible();
+			await expect(o.getByTestId(`spoolman-printer-${printing}`)).toBeVisible();
 			await expect(o.getByTestId('camera-img')).toBeVisible({ timeout: 20_000 });
 			await settle(o);
 			await take(o, 'printer');
@@ -175,6 +204,7 @@ test('printers one place screenshots', async ({ page, browser }) => {
 			await o.goto(`${chapterA}/printers/${resting}`);
 			await expect(o.getByTestId('printer-settings')).toBeVisible();
 			await settle(o);
+			await expect(o.getByTestId('job-list').getByTestId('link-plate')).toBeVisible();
 			await take(o, 'printer-idle');
 
 			await o.goto(`${chapterA}/printers/new`);
@@ -208,6 +238,8 @@ test('printers one place screenshots', async ({ page, browser }) => {
 			await expect(v.getByTestId('add-printer-viewer')).toBeVisible();
 			await settle(v);
 			await take(v, 'viewer-add');
+			// Back to "not set up" for the next look.
+			await setSpoolman(null);
 		};
 
 		for (const look of LOOKS)
@@ -222,6 +254,7 @@ test('printers one place screenshots', async ({ page, browser }) => {
 		await sdcp1.stop();
 		await sdcp2.stop();
 		await cam.stop();
+		await spool.close();
 	}
 });
 

@@ -152,6 +152,8 @@
 
 <style>
 	.pa-page {
+		/* The chapter layout puts no space under its tab bar; this is what Builds has there. */
+		padding-top: var(--sp-9);
 		display: grid;
 		gap: var(--sp-8);
 		align-content: start;

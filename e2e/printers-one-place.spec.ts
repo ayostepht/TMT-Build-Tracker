@@ -1,6 +1,13 @@
-import type { APIResponse, Page } from '@playwright/test';
+import type { APIResponse, Locator, Page } from '@playwright/test';
 import { expect, newClientContext, test } from './fixtures';
-import { invite, joinViaInvite, ownerWithBuild, signUp, uniqueEmail } from './helpers';
+import {
+	createChapter,
+	invite,
+	joinViaInvite,
+	ownerWithBuild,
+	signUp,
+	uniqueEmail
+} from './helpers';
 import { addManualPrinter, gotoPrinters } from './integrations-helpers';
 
 /**
@@ -101,6 +108,8 @@ test('the add flow: choose a kind, the form, save; the new printer opens and is 
 		'aria-current',
 		'page'
 	);
+	// So does the top navigation's Printers entry.
+	await expect(page.getByTestId('nav-printers')).toHaveAttribute('aria-current', 'page');
 
 	await page.getByTestId('option-manual').click();
 	await expect(page.getByTestId('printer-form')).toBeVisible();
@@ -117,6 +126,7 @@ test('the add flow: choose a kind, the form, save; the new printer opens and is 
 	await expect(page.getByRole('heading', { level: 2, name: 'One-place bench' })).toBeVisible();
 	await expect(page.getByTestId('printer-state')).toHaveText('Not connected');
 	await expect(page.getByTestId('printer-settings')).toBeVisible();
+	await expect(page.getByTestId('nav-printers')).toHaveAttribute('aria-current', 'page');
 
 	// And it is on the list, with a link back to its page.
 	await page.getByTestId('printer-back').click();
@@ -399,6 +409,58 @@ for (const width of [360, 390]) {
 			expect(m.lastRight, `${path || '/'} last tab`).toBeLessThanOrEqual(width);
 			const current = nav.locator('[aria-current="page"]');
 			await expect(current).toHaveText(path.startsWith('/printers') ? 'Printers' : 'Builds');
+		}
+	});
+}
+
+test('the chapter switcher shows the chapter being viewed on the first load of its page', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const { chapterUrl } = await ownerWithBuild(page, 'opl-switch');
+	await page.goto(chapterUrl);
+	const nameA = await page.getByRole('heading', { level: 1 }).first().innerText();
+	// A second chapter becomes the active one.
+	await createChapter(page, `Second ${Date.now().toString(36)}`);
+	const shown = page.locator('select[aria-label="Chapter"] option:checked');
+	await expect(shown).not.toHaveText(nameA);
+
+	// Opening the first chapter's Printers page: the switcher follows the page, not the old session.
+	await gotoPrinters(page, chapterUrl);
+	await expect(shown).toHaveText(nameA);
+});
+
+for (const width of [390, 1440]) {
+	test(`the Printers pages leave the the space under the chapter tabs that Builds has at ${width} px`, async ({
+		page
+	}) => {
+		test.setTimeout(90_000);
+		await page.setViewportSize({ width, height: 900 });
+		const { chapterUrl, buildId } = await ownerWithBuild(page, `opl-gap-${width}`);
+		const org = await orgOf(page, buildId);
+		const id = await makePrinter(page, org, 'Gap printer');
+
+		/** Distance from the tab bar's bottom edge to the top of the first thing in the page. */
+		const gap = async (path: string, first: Locator) => {
+			await page.goto(`${chapterUrl}${path}`);
+			await expect(first).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			const nav = await page.getByRole('navigation', { name: 'Chapter sections' }).boundingBox();
+			const box = await first.boundingBox();
+			return Math.round(box!.y - (nav!.y + nav!.height));
+		};
+		const builds = await gap('', page.getByRole('heading', { level: 2, name: 'Builds' }));
+		const list = await gap(
+			'/printers',
+			page.getByRole('heading', { level: 2, name: 'Printers', exact: true })
+		);
+		const detail = await gap(`/printers/${id}`, page.getByTestId('printer-back'));
+		const add = await gap('/printers/new', page.getByRole('link', { name: /Printers/ }).last());
+		// Builds has 16 px of margin (19 px to its centred heading); the Printers pages must not touch the bar.
+		for (const [name, g] of Object.entries({ list, detail, add })) {
+			expect(g, `${name} gap under the tab bar`).toBeGreaterThanOrEqual(builds - 4);
+			expect(g, `${name} gap under the tab bar`).toBeLessThanOrEqual(builds + 4);
 		}
 	});
 }

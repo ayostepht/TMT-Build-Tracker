@@ -22,10 +22,18 @@
 
 	const showSwitcher = $derived(data.teams.length > 1 || data.invitationCount > 0);
 
+	// On a chapter page the viewed chapter is the active one. The server activates it while loading
+	// the page, after this layout's own load read the session, so `data.activeTeamId` can still be
+	// the previous chapter on the first visit.
+	const shownTeamId = $derived.by(() => {
+		const viewed = (page.data as { team?: { id?: string } }).team?.id;
+		return viewed && data.teams.some((t) => t.id === viewed) ? viewed : (data.activeTeamId ?? '');
+	});
+
 	async function switchTeam(e: Event & { currentTarget: HTMLSelectElement }) {
 		const value = e.currentTarget.value;
 		if (value === '__create' || value === '__invites') {
-			e.currentTarget.value = data.activeTeamId ?? '';
+			e.currentTarget.value = shownTeamId;
 			await goto(resolve('/(app)/onboarding'));
 			return;
 		}
@@ -72,7 +80,7 @@
 	);
 	const workspace = $derived(
 		data.teams.find((t) => t.id === buildOrg) ??
-			data.teams.find((t) => t.id === data.activeTeamId) ??
+			data.teams.find((t) => t.id === shownTeamId) ??
 			data.teams[0] ??
 			null
 	);
@@ -183,7 +191,7 @@
 			{#if showSwitcher}
 				<label class="chapter">
 					<span class="sr-only">Chapter</span>
-					<select value={data.activeTeamId ?? ''} onchange={switchTeam} aria-label="Chapter">
+					<select value={shownTeamId} onchange={switchTeam} aria-label="Chapter">
 						{#each data.teams as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
 						<option value="__create">Create a chapter…</option>
 						{#if data.invitationCount > 0}
@@ -290,7 +298,10 @@
 						class="navlink"
 						href={printersHref}
 						data-testid="nav-printers"
-						aria-current={page.url.pathname === printersHref ? 'page' : undefined}
+						aria-current={page.url.pathname === printersHref ||
+						page.url.pathname.startsWith(printersHref + '/')
+							? 'page'
+							: undefined}
 						>Printers{#if printingCount}<span class="live" data-testid="nav-printing"
 								><span class="live-dot" aria-hidden="true"></span><span class="live-n"
 									>{printingCount}</span
