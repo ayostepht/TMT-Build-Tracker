@@ -71,6 +71,11 @@
 				<label class="field"
 					>Email<input type="email" bind:value={email} required autocomplete="email" /></label
 				>
+				{#if data.invitedEmailHint}
+					<p class="muted" data-testid="invite-email-hint">
+						Use the address that was invited: {data.invitedEmailHint}
+					</p>
+				{/if}
 				<label class="field"
 					>Password (8+ characters)<input
 						type="password"
