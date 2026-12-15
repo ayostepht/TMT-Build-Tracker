@@ -6,6 +6,19 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ## [Unreleased]
 
+### Changed
+
+- **Option notes are visible.** In setup and Design → Options, the note under each option (for example that it needs a big enough printer bed) is shown under its name instead of behind an "i".
+- **Members page.** The role menu is a full-size control that says "Role changed" when it saves, roles read Owner, Editor and Viewer (also on the invite page), you no longer see "Remove" on your own row, and members who can't invite see who can.
+- Build phases read as words (Design, Plates, Printing, Assembly, Handoff, Handed off) in the build header, the build lists and Settings.
+
+### Fixed
+
+- Save, Delete and Move buttons in build and draft Settings can't be pressed twice while they work, and confirm dialogs for deleting or removing use the red button.
+- The Overview shows the deliver-by date and how many parts have no weight, and moving a build to a chapter says before you confirm that its members can see and work on it.
+- Viewers no longer see a "setup steps" button that leads nowhere, and members who can't delete a build are told that only an owner can.
+- Finish says "Ready to assemble" only once every part is printed, and the "Start from a design" menu in setup fits on a phone.
+
 ## [0.12.1] - 2026-12-15
 
 **Upgrading:** back up your `/data` folder first, as for any update. This release has no database migrations, so nothing in your data changes, and going back to 0.12.0 is possible without restoring the backup. See [Backup and upgrade](docs/guides/backup-and-upgrade.md).
