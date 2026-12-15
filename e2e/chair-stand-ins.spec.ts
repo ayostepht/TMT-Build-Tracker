@@ -1,7 +1,8 @@
 import Database from 'better-sqlite3';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { createBuild, createChapter, signUp, uniqueEmail } from './helpers';
+import { makeProjectThreeMf } from '../src/lib/server/threemf/fixtures';
+import { createBuild, createChapter, signUp, TUNED_LAYOUT, uniqueEmail } from './helpers';
 
 // Stand-in parts in the 3D chair (display only). A variant option whose part has no 3D model (the
 // foaming bucket seat, instead of the two cushions) draws the replaced parts' shapes in place, in the
@@ -15,7 +16,18 @@ const DB = 'data/e2e/tmt.db';
 const TABLES = ['template_models', 'template_part_placements'] as const;
 // Cushions (replaced by the bucket seat), the headrest parts (a group with a "none" option) and one part
 // no option touches. Not in the model: bucket-seat.
-const SLUGS = ['cushion-top', 'cushion-base', 'headrest-mount', 'soft-headrest', 'seat-center'];
+// The push handle parts (replaced by a custom one-piece handle in the custom-piece cases) and the grip
+// the custom piece does not replace come last, so the other cases' layout is unchanged.
+const PUSH = ['push-top', 'push-bottom', 'push-brace', 'push-pin'];
+const SLUGS = [
+	'cushion-top',
+	'cushion-base',
+	'headrest-mount',
+	'soft-headrest',
+	'seat-center',
+	...PUSH,
+	'push-grip'
+];
 const snapshot: Record<string, unknown[]> = {};
 let templateId = '';
 
@@ -79,9 +91,18 @@ function boxGlb(names: string[]): Buffer {
 	return Buffer.concat([head, ch(j.length, 'JSON'), j, ch(b.length, 'BIN\0'), b]);
 }
 const GLB = boxGlb(SLUGS);
+// The same model with a box for the bucket seat as well (appended, so the layout of the others is
+// unchanged): the replacing part has a 3D model of its own.
+const SLUGS_SEAT = [...SLUGS, 'bucket-seat'];
+const GLB_SEAT = boxGlb(SLUGS_SEAT);
 
-/** Gives the build's template a synthetic 3D model (once per run); boxes sit 160 mm apart along x. */
-function seedModel(buildId: string) {
+/**
+ * Gives the build's template a synthetic 3D model; boxes sit 160 mm apart along x. The template's own
+ * rows are snapshotted once per run; a later call swaps the model (specs run one at a time), and the
+ * default is the model without a bucket seat. The model version carries the part count, so the two
+ * models never share a version (the URL carries it).
+ */
+function seedModel(buildId: string, slugs: string[] = SLUGS, glb: Buffer = GLB) {
 	const db = new Database(DB);
 	try {
 		const id = (
@@ -89,15 +110,23 @@ function seedModel(buildId: string) {
 				id: string;
 			}
 		).id;
-		if (templateId) return;
-		templateId = id;
-		for (const t of TABLES)
-			snapshot[t] = db.prepare(`select * from ${t} where template_id = ?`).all(id);
+		if (!templateId) {
+			templateId = id;
+			for (const t of TABLES)
+				snapshot[t] = db.prepare(`select * from ${t} where template_id = ?`).all(id);
+		}
 		for (const t of TABLES) db.prepare(`delete from ${t} where template_id = ?`).run(id);
 		db.prepare(
 			'insert into template_models (template_id, glb_path, version, size, slugs, source_note) values (?,?,?,?,?,?)'
-		).run(id, 'e2e-synthetic.glb', 'e2e-standin', GLB.length, JSON.stringify(SLUGS), 'e2e');
-		SLUGS.forEach((slug, i) => {
+		).run(
+			id,
+			'e2e-synthetic.glb',
+			`e2e-standin-${slugs.length}`,
+			glb.length,
+			JSON.stringify(slugs),
+			'e2e'
+		);
+		slugs.forEach((slug, i) => {
 			const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (i - 2) * 160, 0, 0, 1];
 			db.prepare(
 				'insert into template_part_placements (template_id, slug, matrix, instances, placed) values (?,?,?,?,1)'
@@ -169,16 +198,18 @@ const meshOf = (page: Page, part: string) =>
 	}, part);
 
 /** A fresh owner and build, with the synthetic model, opened on the Design tab with the model loaded. */
-async function openDesign(page: Page, label: string) {
+async function openDesign(page: Page, label: string, withSeatModel = false) {
+	const glb = withSeatModel ? GLB_SEAT : GLB;
 	await page
 		.context()
 		.route('**/api/templates/*/model.glb*', (route) =>
-			route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: GLB })
+			route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: glb })
 		);
 	await signUp(page, 'Olive Owner', uniqueEmail(label));
 	await createChapter(page, `Standin ${label} ${Date.now().toString(36)}`);
 	const buildId = await createBuild(page, 'Stand-in chair');
-	seedModel(buildId);
+	if (withSeatModel) seedModel(buildId, SLUGS_SEAT, GLB_SEAT);
+	else seedModel(buildId);
 	await page.goto(`/builds/${buildId}/design`);
 	await page.waitForLoadState('networkidle');
 	await expect(page.locator('canvas').first()).toBeVisible();
@@ -215,30 +246,122 @@ async function swatchHex(page: Page, slug: string) {
 
 /**
  * A real pointer tap on the middle of a rendered mesh: the mesh's box centre is projected to the screen
- * with the scene's own camera (three.js maths on the scene's objects) and the mouse clicks there.
+ * with the scene's own camera (three.js maths on the scene's objects) and the mouse clicks there. The
+ * camera eases for ~380 ms after a part is selected or deselected (and the canvas resizes when the sheet
+ * opens or closes), so the point is read every animation frame and the click waits until it has not
+ * moved for several consecutive frames; a click on a point projected mid-motion would hit another part
+ * or empty space.
  */
 async function tapMesh(page: Page, part: string) {
-	const at = await page.evaluate((slug) => {
-		type V3 = {
-			applyMatrix4(m: unknown): V3;
-			project(c: unknown): { x: number; y: number };
-		};
-		type Geo = { boundingBox: { getCenter(v: V3): V3 } | null; computeBoundingBox(): void };
-		const s = (document.querySelector('.chair-viewer') as unknown as Host).__scene as unknown as {
-			canvas: HTMLCanvasElement;
-			camera: { position: { clone(): V3 & { set(...n: number[]): V3 } } };
-			instances: Map<string, { meshes: { geometry: Geo; matrixWorld: unknown }[] }[]>;
-		};
-		const mesh = s.instances.get(slug)![0].meshes[0];
-		if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-		const centre = s.camera.position.clone().set(0, 0, 0);
-		mesh.geometry.boundingBox!.getCenter(centre);
-		centre.applyMatrix4(mesh.matrixWorld);
-		const n = centre.project(s.camera);
-		const r = s.canvas.getBoundingClientRect();
-		return { x: r.left + ((n.x + 1) / 2) * r.width, y: r.top + ((1 - n.y) / 2) * r.height };
-	}, part);
+	const at = await page.evaluate(
+		(slug) =>
+			new Promise<{ x: number; y: number }>((resolve, reject) => {
+				type V3 = {
+					applyMatrix4(m: unknown): V3;
+					project(c: unknown): { x: number; y: number };
+				};
+				type Geo = { boundingBox: { getCenter(v: V3): V3 } | null; computeBoundingBox(): void };
+				const s = (document.querySelector('.chair-viewer') as unknown as Host)
+					.__scene as unknown as {
+					canvas: HTMLCanvasElement;
+					camera: { position: { clone(): V3 & { set(...n: number[]): V3 } } };
+					instances: Map<string, { meshes: { geometry: Geo; matrixWorld: unknown }[] }[]>;
+				};
+				const project = () => {
+					const mesh = s.instances.get(slug)![0].meshes[0];
+					if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+					const centre = s.camera.position.clone().set(0, 0, 0);
+					mesh.geometry.boundingBox!.getCenter(centre);
+					centre.applyMatrix4(mesh.matrixWorld);
+					const n = centre.project(s.camera);
+					const r = s.canvas.getBoundingClientRect();
+					return {
+						x: r.left + ((n.x + 1) / 2) * r.width,
+						y: r.top + ((1 - n.y) / 2) * r.height
+					};
+				};
+				const started = performance.now();
+				let last = project();
+				let still = 0;
+				const step = () => {
+					const now = project();
+					still =
+						Math.abs(now.x - last.x) < 0.01 && Math.abs(now.y - last.y) < 0.01 ? still + 1 : 0;
+					last = now;
+					if (still >= 8) resolve(now);
+					else if (performance.now() - started > 8000)
+						reject(new Error('the camera never settled'));
+					else requestAnimationFrame(step);
+				};
+				requestAnimationFrame(step);
+			}),
+		part
+	);
 	await page.mouse.click(at.x, at.y);
+}
+
+const CUSHIONS = [
+	['cushion-base', 'bucket-seat'],
+	['cushion-top', 'bucket-seat']
+];
+
+/**
+ * The bucket seat has a 3D model of its own (the model includes a box for it) and its option is chosen.
+ * While it prints it is drawn as itself and nothing stands in; set to Not printing, the replaced cushion
+ * shapes are drawn for it in its colour, a tap on them selects it, and its own box stays hidden; bringing
+ * it back restores the first state.
+ */
+async function checkSeatWithModel(page: Page) {
+	await chooseSeat(page, /Foaming TPU bucket seat/);
+	await expect
+		.poll(async () => (await meshOf(page, 'bucket-seat'))?.visible, {
+			message: 'the bucket seat is drawn as itself'
+		})
+		.toBe(true);
+	expect(await standIns(page)).toEqual([]);
+	expect(await meshOf(page, 'bucket-seat')).toMatchObject({ slug: 'bucket-seat', visible: true });
+	for (const s of ['cushion-top', 'cushion-base'])
+		expect(await meshOf(page, s), `${s} is hidden while the seat prints`).toMatchObject({
+			slug: s,
+			visible: false
+		});
+	const ownColor = (await meshOf(page, 'bucket-seat'))!.color;
+
+	// Not printing: the cushion shapes stand in, the seat's own box is hidden.
+	await (await partRow(page, 'bucket-seat')).click();
+	const sheet = page.getByTestId('part-sheet');
+	await sheet.getByTestId('part-not-printing').click();
+	await expect(sheet.getByTestId('part-bring-back')).toBeVisible();
+	await expect.poll(() => standIns(page)).toEqual(CUSHIONS);
+	const hex = await swatchHex(page, 'bucket-seat');
+	expect(hex).toBe(ownColor);
+	for (const s of ['cushion-top', 'cushion-base'])
+		expect(await meshOf(page, s), `${s} is drawn for the bucket seat`).toMatchObject({
+			slug: 'bucket-seat',
+			visible: true,
+			color: hex
+		});
+	expect(await meshOf(page, 'bucket-seat')).toMatchObject({ visible: false });
+	await expect(sheet.getByTestId('part-borrowed')).toHaveText(
+		'Preview uses the shape of Cushion Top, Cushion Base'
+	);
+
+	// A real tap on a replaced shape selects the bucket seat.
+	await page.keyboard.press('Escape');
+	await expect(sheet).toBeHidden();
+	await tapMesh(page, 'cushion-base');
+	await expect(sheet).toBeVisible();
+	await expect(sheet).toContainText('Foaming TPU Bucket Seat');
+	await expect(sheet.getByTestId('part-borrowed')).toHaveText(
+		'Preview uses the shape of Cushion Top, Cushion Base'
+	);
+
+	// Bring back: the seat is drawn as itself again and the stand-ins go.
+	await sheet.getByTestId('part-bring-back').click();
+	await expect.poll(() => standIns(page)).toEqual([]);
+	await expect.poll(async () => (await meshOf(page, 'bucket-seat'))?.visible).toBe(true);
+	for (const s of ['cushion-top', 'cushion-base'])
+		expect(await meshOf(page, s)).toMatchObject({ slug: s, visible: false });
 }
 
 test.describe('stand-in parts, desktop', () => {
@@ -385,6 +508,13 @@ test.describe('stand-in parts, desktop', () => {
 			visible: true
 		});
 	});
+
+	test('bucket seat with a model of its own: drawn as itself while printing, stands in when not printing', async ({
+		page
+	}) => {
+		await openDesign(page, 'si-model', true);
+		await checkSeatWithModel(page);
+	});
 });
 
 test.describe('stand-in parts, phone', () => {
@@ -423,4 +553,217 @@ test.describe('stand-in parts, phone', () => {
 			expect(m.right).toBeLessThanOrEqual(m.vw);
 		});
 	}
+});
+
+/* ---- custom pieces: a custom part has no 3D model, so the kit parts it replaces (marked Not printing)
+ * keep their shapes in the chair, in the custom part's colour. Before the fix those shapes vanished
+ * (standIns empty, meshes hidden). */
+
+interface CustomView {
+	skipped: { slug: string }[];
+	filaments: { key: string; hex: string }[];
+	parts: { slug: string; name: string; role: string; custom?: unknown }[];
+	customPieces: { id: string; name: string; parts: string[]; replaces: string[] }[];
+}
+const viewOf = async (page: Page, id: string) =>
+	(await (await page.request.get(`/api/builds/${id}/view`)).json()) as CustomView;
+
+/** sRGB hex of the custom part's filament, from the build view. */
+async function customHex(page: Page, id: string) {
+	const v = await viewOf(page, id);
+	const role = v.parts.find((p) => p.custom)!.role;
+	return v.filaments
+		.find((f) => f.key === role)!
+		.hex.replace('#', '')
+		.toLowerCase();
+}
+
+/** Files tab: add a custom piece called `name` that replaces the kit parts `replaces` (slugs). */
+async function addCustomPiece(page: Page, id: string, name: string, replaces: string[]) {
+	await page.goto(`/builds/${id}/files`);
+	await page.waitForLoadState('networkidle');
+	await page.getByTestId('add-custom-part').click();
+	const dlg = page.getByTestId('custom-dialog');
+	await expect(dlg).toBeVisible();
+	await dlg.getByTestId('custom-3mf-file').setInputFiles({
+		name: 'beta handle.3mf',
+		mimeType: 'model/3mf',
+		buffer: Buffer.from(
+			makeProjectThreeMf({ plates: [{ name: 'BETA HANDLE', objects: [{ name: 'Beta handle' }] }] })
+		)
+	});
+	await expect(dlg.getByTestId('custom-name')).toBeVisible();
+	await dlg.getByTestId('custom-name').fill(name);
+	const selects = dlg.locator(
+		'select[aria-label^="Build color for"], select[aria-label="Color of the part"]'
+	);
+	for (let i = 0; i < (await selects.count()); i++)
+		if (!(await selects.nth(i).inputValue())) await selects.nth(i).selectOption({ index: 2 });
+	if (replaces.length) {
+		// Open the "Replaces kit parts" list once, then tick every part: it stays open between ticks.
+		await dlg.getByTestId('custom-replaces').locator('summary').click();
+		for (const slug of replaces)
+			await dlg.locator(`[data-testid="custom-replace-part"][data-slug="${slug}"]`).check();
+	}
+	await dlg.getByTestId('custom-add').click();
+	await expect(dlg).toBeHidden();
+	await expect(page.getByRole('status').filter({ hasText: `Added "${name}"` })).toBeVisible();
+}
+
+async function backToDesign(page: Page, id: string) {
+	await page.goto(`/builds/${id}/design`);
+	await page.waitForLoadState('networkidle');
+	await expect.poll(() => sceneLoaded(page)).toBe(true);
+}
+
+test.describe('stand-in parts for a custom piece, desktop', () => {
+	test.use({ viewport: { width: 1440, height: 900 } });
+
+	test('a custom piece replacing the push handle: its shapes stay in the chair, in its colour', async ({
+		page
+	}) => {
+		const id = await openDesign(page, 'si-custom');
+		const before = Object.fromEntries(
+			await Promise.all(PUSH.map(async (s) => [s, (await meshOf(page, s))!.color] as const))
+		);
+		const grip = (await meshOf(page, 'push-grip'))!;
+		await addCustomPiece(page, id, 'Beta one piece handle', PUSH);
+		const piece = (await viewOf(page, id)).customPieces[0];
+		expect(piece.replaces.sort()).toEqual([...PUSH].sort());
+		const slug = piece.parts[0];
+		await backToDesign(page, id);
+
+		// Each replaced part stands in for the custom part: drawn, in the custom part's colour.
+		await expect
+			.poll(() => standIns(page))
+			.toEqual(PUSH.map((s) => [s, slug]).sort((a, b) => a[0].localeCompare(b[0])));
+		const hex = await customHex(page, id);
+		for (const s of PUSH) {
+			expect(await meshOf(page, s), `${s} is drawn for the custom part`).toMatchObject({
+				slug,
+				visible: true,
+				color: hex
+			});
+			expect(hex, `${s} no longer has its old colour`).not.toBe(before[s]);
+		}
+		// The grip is not replaced: it keeps its own slug and colour.
+		expect(await meshOf(page, 'push-grip')).toEqual(grip);
+
+		// A tap on a borrowed shape opens a reduced sheet for the custom part.
+		await tapMesh(page, 'push-pin');
+		const sheet = page.getByTestId('part-sheet');
+		await expect(sheet).toBeVisible();
+		await expect(sheet).toContainText('Beta one piece handle');
+		await expect(sheet.getByTestId('part-borrowed')).toContainText('Preview uses the shape of');
+		await expect(sheet.getByTestId('part-borrowed')).toContainText('Push Handle Pin');
+		await expect(sheet.getByTestId('part-custom')).toBeVisible();
+		await expect(sheet.getByRole('group', { name: 'Move to a slot' })).toHaveCount(0);
+		await sheet.getByRole('button', { name: 'Show custom parts' }).click();
+		await expect(page.getByTestId('design-custom-parts')).toBeVisible();
+	});
+
+	test('bringing a replaced part back draws it as itself; removing the piece restores the rest', async ({
+		page
+	}) => {
+		const id = await openDesign(page, 'si-custom-back');
+		await addCustomPiece(page, id, 'Beta one piece handle', PUSH);
+		await backToDesign(page, id);
+		await expect.poll(async () => (await standIns(page)).length).toBe(4);
+
+		// Un-skip one replaced part: it is drawn as itself and leaves the stand-in map.
+		await expect((await partRow(page, 'push-pin')).getByTestId('part-row-skipped')).toBeVisible();
+		await (await partRow(page, 'push-pin')).click();
+		await page.getByTestId('part-sheet').getByTestId('part-bring-back').click();
+		await page.keyboard.press('Escape');
+		await expect
+			.poll(async () => (await standIns(page)).map((e) => e[0]))
+			.toEqual(['push-bottom', 'push-brace', 'push-top']);
+		expect(await meshOf(page, 'push-pin')).toMatchObject({ slug: 'push-pin', visible: true });
+		expect(await meshOf(page, 'push-top')).toMatchObject({ visible: true });
+		expect((await meshOf(page, 'push-top'))!.slug).not.toBe('push-top');
+
+		// Removing the custom piece, restoring the parts: nothing stands in, all drawn as themselves.
+		await page.goto(`/builds/${id}/files`);
+		await page.waitForLoadState('networkidle');
+		await page.getByTestId('custom-remove').click();
+		const dlg = page.getByTestId('custom-remove-dialog');
+		await expect(dlg.getByTestId('custom-restore')).toBeChecked();
+		await dlg.getByTestId('custom-remove-confirm').click();
+		await expect(dlg).toBeHidden();
+		await backToDesign(page, id);
+		await expect.poll(() => standIns(page)).toEqual([]);
+		for (const s of PUSH)
+			expect(await meshOf(page, s), `${s} is drawn as itself`).toMatchObject({
+				slug: s,
+				visible: true
+			});
+	});
+
+	test('a custom piece that replaces nothing leaves the chair as it was', async ({ page }) => {
+		const id = await openDesign(page, 'si-custom-none');
+		const before = await Promise.all(SLUGS.map((s) => meshOf(page, s)));
+		await addCustomPiece(page, id, 'Cup holder', []);
+		await backToDesign(page, id);
+		expect(await standIns(page)).toEqual([]);
+		expect(await Promise.all(SLUGS.map((s) => meshOf(page, s)))).toEqual(before);
+		// The custom part itself is listed on the Parts tab; nothing new is drawn for it.
+		await page.getByRole('tab', { name: 'Parts', exact: true }).click();
+		await expect(page.getByTestId('design-custom-parts')).toContainText('Cup holder');
+	});
+
+	test('Studio draft: a custom piece replacing the push handle keeps its shapes in the chair', async ({
+		page
+	}) => {
+		await page
+			.context()
+			.route('**/api/templates/*/model.glb*', (route) =>
+				route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: GLB })
+			);
+		await signUp(page, 'Dana Draft', uniqueEmail('si-draft'));
+		await page.goto('/studio');
+		await page.waitForLoadState('networkidle');
+		await page.getByTestId('new-draft').click();
+		await page.getByTestId('create-draft').click();
+		await expect(page).toHaveURL(/\/builds\/[^/]+\/design/);
+		const id = new URL(page.url()).pathname.split('/')[2];
+		seedModel(id);
+		await page.goto(`/builds/${id}/files`);
+		await page.waitForLoadState('networkidle');
+		await page.getByTestId('plate-layout').selectOption({ label: TUNED_LAYOUT });
+		await expect(page.getByTestId('layout-name')).toContainText("MakeGood's");
+		await addCustomPiece(page, id, 'Beta one piece handle', PUSH);
+		const slug = (await viewOf(page, id)).customPieces[0].parts[0];
+		await backToDesign(page, id);
+		await expect.poll(async () => (await standIns(page)).length).toBe(4);
+		const hex = await customHex(page, id);
+		for (const s of PUSH)
+			expect(await meshOf(page, s), `${s} is drawn for the custom part`).toMatchObject({
+				slug,
+				visible: true,
+				color: hex
+			});
+		await tapMesh(page, 'push-top');
+		await expect(page.getByTestId('part-sheet')).toContainText('Beta one piece handle');
+		await expect(page.getByTestId('part-sheet').getByTestId('part-custom')).toBeVisible();
+	});
+
+	test('Studio draft: a bucket seat with a model of its own stands in when not printing', async ({
+		page
+	}) => {
+		await page
+			.context()
+			.route('**/api/templates/*/model.glb*', (route) =>
+				route.fulfill({ status: 200, contentType: 'model/gltf-binary', body: GLB_SEAT })
+			);
+		await signUp(page, 'Dana Draft', uniqueEmail('si-draft-seat'));
+		await page.goto('/studio');
+		await page.waitForLoadState('networkidle');
+		await page.getByTestId('new-draft').click();
+		await page.getByTestId('create-draft').click();
+		await expect(page).toHaveURL(/\/builds\/[^/]+\/design/);
+		const id = new URL(page.url()).pathname.split('/')[2];
+		seedModel(id, SLUGS_SEAT, GLB_SEAT);
+		await backToDesign(page, id);
+		await checkSeatWithModel(page);
+	});
 });

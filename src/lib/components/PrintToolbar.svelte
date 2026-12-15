@@ -274,5 +274,13 @@
 			width: 44px;
 			min-height: 44px;
 		}
+		/* The Filter sheet has room: real 44 px height for chips, toggles and selects (not a hit
+		   band), so wrapped chip rows keep their gap and hit areas never overlap. The inline
+		   toolbar has no chips or toggles of its own, and fine pointers keep the compact sizes. */
+		.ptb-body .ptb-chips .ds-badge,
+		.ptb-body .ptb-tog,
+		.ptb-body .ptb-tog select {
+			min-height: 44px;
+		}
 	}
 </style>
