@@ -423,6 +423,18 @@ create|prelink`, plus `spoolmanSpoolId`/`archived` extras on `filament.stock.add
   a refresh landing mid-edit. The e2e server runs from its own copy of the build at
   `data/e2e/app` (#241, `playwright.config.ts`).
 
+**Client API and filament on hand (2026-12-15).** Client calls live in
+`src/lib/client/api/<area>.ts` behind the barrel `src/lib/client/api.ts`: `core.ts` holds
+`ApiError`, `call`, `callRaw` and the URL helpers, `upload.ts` holds `sendRaw` (XHR, for
+upload progress) and `uploadFile`; shared helpers stay private to the folder. Filament
+slots start with `spools: 0`; `filamentStats` treats 0 as "no spools entered" (short by
+what is left to print) and a Not on hand colour as never short. A plate waiting for a
+reprint is planned first among automatic plates (`reprintAt`, `REPRINT_UNKNOWN_AT` in
+`domain/planner.ts`); `plannedRanks` / `livePlannedRanks` set `Plate.plannedRank`, which
+`landing/next-up.ts` and the Print tab read. Clock times in the Plan, the Now card and the
+unlogged-print notice go through `clockTime` in `domain/format.ts`
+(`PlannerPrinter.locale`, `pinLocale()` in `plan-view.ts` for tests).
+
 ## Plates and 3MF (`plates-3mf`)
 
 - **Plate replacement guard** (#56): `guardPlateReplace` (`builds/plates.ts`) runs before
@@ -904,6 +916,10 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   characters), subscribes only to its temperature and resets the choice on a refusal or
   reconnect.
 
+**Job labels (2026-12-15).** `JOB_STATUS_LABEL` in `src/lib/printers/status.ts` is the
+maker-facing word for a job state; the Printers page shows job times relative, with the
+full date on hover.
+
 ## Design studio (`design-studio-ui`)
 
 - **Design refresh shared primitives** (#261, `src/app.css`): `.ds-seg` is the quiet
@@ -1051,6 +1067,14 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   `.seg`, `.chip`, `.tile`… are deprecated, still in use outside the design screens).
   `domain/design-tokens.test.ts` fails when a text token drops below 4.5:1 or the two dark
   blocks differ. A theme toggle would only set `data-theme` on `<html>`.
+
+**Camera and prompts (2026-12-15).** `ChairViewer`'s model-load effect depends on the
+model URLs only (two `$derived` values), so an identical model from the server is not
+reloaded; the scene refits when the drawn parts change only while the camera is untouched
+(`reframe()` from `setHidden` / `setStandIns`, `userMoved`), and "Reset view" frames the
+whole chair. `SpoolSuggestion.svelte` (SlotPanel, FilamentTiles, build Settings) offers
+the kit's recommended spools; `SpoolmanConnectLine.svelte` is the single no-Spoolman
+prompt per list. Option cards show their description as visible text.
 
 ## Filaments (`filaments-catalog`)
 
@@ -1315,6 +1339,10 @@ mock-spoolman}.ts`. `syncRunDeduction` runs per role under `withSpoolmanLock` (i
   Builds menu; the team page keeps finished builds in a collapsed "Finished (n)" group and
   "All builds" lists them after the active ones. The Help page has sections for a part on
   several plates, the tires question and a plate's number of prints.
+
+**Labels (2026-12-15).** Phase labels come from `src/lib/domain/phase-labels.ts` and role
+labels from `src/lib/domain/role-labels.ts`; Studio drafts carry `canEdit` from the user's
+workspace role.
 
 ## Release and deployment (`release-pwa`)
 

@@ -7,6 +7,14 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r108** (published `edge` da47bab, digest `sha256:9d18a8aee74e…5a90fd1363`, 2026-12-15 12:40 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261215-124050-da47bab.db`, health ok): one batched deploy of #298
+  (edition drift report), #299 (client API split), #300 (option notes, Members page, phase
+  labels, busy buttons), #301 (Printers wording, one clock format, one Spoolman prompt,
+  Studio drafts for viewers), #303 (e2e screenshots opt-in, changelog union merge) and #304
+  (new builds start with no filament on hand; a failed print's reprint is planned first).
+  Not checked by the maintainer yet.
 - **r107** (published `edge` bc9f85f, digest `sha256:88603be36114…82937fccbeb3`, 2026-12-15 05:43 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261215-054333-bc9f85f.db`, health ok, version 0.12.1): the 0.12.1 release
