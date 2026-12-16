@@ -867,7 +867,13 @@ export function buildJobs(db: Db, buildId: string, orgId: string): PrinterJobVie
 		.where(
 			or(
 				and(eq(printerJobs.buildId, buildId), or(active, isNull(printerJobs.runId))),
-				and(isNull(printerJobs.buildId), active, eq(printers.organizationId, orgId))
+				// An unlinked print on a printer nobody monitors is not offered for linking.
+				and(
+					isNull(printerJobs.buildId),
+					active,
+					eq(printers.organizationId, orgId),
+					eq(printers.enabled, true)
+				)
 			)
 		)
 		.orderBy(desc(printerJobs.startedAt))

@@ -46,6 +46,8 @@ export class Supervisor {
 		this.disconnect(printerId);
 		const row = this.db.select().from(printers).where(eq(printers.id, printerId)).get();
 		if (row?.enabled) this.connect(printerId);
+		// Other members' pages reload the printer (a stopped one drops its live values at once).
+		if (row) emitPrinterEvent(row.organizationId, { type: 'config', printerId });
 	}
 
 	private connect(printerId: string): void {

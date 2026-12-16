@@ -1071,6 +1071,79 @@ test('Printers page: a running unlinked job can be linked there; Stop monitoring
 	await expect(page.getByRole('button', { name: 'Stop monitoring' })).toBeVisible();
 });
 
+test('stopped monitoring shows nothing live: not in Now printing, no readings on the card or page, still so after a reload; resume brings them back', async ({
+	page
+}) => {
+	test.setTimeout(150_000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	const { chapterUrl, buildId } = await ownerWithBuild(page, 'stoplive');
+	const org = (
+		(await (await page.request.get(`/api/builds/${buildId}/printer-jobs`)).json()) as {
+			organizationId: string;
+		}
+	).organizationId;
+	const created = await page.request.post('/api/printers', {
+		data: {
+			organizationId: org,
+			name: 'Stop Centauri',
+			kind: 'elegoo-sdcp',
+			host: '127.0.0.1',
+			port: mock.port,
+			secrets: { mainboardId: 'ABCDEF' }
+		}
+	});
+	expect(created.ok()).toBe(true);
+	const printerId = ((await created.json()) as { printer: { id: string } }).printer.id;
+	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
+	await page.goto(`/builds/${buildId}`);
+	await page.waitForLoadState('networkidle');
+	mock.printing('stopcase.gcode', 6);
+	await expect(page.getByTestId('unlinked-job')).toContainText('Stop Centauri', {
+		timeout: 20_000
+	});
+
+	// Stop monitoring from the printer's page; the open build page drops the print at once.
+	const stop = await page.request.patch(`/api/printers/${printerId}`, { data: { enabled: false } });
+	expect(stop.ok()).toBe(true);
+	await expect(page.getByTestId('unlinked-job')).toHaveCount(0, { timeout: 15_000 });
+	await shot(page, 'shots-stopped-live/overview-390.png');
+
+	await gotoPrinters(page, chapterUrl);
+	const card = page.getByTestId('printer-card');
+	await expect(card.getByTestId('printer-state')).toHaveText('Monitoring stopped');
+	for (const id of ['printer-file', 'printer-progress', 'printer-nozzle', 'printer-left'])
+		await expect(card.getByTestId(id)).toHaveCount(0);
+	await expect(card).not.toContainText('elapsed');
+	await shot(page, 'shots-stopped-live/list-390.png');
+
+	await gotoPrinterPage(page, chapterUrl, 'Stop Centauri');
+	await expect(page.getByTestId('printer-stopped')).toBeVisible();
+	for (const id of ['printer-file', 'printer-progress', 'printer-nozzle'])
+		await expect(page.getByTestId(id)).toHaveCount(0);
+	// The print that was running reads as unwatched, not as a live "Printing".
+	await expect(page.getByTestId('job-unwatched')).toHaveText(/^Monitoring stopped at \d+%$/);
+	await expect(page.getByTestId('job-list')).not.toContainText('Printing');
+	await shot(page, 'shots-stopped-live/printer-page-390.png');
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await shot(page, 'shots-stopped-live/printer-page-1440.png');
+	await page.setViewportSize({ width: 390, height: 844 });
+
+	// Still so after a reload (the server sends no reading for a stopped printer).
+	await page.reload();
+	await expect(page.getByTestId('printer-stopped')).toBeVisible();
+	await expect(page.getByTestId('printer-progress')).toHaveCount(0);
+	const api = (await (await page.request.get(`/api/printers?org=${org}`)).json()) as {
+		printers: { id: string; status: unknown }[];
+	};
+	expect(api.printers.find((p) => p.id === printerId)?.status).toBeNull();
+
+	// Resume: live values come back.
+	await page.getByRole('button', { name: 'Resume monitoring' }).click();
+	await expect(page.getByTestId('printer-file')).toHaveText('stopcase.gcode', { timeout: 20_000 });
+	await expect(page.getByTestId('printer-progress')).toBeVisible();
+	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
+});
+
 test('status badge: Printing asks where (printer links, "Not on a connected printer" does not), part badge too; no printers, no dialog', async ({
 	page
 }) => {
