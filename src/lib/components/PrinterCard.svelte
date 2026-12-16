@@ -89,7 +89,8 @@
 
 	const scheduleText = $derived(summarizeSchedule(printer.planner?.schedule));
 
-	const s = $derived(status === undefined ? printer.status : status);
+	/** A printer nobody monitors shows no reading, not even a snapshot passed in. */
+	const s = $derived(printer.enabled ? (status === undefined ? printer.status : status) : null);
 	/** A printer that is not connected: never contacted, so never "offline". */
 	const manual = $derived(printer.kind === 'manual');
 	const state = $derived(printerState(printer, s));
@@ -189,7 +190,7 @@
 				</div>
 			{/if}
 		{/if}
-		{#if !s && printer.lastSeenAt && !compact}<p class="msg">
+		{#if !s && printer.enabled && printer.lastSeenAt && !compact}<p class="msg">
 				Last seen {ago(printer.lastSeenAt)}
 			</p>{/if}
 	</div>

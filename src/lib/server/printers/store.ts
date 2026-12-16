@@ -72,8 +72,10 @@ export function toPublic(
 		enabled: r.enabled,
 		cameraEnabled: r.cameraEnabled,
 		cameraUrl: editor ? r.cameraUrl : null,
-		lastSeenAt: r.lastSeenAt ? r.lastSeenAt.toISOString() : null,
-		status: (r.lastStatus as PrinterStatus | null) ?? null,
+		lastSeenAt: r.lastSeenAt && r.enabled ? r.lastSeenAt.toISOString() : null,
+		// A printer that is not monitored shows nothing live: its last reading is stale the
+		// moment the app stops watching (the row keeps it for the planner; it is never served).
+		status: r.enabled ? ((r.lastStatus as PrinterStatus | null) ?? null) : null,
 		secretsSet: Object.keys(secrets).filter((k) => secrets[k]),
 		identifiers: Object.fromEntries(pub.filter((k) => secrets[k]).map((k) => [k, secrets[k]])),
 		connection,
