@@ -1448,6 +1448,10 @@ workspace role.
   `BroadcastChannel('tmt-auth')`; `initPwa` listens so other tabs clear too.
   `src/service-worker.ts` is excluded from svelte-check (`tsconfig.json`); `npm run build`
   type-checks it.
+- Printing from an installed app: `window.print()` does nothing in an iOS Home Screen app.
+  `printUnavailable()` in `src/lib/client/print.ts` (iOS and standalone display mode
+  together) lets the build summary show a notice with the page link instead of its Print
+  button; other platforms keep the button.
 - **Error logs**: `handleError` in `hooks.server.ts` logs unexpected errors as
   `safeErrorText(e)` (`server/api.ts`: drops query `params:` and `cause`, collapses control
   characters); every other server-side error log uses `safeErrorText` too. Never log a raw
