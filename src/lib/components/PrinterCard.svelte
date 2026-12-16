@@ -97,6 +97,7 @@
 
 <article
 	class="ds-rules pc"
+	class:pc--page={page}
 	data-state={state}
 	data-testid="printer-card"
 	aria-label="{printer.name} status"
@@ -160,6 +161,10 @@
 			<p class="msg">{s.message}</p>
 		{:else if !s && printer.enabled}
 			<p class="msg">Waiting for the first status…</p>
+		{:else if page && !printer.enabled}
+			<p class="msg" data-testid="printer-stopped">
+				Monitoring is stopped. Resume it under Settings to see this printer's status and camera.
+			</p>
 		{/if}
 
 		{#if !compact && !printer.blocked && s && s.state !== 'offline'}
@@ -229,6 +234,10 @@
 		min-width: 0;
 	}
 	.pc-body:empty {
+		display: none;
+	}
+	/* Printer page: a card with nothing in it (idle, no readings) is not drawn as an empty box. */
+	.pc--page:not(:has(> :global(:not(.pc-body:empty)))) {
 		display: none;
 	}
 	.prog {

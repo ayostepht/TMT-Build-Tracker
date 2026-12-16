@@ -18,6 +18,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 ### Fixed
 
+- A printer's page no longer shows an empty box when monitoring is stopped; it says so and points to Settings.
 - On a phone, a custom part with a long name or a long filament name stays inside its card on the Files tab instead of running off the right edge.
 - In the iPhone or iPad Home Screen app, where printing is not available, the build summary says so and gives the page link to open in Safari, instead of a Print button that does nothing.
 - The Members tab leaves the same space under the chapter tabs as Builds and Printers, instead of starting right against them.
