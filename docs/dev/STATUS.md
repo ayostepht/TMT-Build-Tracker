@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at f3d88e5; the test copy is on r112 = `edge` 3553164)._
+_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at 358bcea; the test copy is on r114 = `edge` 358bcea)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -26,8 +26,8 @@ done. Keep it under ~150 lines.
    in git and are updated in batches. **A `planner` agent** owns the print planner and
    Stats since the same day (`.claude/agents/planner.md`).
    **On `edge` since 0.12.1 (2026-12-15, no migration in any; the test copy holds all of
-   it up to #312 as r112; the maintainer checked r107 and r108, "passed"; r109 to r112 are
-   not checked yet).**
+   it up to #317 as r114; the maintainer checked r107 and r108, "passed", and the two phone
+   fixes of r114, "Success"; the rest of r109 to r113 is not checked yet).**
    _#304:_ a new build or draft starts with 0 spools; `recommendedSpools` is only a
    suggestion ("Need about N spools · I have N", `SpoolSuggestion.svelte`). A colour with no
    spools is short by what is left to print; a Not on hand colour is never also short
@@ -71,11 +71,27 @@ done. Keep it under ~150 lines.
    (`/printers/new`); `/integrations` answers a 308 to `/printers` and the Integrations
    menu entry is gone. The chapter switcher and the nav follow the chapter being viewed
    (`shownTeamId` in `(app)/+layout.svelte`), because `setActiveOrganization` runs after
-   the app layout load. Open: `TeamIntegrations.svelte`, `IntegrationPrinters.svelte` and
-   `integrations/+page.svelte` are unused and wait for a decision on deleting them;
-   `docs/images/screenshot-integrations.png` shows the old page; the Members tab sits flush
-   against the tab bar; one keyboard step in `printers-one-place.spec.ts` retries; the
-   hosted port (its Spoolman line and Moonraker link option need a check).
+   the app layout load. Open: `docs/images/screenshot-integrations.png` is unused and waits
+   for a decision on deleting it; one keyboard step in `printers-one-place.spec.ts`
+   retries; the hosted port (its Spoolman line and Moonraker link option need a check).
+   _#315:_ the Members tab has the same top space as Builds and Printers; the setup
+   wizard's grid column is `minmax(0, 1fr)` so the Back / Continue bar fits at 360 px;
+   `weekdayShort` (`domain/format.ts`) gives the Plan's reasons and timeline axis the
+   device's locale; the README shows `screenshot-printers.png`
+   (`scripts/preview/readme-shots.mjs --only <name>`). Open: `calendarDayLabel` in
+   `plan-view.ts` is still English only; the phone "Print tab" step of `readme-shots.mjs`
+   times out.
+   _#316:_ the unused `TeamIntegrations.svelte`, `IntegrationPrinters.svelte` and
+   `integrations/+page.svelte` are deleted (the 308 redirect stays), `hostedLabel` is gone
+   from `printers/integrations-view.ts`.
+   _#317:_ two phone bugs the maintainer reported. The "Custom parts" card on the Files tab
+   no longer grows past its edge (its grid columns followed a `<select>`'s text;
+   `minmax(0, 1fr)` and `min-width: 0` in `PlatesPanel.svelte`). In an iOS Home Screen app
+   `window.print()` does nothing (it works in Safari, confirmed by the maintainer), so the
+   build summary shows a notice with the page link and "Copy link" there instead of the
+   Print button (`printUnavailable` in `src/lib/client/print.ts`: iOS and standalone
+   together). Specs: `summary-print.spec.ts`, the narrow-phone test in
+   `custom-parts-manage.spec.ts`. Not ported to hosted yet (nor #312, #313, #315, #316).
    _#311:_ patch and minor dependency updates; `ws` 8.23.2 and `mqtt` 5.18.0 carry upstream
    security fixes and the production audit is 0. Deferred: `prettier-plugin-svelte` 4.2.0
    (reformats about 107 files, its own pull request), TypeScript 7, `@types/node` 26; four

@@ -7,6 +7,17 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r114** (published `edge` 358bcea, digest `sha256:7af9f4570f89…42690e28b48c`, 2026-12-16 00:51 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261216-005155-358bcea.db`, health ok): #317 (the Custom parts card
+  stays inside its edge on a phone; the build summary shows a notice instead of the Print
+  button in an iOS Home Screen app). Checked by the maintainer on a phone: "Success".
+- **r113** (published `edge` 64f5939, digest `sha256:653f862913a7…1398f5a49bd477`, 2026-12-15 22:16 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261215-221625-64f5939.db`, health ok): #313 (test fixtures use
+  `example.com`), #315 (Members spacing, wizard bar at 360 px, Plan weekdays and axis in
+  the device's locale, README picture), #316 (unused Integrations files removed). Not
+  checked by the maintainer yet.
 - **r112** (published `edge` 3553164, digest `sha256:084674546081…74b199b659096`, 2026-12-15 20:06 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261215-200635-3553164.db`, health ok): #312 (one Printers place: the
