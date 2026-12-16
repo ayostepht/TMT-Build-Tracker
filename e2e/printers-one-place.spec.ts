@@ -201,6 +201,21 @@ test('a printer page: prints, settings, the connection sheet (focus returns, sec
 	await expect(page.getByTestId('printer-card')).toContainText('Hand bench');
 });
 
+test('a printer page of a printer with monitoring stopped has no empty card', async ({ page }) => {
+	test.setTimeout(90_000);
+	const { chapterUrl, buildId } = await ownerWithBuild(page, 'opl-stopped');
+	const org = await orgOf(page, buildId);
+	const id = await makePrinter(page, org, 'Stopped bench', 'link');
+	await page.goto(`${chapterUrl}/printers/${id}`);
+	await expect(page.getByRole('heading', { level: 2, name: 'Stopped bench' })).toBeVisible();
+	await expect(page.getByTestId('printer-state')).toHaveText('Monitoring stopped');
+	// The live card says why it has nothing to show, instead of being an empty bordered box.
+	const card = page.getByTestId('printer-card');
+	await expect(card.getByTestId('printer-stopped')).toBeVisible();
+	await expect(card).toContainText('Monitoring is stopped.');
+	expect(((await card.innerText()) ?? '').trim()).not.toBe('');
+});
+
 test("another chapter's printer, and an unknown id, answer 404", async ({ page, browser }) => {
 	test.setTimeout(120_000);
 	const { chapterUrl, buildId } = await ownerWithBuild(page, 'opl-404a');
