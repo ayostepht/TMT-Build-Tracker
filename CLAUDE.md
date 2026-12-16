@@ -228,6 +228,19 @@ coordinator by itself.)
 - Reads facilitators' results as they arrive (a finished delegated task wakes it), and
   still reads every running facilitator's thread (`t3_thread_read`) at each wake-up, in case
   a result was lost.
+- **Never ends a turn without a wake-up for every running facilitator** (maintainer,
+  2026-12-16, after two finished hosted ports sat unnoticed for over an hour). Only a
+  facilitator started with `delegate_task` wakes the coordinator when it finishes. One
+  started with `t3_thread_launch` (the hosted ports, whose worktree is the hosted
+  repository) does not, and its pull request cannot be watched before it exists. For
+  those, the brief says: "when your pull request is open, send your report to the
+  coordinator's thread with `t3_thread_send`" (a message from a thread wakes the
+  coordinator), and the coordinator calls `t3_thread_wait` on the thread right after the
+  launch and follows what it returns. At every wake-up, whatever caused it, the
+  coordinator also lists the open pull requests of both repositories (`gh pr list`) and
+  watches any it is not watching yet. A brief for a hosted thread also says to open the
+  pull request with `gh pr create` inside the hosted checkout: the T3 pull request tool
+  uses the thread's project, which is this repository, and pushes the branch here.
 - Settles a thread (`t3_thread_organize`, `settle`) once all its work is complete and the
   checks of its pull requests are green (maintainer, 2026-12-12), so the thread list shows
   only what is still running.
