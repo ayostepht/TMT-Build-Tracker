@@ -1144,6 +1144,82 @@ test('stopped monitoring shows nothing live: not in Now printing, no readings on
 	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
 });
 
+test('a print that ends while monitoring is stopped closes as "End not seen": nothing logged, the log prompt still offered', async ({
+	page
+}) => {
+	test.setTimeout(150_000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	const { chapterUrl, buildId } = await ownerWithBuild(page, 'unseen');
+	const org = (
+		(await (await page.request.get(`/api/builds/${buildId}/printer-jobs`)).json()) as {
+			organizationId: string;
+		}
+	).organizationId;
+	const created = await page.request.post('/api/printers', {
+		data: {
+			organizationId: org,
+			name: 'Unseen Centauri',
+			kind: 'elegoo-sdcp',
+			host: '127.0.0.1',
+			port: mock.port,
+			secrets: { mainboardId: 'ABCDEF' }
+		}
+	});
+	expect(created.ok()).toBe(true);
+	const printerId = ((await created.json()) as { printer: { id: string } }).printer.id;
+	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
+	await page.goto(`/builds/${buildId}`);
+	await page.waitForLoadState('networkidle');
+
+	// 1. A running job, linked to plate 1 by its file name.
+	mock.printing(FILE, 30);
+	await expect(page.getByTestId('printer-live')).toBeVisible({ timeout: 20_000 });
+
+	// 2. Stop monitoring; 3. the print ends meanwhile; resume.
+	const stop = await page.request.patch(`/api/printers/${printerId}`, { data: { enabled: false } });
+	expect(stop.ok()).toBe(true);
+	await expect
+		.poll(async () => {
+			const api = (await (await page.request.get(`/api/printers?org=${org}`)).json()) as {
+				printers: { id: string; status: unknown }[];
+			};
+			return api.printers.find((p) => p.id === printerId)?.status;
+		})
+		.toBeNull();
+	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
+	const resume = await page.request.patch(`/api/printers/${printerId}`, {
+		data: { enabled: true }
+	});
+	expect(resume.ok()).toBe(true);
+
+	// 4. The job row says the end was not seen, with the hint.
+	await gotoPrinterPage(page, chapterUrl, 'Unseen Centauri');
+	const jobs = page.getByTestId('job-list');
+	await expect(jobs).toContainText('End not seen', { timeout: 20_000 });
+	await expect(jobs).not.toContainText('Cancelled');
+	await expect(jobs.getByTestId('job-unseen')).toHaveText(
+		'Monitoring was stopped when this print ended.'
+	);
+	await shot(page, 'shots-job-unseen/job-row-390.png');
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await shot(page, 'shots-job-unseen/job-row-1440.png');
+	await page.setViewportSize({ width: 390, height: 844 });
+
+	// 5. The plate offers the print-log prompt; the chip names the unknown end.
+	await page.goto(`/builds/${buildId}`);
+	const prompt = page.getByTestId('confirm-print-log');
+	await expect(prompt).toBeVisible({ timeout: 15_000 });
+	await expect(prompt).toContainText('ended (end not seen)');
+
+	// 6. Nothing was logged on its own.
+	const view = (await (await page.request.get(`/api/builds/${buildId}/view`)).json()) as {
+		runs: { plateNumber: number }[];
+	};
+	expect(view.runs.filter((r) => r.plateNumber === 1)).toHaveLength(0);
+	await page.getByRole('button', { name: /Don.t log/ }).click();
+	await expect(prompt).toBeHidden();
+});
+
 test('status badge: Printing asks where (printer links, "Not on a connected printer" does not), part badge too; no printers, no dialog', async ({
 	page
 }) => {

@@ -75,6 +75,9 @@ describe('unloggedEndedJobs', () => {
 		expect(unloggedNotice(ended('a', { status: 'done' }), '')).toBe(
 			'Plate 9 has an unlogged earlier print.'
 		);
+		expect(unloggedNotice(ended('a', { status: 'unseen' }), '4:04 PM')).toBe(
+			'Plate 9 has an unlogged print whose end was not seen.'
+		);
 	});
 });
 
@@ -147,7 +150,8 @@ describe('JOB_STATUS_LABEL', () => {
 			paused: 'Paused',
 			done: 'Finished',
 			failed: 'Failed',
-			cancelled: 'Cancelled'
+			cancelled: 'Cancelled',
+			unseen: 'End not seen'
 		});
 	});
 });

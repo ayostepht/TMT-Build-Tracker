@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
 	MANUAL_HOST_PLACEHOLDER,
 	PRINTER_KIND_INFO,
@@ -35,7 +35,7 @@ import {
 	manualPrintersPerWorkspace
 } from '../config';
 import { QuotaError } from '../quota';
-import { printers } from '../db/schema';
+import { printerJobs, printers } from '../db/schema';
 import { decryptSecrets, encryptSecrets, type Secrets } from './secrets';
 import { hostBlockReason, PUBLIC_MODE_MESSAGE } from './outbound';
 import type { PrinterConfig } from './types';
@@ -563,7 +563,21 @@ export function updatePrinter(db: Db, id: string, orgId: string, body: unknown):
 		if (linked && !harmless && cur.host !== SHARE_LINK_HOST_PLACEHOLDER)
 			assertLinkRoom(tx, orgId, id);
 		if (manual && cur.kind !== 'manual') assertManualRoom(tx, orgId, id);
-		return tx.update(printers).set(set).where(eq(printers.id, id)).returning().get();
+		const row = tx.update(printers).set(set).where(eq(printers.id, id)).returning().get();
+		// Monitoring stopped with a print open: stamp it, so a print that ends meanwhile is
+		// recorded as "end not seen" on resume (see `processStatus`), not as cancelled.
+		if (cur.enabled && p.enabled === false)
+			tx.update(printerJobs)
+				.set({ finishedAt: new Date() })
+				.where(
+					and(
+						eq(printerJobs.printerId, id),
+						inArray(printerJobs.status, ['printing', 'paused']),
+						isNull(printerJobs.finishedAt)
+					)
+				)
+				.run();
+		return row;
 	});
 }
 
