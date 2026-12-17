@@ -1448,6 +1448,12 @@ workspace role.
   `BroadcastChannel('tmt-auth')`; `initPwa` listens so other tabs clear too.
   `src/service-worker.ts` is excluded from svelte-check (`tsconfig.json`); `npm run build`
   type-checks it.
+- A stopped printer serves nothing live: `toPublic` (`server/printers/store.ts`) returns
+  `status: null` and `lastSeenAt: null` when `enabled` is false (the row keeps
+  `lastStatus`), `Supervisor.refresh` emits a `config` event, `buildJobs` skips unlinked
+  running jobs of disabled printers, and the client store, `PrinterCard` and `PrinterJobs`
+  ignore disabled printers. `PrinterCard` with `page` shows a "Monitoring is stopped" line
+  and hides itself when empty; `PrinterJobRow` reads "Monitoring stopped at N%".
 - Printing from an installed app: `window.print()` does nothing in an iOS Home Screen app.
   `printUnavailable()` in `src/lib/client/print.ts` (iOS and standalone display mode
   together) lets the build summary show a notice with the page link instead of its Print
