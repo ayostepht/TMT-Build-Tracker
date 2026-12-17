@@ -1220,6 +1220,68 @@ test('a print that ends while monitoring is stopped closes as "End not seen": no
 	await expect(prompt).toBeHidden();
 });
 
+test('a linked print on a printer with monitoring stopped reads "Monitoring stopped" on the build: no progress, readings or camera; Printing again on resume', async ({
+	page
+}) => {
+	test.setTimeout(150_000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	const { buildId } = await ownerWithBuild(page, 'linkstop');
+	const org = (
+		(await (await page.request.get(`/api/builds/${buildId}/printer-jobs`)).json()) as {
+			organizationId: string;
+		}
+	).organizationId;
+	const created = await page.request.post('/api/printers', {
+		data: {
+			organizationId: org,
+			name: 'Linkstop Centauri',
+			kind: 'elegoo-sdcp',
+			host: '127.0.0.1',
+			port: mock.port,
+			secrets: { mainboardId: 'ABCDEF' }
+		}
+	});
+	expect(created.ok()).toBe(true);
+	const printerId = ((await created.json()) as { printer: { id: string } }).printer.id;
+	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
+	await page.goto(`/builds/${buildId}`);
+	await page.waitForLoadState('networkidle');
+
+	// Monitoring on: the job linked itself to plate 1 and the card is live.
+	mock.printing(FILE, 9);
+	const live = page.getByTestId('printer-live');
+	await expect(live).toBeVisible({ timeout: 20_000 });
+	await expect(live.getByTestId('live-pct')).toBeVisible();
+	await expect(live).toContainText('Printing');
+	await expect(page.getByTestId('camera-tile')).toBeVisible();
+
+	// Stopped: the plate stays in Now printing, the printer part says so and shows nothing live.
+	const stop = await page.request.patch(`/api/printers/${printerId}`, { data: { enabled: false } });
+	expect(stop.ok()).toBe(true);
+	await expect(live).toContainText('Monitoring stopped', { timeout: 20_000 });
+	await expect(live).not.toContainText('Printing');
+	for (const id of ['live-pct', 'live-layer', 'live-left', 'live-nozzle'])
+		await expect(live.getByTestId(id)).toHaveCount(0);
+	await expect(live.getByRole('progressbar')).toHaveCount(0);
+	await expect(page.getByTestId('camera-tile')).toHaveCount(0);
+	await expect(live).not.toContainText('Live');
+	await expect(live.getByRole('button', { name: 'Not this plate' })).toBeVisible();
+	await shot(page, 'shots-linked-stopped/now-printing-390.png');
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await shot(page, 'shots-linked-stopped/now-printing-1440.png');
+	await page.setViewportSize({ width: 390, height: 844 });
+
+	// Resumed: the live values come back by themselves.
+	const resume = await page.request.patch(`/api/printers/${printerId}`, {
+		data: { enabled: true }
+	});
+	expect(resume.ok()).toBe(true);
+	await expect(live.getByTestId('live-pct')).toBeVisible({ timeout: 20_000 });
+	await expect(live).toContainText('Printing');
+	await expect(live).not.toContainText('Monitoring stopped');
+	mock.set({ printStatus: 0, machineStatus: [0], progress: 0, file: '' });
+});
+
 test('status badge: Printing asks where (printer links, "Not on a connected printer" does not), part badge too; no printers, no dialog', async ({
 	page
 }) => {
