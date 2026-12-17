@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at 358bcea; the test copy is on r114 = `edge` 358bcea)._
+_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at 5f0ccac; the test copy is on r116 = `edge` 5f0ccac)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -26,8 +26,8 @@ done. Keep it under ~150 lines.
    in git and are updated in batches. **A `planner` agent** owns the print planner and
    Stats since the same day (`.claude/agents/planner.md`).
    **On `edge` since 0.12.1 (2026-12-15, no migration in any; the test copy holds all of
-   it up to #317 as r114; the maintainer checked r107 and r108, "passed", and the two phone
-   fixes of r114, "Success"; the rest of r109 to r113 is not checked yet).**
+   it up to #321 as r116; the maintainer checked r107 to r114 (2026-12-16: "Checks look good
+   on both hosted and self hosted"); r115 and r116 are not checked yet).**
    _#304:_ a new build or draft starts with 0 spools; `recommendedSpools` is only a
    suggestion ("Need about N spools · I have N", `SpoolSuggestion.svelte`). A colour with no
    spools is short by what is left to print; a Not on hand colour is never also short
@@ -91,7 +91,21 @@ done. Keep it under ~150 lines.
    build summary shows a notice with the page link and "Copy link" there instead of the
    Print button (`printUnavailable` in `src/lib/client/print.ts`: iOS and standalone
    together). Specs: `summary-print.spec.ts`, the narrow-phone test in
-   `custom-parts-manage.spec.ts`. Not ported to hosted yet (nor #312, #313, #315, #316).
+   `custom-parts-manage.spec.ts`. Ported to hosted with #312, #313, #315 and #316 (hosted #129, #130).
+   _#320:_ a printer's page shows "Monitoring is stopped. Resume it under Settings…" for a
+   stopped printer, and a page card with nothing in it is not drawn (`PrinterCard` with
+   `page`).
+   _#321:_ a printer with monitoring stopped serves nothing live (the maintainer's report:
+   it stayed under Now printing with frozen readings). `toPublic` returns no `status` and
+   no `lastSeenAt` for a disabled printer (the row keeps `lastStatus`, which
+   `liveJobStart` reads); `Supervisor.refresh` emits a `config` event; `buildJobs` leaves
+   out unlinked running jobs of disabled printers; the client store, card and Now printing
+   ignore them; the unfinished print reads "Monitoring stopped at N%". Build data is not
+   touched. Open: a print that ends while monitoring is stopped is closed as cancelled on
+   resume (needs an "end not seen" job state). Both are ported (hosted #132).
+   _Edition drift to record in `edition-drift.intended.json`:_ `SpoolmanSheet.svelte`
+   exists here only; `PrintersForAll.svelte` and `PrinterSettings.svelte` differ on purpose
+   (hosted has no Spoolman or LAN parts and says "team").
    _#311:_ patch and minor dependency updates; `ws` 8.23.2 and `mqtt` 5.18.0 carry upstream
    security fixes and the production audit is 0. Deferred: `prettier-plugin-svelte` 4.2.0
    (reformats about 107 files, its own pull request), TypeScript 7, `@types/node` 26; four

@@ -7,11 +7,22 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r116** (published `edge` 5f0ccac, digest `sha256:b2afaa99bf3e…95686ff682b9c5f`, 2026-12-16 23:50 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261216-235029-5f0ccac.db`, health ok): #321 (a printer with monitoring
+  stopped shows nothing live and is not under Now printing). Not checked by the maintainer
+  yet.
+- **r115** (published `edge` f992b03, digest `sha256:4c39fc4ed7c0…06caa58c93fa36c07`, 2026-12-16 22:44 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261216-224407-f992b03.db`, health ok): #320 (no empty card on a stopped
+  printer's page), #319 (docs: the coordinator keeps a wake-up for every running
+  facilitator). Not checked by the maintainer yet.
 - **r114** (published `edge` 358bcea, digest `sha256:7af9f4570f89…42690e28b48c`, 2026-12-16 00:51 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261216-005155-358bcea.db`, health ok): #317 (the Custom parts card
   stays inside its edge on a phone; the build summary shows a notice instead of the Print
-  button in an iOS Home Screen app). Checked by the maintainer on a phone: "Success".
+  button in an iOS Home Screen app). Checked by the maintainer on a phone: "Success". On
+  2026-12-16 the maintainer also confirmed the checks of r109 to r113.
 - **r113** (published `edge` 64f5939, digest `sha256:653f862913a7…1398f5a49bd477`, 2026-12-15 22:16 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261215-221625-64f5939.db`, health ok): #313 (test fixtures use
