@@ -1466,7 +1466,12 @@ workspace role.
   `finishedAt` for a live stamped job. `finishJob` never logs an `unseen` job
   automatically and skips the "never started" shortcut, so the log prompt is always
   offered; `confirmJob` derives no hours for it. Anything new that reads `finishedAt` on
-  an open job must allow for the stamp.
+  an open job must allow for the stamp. The same result follows a long outage:
+  `processStatus(db, printerId, s, now, lastSeenBefore)` closes a gone job as `unseen`
+  when the printer was last seen `UNSEEN_GAP_MS` (10 minutes) or more before this status.
+  `Supervisor.onStatus` supplies `lastSeenBefore` from the connection's in-memory
+  last-seen time, else the stored `printers.lastSeenAt`, read before its throttled write.
+  With no known previous time the result stays `cancelled`.
 - Printing from an installed app: `window.print()` does nothing in an iOS Home Screen app.
   `printUnavailable()` in `src/lib/client/print.ts` (iOS and standalone display mode
   together) lets the build summary show a notice with the page link instead of its Print
