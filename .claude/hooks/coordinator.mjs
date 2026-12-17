@@ -34,7 +34,12 @@ import { fileURLToPath } from 'node:url';
 export const STATE_NAME = 'coordinator.local.json';
 const SCRIPT_NAME = 'coordinator.mjs';
 const DEPLOYER_HOOK_RE = /\/hooks\/(?:deploy-test|rehearse-test|backup-test|status|logs-test)\b/;
-const COORDINATOR_DOC_RE = /(?:^|\/)docs\/dev\/(?:HANDOFF|STATUS|CHANGELOG)\.md$/;
+// macOS and Windows file systems are case-insensitive by default: `status.md` is STATUS.md.
+const CASE_INSENSITIVE = process.platform === 'darwin' || process.platform === 'win32';
+const COORDINATOR_DOC_RE = new RegExp(
+	'(?:^|/)docs/dev/(?:HANDOFF|STATUS|CHANGELOG)\\.md$',
+	CASE_INSENSITIVE ? 'i' : ''
+);
 const WRAPPERS = new Set([
 	'sudo',
 	'env',
@@ -46,7 +51,10 @@ const WRAPPERS = new Set([
 	'nice',
 	'timeout',
 	'xargs',
-	'caffeinate'
+	'caffeinate',
+	'stdbuf',
+	'ionice',
+	'setsid'
 ]);
 const SSH_LIKE = new Set(['ssh', 'scp', 'sftp', 'rsync', 'mosh', 'autossh']);
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
@@ -108,8 +116,14 @@ function writeState(file, state) {
 
 // ---------------------------------------------------------------- command parsing
 
+// Redirection operators, longest first. Quoted or escaped `>` never reaches this.
+const REDIR_RE = /^(?:&>>|&>|>>|>\||>&|>|<<<|<<-?|<>|<&|<)/;
+const WRITE_OPS = new Set(['>', '>>', '>|', '&>', '&>>', '<>', '>&']);
+
 /**
- * Splits a shell command into simple-command segments (arrays of words). Handles quotes,
+ * Splits a shell command into simple-command segments (arrays of words; each array also
+ * has `.redirs`, a list of `{ op, target }` for `>`, `>>`, `>|`, `&>`, `<`, `<<` … so a
+ * redirection target is never mistaken for an argument). Handles quotes,
  * backslashes, `&&`, `||`, `;`, `|`, `&`, newlines and parentheses. The bodies of `$(...)`
  * and backticks (also inside double quotes) and the script of `sh -c "..."` / `eval` are
  * parsed too and added as extra segments. Not a full shell parser: good enough to find
@@ -119,17 +133,29 @@ export function parseSegments(command, depth = 0) {
 	const segments = [];
 	const nested = [];
 	let words = [];
+	let redirs = [];
+	let pending = null; // a redirection operator waiting for its target word
 	let word = '';
 	let inWord = false;
 	const endWord = () => {
-		if (inWord) words.push(word);
+		if (inWord) {
+			if (pending) redirs.push({ op: pending, target: word });
+			else words.push(word);
+			pending = null;
+		}
 		word = '';
 		inWord = false;
 	};
 	const endSegment = () => {
 		endWord();
-		if (words.length) segments.push(words);
+		pending = null;
+		// A segment with only redirections (`> file`) still counts: it truncates the file.
+		if (words.length || redirs.length) {
+			words.redirs = redirs;
+			segments.push(words);
+		}
 		words = [];
+		redirs = [];
 	};
 	// Returns the index just past the `)` matching the `$(` that opens at i.
 	const readSubst = (i) => {
@@ -214,6 +240,17 @@ export function parseSegments(command, depth = 0) {
 			i = stop + 1;
 			continue;
 		}
+		if (ch === '>' || ch === '<' || (ch === '&' && command[i + 1] === '>')) {
+			const op = REDIR_RE.exec(command.slice(i, i + 4))[0];
+			// `2>f`: a purely numeric word right before the operator is the fd, not an argument.
+			if (inWord && !word.startsWith('&') && /^\d+$/.test(word)) {
+				word = '';
+				inWord = false;
+			} else endWord();
+			pending = op;
+			i += op.length;
+			continue;
+		}
 		if (ch === ';' || ch === '&' || ch === '|' || ch === '\n' || ch === '(' || ch === ')') {
 			endSegment();
 			i++;
@@ -233,44 +270,255 @@ export function parseSegments(command, depth = 0) {
 	if (depth < 4) {
 		for (const body of nested) segments.push(...parseSegments(body, depth + 1));
 		for (const seg of segments.slice()) {
-			const { cmd, args } = commandOf(seg);
-			if (SHELLS.has(cmd)) {
-				const c = args.findIndex((a) => /^-[a-z]*c[a-z]*$/.test(a));
-				if (c !== -1 && args[c + 1]) segments.push(...parseSegments(args[c + 1], depth + 1));
-			} else if (cmd === 'eval' && args.length) {
-				segments.push(...parseSegments(args.join(' '), depth + 1));
+			for (const { cmd, args } of commandsOf(seg)) {
+				if (SHELLS.has(cmd)) {
+					const c = args.findIndex((a) => /^-[a-z]*c[a-z]*$/.test(a));
+					if (c !== -1 && args[c + 1]) segments.push(...parseSegments(args[c + 1], depth + 1));
+				} else if (cmd === 'eval' && args.length) {
+					segments.push(...parseSegments(args.join(' '), depth + 1));
+				}
 			}
+			for (const body of envSplitStrings(seg)) segments.push(...parseSegments(body, depth + 1));
 		}
 	}
 	return segments;
 }
 
-/** The command a segment runs (basename, wrappers and env assignments skipped) and its args. */
-export function commandOf(words) {
-	let i = 0;
+// Words that may stand before a command in a compound statement (`then gh pr merge 1`).
+const RESERVED = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '(']);
+// Flags of the wrappers above: `value` flags take a separate value (which must not be read as
+// the command), `plain` flags take none. Short flags may carry the value attached (`-n5`) and
+// long ones after `=`. A flag listed in neither is "unrecognised" (see commandsOf).
+const flags = (value, plain = []) => ({ value: new Set(value), plain: new Set(plain) });
+const WRAPPER_FLAGS = {
+	timeout: flags(
+		['-s', '-k', '--signal', '--kill-after'],
+		['-f', '-p', '-v', '--foreground', '--preserve-status', '--verbose']
+	),
+	nice: flags(['-n', '--adjustment']),
+	sudo: flags(
+		[
+			'-u',
+			'-g',
+			'-h',
+			'-p',
+			'-C',
+			'-D',
+			'-R',
+			'-r',
+			'-t',
+			'-T',
+			'-U',
+			'--user',
+			'--group',
+			'--host',
+			'--prompt',
+			'--close-from',
+			'--chdir',
+			'--chroot',
+			'--role',
+			'--type',
+			'--command-timeout',
+			'--other-user'
+		],
+		[
+			'-n',
+			'-E',
+			'-H',
+			'-S',
+			'-b',
+			'-i',
+			'-s',
+			'-k',
+			'-K',
+			'-v',
+			'-l',
+			'-e',
+			'-A',
+			'-B',
+			'-P',
+			'-V',
+			'--non-interactive',
+			'--preserve-env',
+			'--login',
+			'--shell',
+			'--background',
+			'--stdin',
+			'--askpass',
+			'--reset-timestamp',
+			'--set-home',
+			'--bell',
+			'--preserve-groups'
+		]
+	),
+	env: flags(
+		['-u', '-C', '-S', '-P', '--unset', '--chdir', '--split-string'],
+		['-i', '-0', '-v', '--ignore-environment', '--null', '--debug']
+	),
+	xargs: flags(
+		[
+			'-n',
+			'-I',
+			'-P',
+			'-L',
+			'-s',
+			'-E',
+			'-d',
+			'-a',
+			'-J',
+			'-R',
+			'-S',
+			'--max-args',
+			'--max-procs',
+			'--max-chars',
+			'--delimiter',
+			'--arg-file',
+			'--process-slot-var',
+			'--max-replace-chars'
+		],
+		[
+			'-0',
+			'-p',
+			'-r',
+			'-t',
+			'-x',
+			'-o',
+			'--null',
+			'--no-run-if-empty',
+			'--verbose',
+			'--exit',
+			'--replace',
+			'--max-lines',
+			'--eof'
+		]
+	),
+	caffeinate: flags(['-t', '-w'], ['-d', '-i', '-m', '-s', '-u']),
+	exec: flags(['-a'], ['-c', '-l']),
+	stdbuf: flags(['-i', '-o', '-e', '--input', '--output', '--error']),
+	ionice: flags(
+		['-c', '-n', '-p', '-P', '-u', '--class', '--classdata', '--pid', '--pgid', '--uid'],
+		['-t', '--ignore']
+	),
+	time: flags(
+		['-f', '-o', '--format', '--output'],
+		['-p', '-a', '-v', '--portability', '--append', '--verbose']
+	),
+	command: flags([], ['-p', '-v', '-V']),
+	nohup: flags([]),
+	setsid: flags([], ['-c', '-f', '-w', '--ctty', '--fork', '--wait']),
+	builtin: flags([])
+};
+const ENV_ASSIGN_RE = /^[A-Za-z_][A-Za-z0-9_]*=/;
+
+function recognisedFlag(spec, f) {
+	if (spec.value.has(f) || spec.plain.has(f)) return true;
+	if (f.startsWith('--')) return f.includes('=') && spec.value.has(f.slice(0, f.indexOf('=')));
+	if (/^-[A-Za-z]/.test(f) && f.length > 2) {
+		if (spec.value.has(f.slice(0, 2))) return true; // `-n5`
+		return [...f.slice(1)].every((c) => spec.plain.has(`-${c}`)); // `-nE`
+	}
+	return false;
+}
+
+/**
+ * Every command a segment may run, the likeliest first: the one found by skipping reserved
+ * words, env assignments and wrappers (with the values of their value-taking flags), then,
+ * failing closed, each word after a flag this hook does not recognise on a wrapper, as a
+ * possible command start (the flag may take a value we did not skip).
+ * @returns {{ cmd: string, args: string[], start: number }[]}
+ */
+export function commandsOf(words, from = 0) {
+	const alternates = [];
+	let i = from;
 	while (i < words.length) {
 		const w = words[i];
-		if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) {
+		if (ENV_ASSIGN_RE.test(w) || RESERVED.has(w)) {
 			i++;
 			continue;
 		}
 		const base = path.basename(w);
 		if (WRAPPERS.has(base)) {
+			const spec = WRAPPER_FLAGS[base] || flags([]);
+			let unknownAt = -1;
 			i++;
-			while (
-				i < words.length &&
-				(words[i].startsWith('-') || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]))
-			)
-				i++;
+			while (i < words.length && (words[i].startsWith('-') || ENV_ASSIGN_RE.test(words[i]))) {
+				const f = words[i];
+				if (ENV_ASSIGN_RE.test(f)) i++;
+				else if (spec.value.has(f)) i += 2;
+				else {
+					if (unknownAt === -1 && !recognisedFlag(spec, f)) unknownAt = i;
+					i++;
+				}
+			}
 			if (base === 'timeout' && i < words.length && /^\d/.test(words[i])) i++;
+			if (unknownAt !== -1)
+				for (let j = unknownAt + 1; j < words.length; j++) {
+					const alt = commandsOf(words, j)[0];
+					if (alt.cmd) alternates.push(alt);
+				}
 			continue;
 		}
-		return { cmd: base, args: words.slice(i + 1) };
+		return [
+			{ cmd: base, args: words.slice(i + 1), start: i },
+			...alternates.filter((alt) => alt.start !== i)
+		];
 	}
-	return { cmd: '', args: [] };
+	return [{ cmd: '', args: [], start: 0 }, ...alternates];
 }
 
-const positionals = (args) => args.filter((a) => !a.startsWith('-'));
+/** The command a segment runs (basename, wrappers, reserved words and env assignments skipped), its args, and the index where it starts. */
+export function commandOf(words) {
+	return commandsOf(words)[0];
+}
+
+const ENV_BOOLEAN_CLUSTER_RE = /^-[i0v]*S/;
+
+/**
+ * The scripts `env` would split and run: the value of `-S` (also inside a cluster of boolean
+ * flags such as `-iS`), of `--split-string` or an unambiguous abbreviation of it; and, failing
+ * closed, any word that holds whitespace after an `env` flag this hook does not know (also the
+ * value after `=`), since that flag may be one that takes a script.
+ */
+function envSplitStrings(words) {
+	const out = [];
+	const spec = WRAPPER_FLAGS.env;
+	for (let k = 0; k < words.length; k++) {
+		if (path.basename(words[k]) !== 'env') continue;
+		let unknown = false;
+		for (let j = k + 1; j < words.length; j++) {
+			const f = words[j];
+			if (ENV_ASSIGN_RE.test(f)) {
+				if (unknown && /\s/.test(f)) out.push(f.slice(f.indexOf('=') + 1));
+				continue;
+			}
+			if (!f.startsWith('-')) {
+				if (unknown && /\s/.test(f)) out.push(f);
+				if (!unknown) break;
+				continue;
+			}
+			const long = f.startsWith('--') ? f.slice(2).split('=')[0] : null;
+			if (long && long.length > 1 && 'split-string'.startsWith(long)) {
+				if (f.includes('=')) out.push(f.slice(f.indexOf('=') + 1));
+				else if (words[j + 1] !== undefined) {
+					out.push(words[j + 1]);
+					j++;
+				}
+			} else if (ENV_BOOLEAN_CLUSTER_RE.test(f)) {
+				const rest = f.slice(f.indexOf('S') + 1);
+				if (rest) out.push(rest);
+				else if (words[j + 1] !== undefined) {
+					out.push(words[j + 1]);
+					j++;
+				}
+			} else if (spec.value.has(f)) j++;
+			else if (!recognisedFlag(spec, f)) {
+				unknown = true;
+				if (/\s/.test(f)) out.push(f.includes('=') ? f.slice(f.indexOf('=') + 1) : f);
+			}
+		}
+	}
+	return out;
+}
 
 // gh flags that take a separate value (anywhere: gh accepts `-R x` before or after `pr`).
 const GH_VALUE_FLAGS = new Set(['-R', '--repo', '--hostname']);
@@ -299,31 +547,91 @@ function isPrMerge(cmd, args) {
 	return false;
 }
 
-const isCoordinatorDoc = (p) => COORDINATOR_DOC_RE.test(String(p).replace(/\\/g, '/'));
-const COORDINATOR_DOC_NAME_RE = /^(?:HANDOFF|STATUS|CHANGELOG)\.md$/;
-const isDocsDevDir = (p) => /(?:^|\/)docs\/dev\/?$/.test(String(p).replace(/\\/g, '/'));
+const normalizePath = (p) => String(p).replace(/\\/g, '/');
+const realOrSelf = (p) => {
+	try {
+		return fs.realpathSync(p);
+	} catch {
+		return p;
+	}
+};
 
-/** True when a segment writes HANDOFF/STATUS/CHANGELOG via `>`/`>>`, tee, sed -i, cp or mv. */
-function writesCoordinatorDoc(words, cmd, args) {
-	// Redirection targets: `> f`, `>> f`, `>f`, `2>f`, `1>>f`.
-	for (let i = 0; i < words.length; i++) {
-		const m = /^\d*>>?(.*)$/.exec(words[i]);
-		if (!m) continue;
-		const target = m[1] || words[i + 1];
-		if (target && isCoordinatorDoc(target)) return true;
+/** The project root this copy of the hook belongs to (`.claude/hooks/` is two levels down). */
+export const defaultRoot = () =>
+	path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/**
+ * True when `p` (as typed, relative to ctx.cwd) names HANDOFF, STATUS or CHANGELOG under
+ * docs/dev. The path is made absolute and normalised (`..`, `.`), and the symlinks of its
+ * parent folder (and of the file itself, when it exists) are resolved. Inside the project
+ * root the match is on the root-relative path; outside it (another checkout, a worktree)
+ * on the absolute path, where the pattern matches as a suffix.
+ */
+export function isCoordinatorDoc(p, ctx = {}) {
+	const cwd = ctx.cwd || process.cwd();
+	const abs = path.resolve(cwd, normalizePath(p));
+	// Every hop counts: as typed, parent folder resolved, fully resolved, and each step the
+	// walk over dangling links took.
+	const trail = [];
+	const parentReal = path.join(resolveLinks(path.dirname(abs)), path.basename(abs));
+	const forms = [abs, parentReal, resolveLinks(abs, 0, trail), ...trail];
+	const root = ctx.root || defaultRoot();
+	const roots = [root, realOrSelf(root)];
+	// Each form is tested as an absolute path and, inside the root, as a root-relative one, so
+	// no spelling escapes whichever form the pattern expects.
+	return forms.some((f) => {
+		const candidates = [normalizePath(f)];
+		for (const r of roots) {
+			const rel = path.relative(r, f);
+			if (rel && !rel.startsWith('..') && !path.isAbsolute(rel))
+				candidates.push(normalizePath(rel));
+		}
+		return candidates.some((c) => COORDINATOR_DOC_RE.test(c));
+	});
+}
+
+/**
+ * `p` with every symlink resolved, also when the path does not exist: the deepest existing
+ * ancestor is resolved and the remaining components are appended; a dangling symlink is
+ * followed through readlink (at most 8 links, against loops).
+ */
+function resolveLinks(p, links = 0, trail = []) {
+	try {
+		return fs.realpathSync(p);
+	} catch {
+		// Fall through: some part of the path does not exist.
 	}
-	// Command arguments without redirections (`< f`, `> f`, `2>>f`, `<<EOF`) and their targets.
-	const plain = [];
-	for (let i = 0; i < args.length; i++) {
-		const r = /^\d*(?:<<?|>>?)(.*)$/.exec(args[i]);
-		if (!r) plain.push(args[i]);
-		else if (!r[1]) i++;
+	const parent = path.dirname(p);
+	if (parent === p) return p;
+	const resolvedParent = resolveLinks(parent, links, trail);
+	const full = path.join(resolvedParent, path.basename(p));
+	trail.push(full);
+	if (links >= 8) return full;
+	try {
+		if (fs.lstatSync(full).isSymbolicLink()) {
+			const next = path.resolve(resolvedParent, fs.readlinkSync(full));
+			trail.push(next);
+			return resolveLinks(next, links + 1, trail);
+		}
+	} catch {
+		// Nothing there: the path as resolved so far.
 	}
-	const pos = plain.filter((a) => !a.startsWith('-'));
-	if (cmd === 'tee') return pos.some(isCoordinatorDoc);
+	return full;
+}
+
+/** True when a segment writes HANDOFF/STATUS/CHANGELOG via `>`/`>>`/`&>`, tee, sed -i, cp or mv. */
+function writesCoordinatorDoc(seg, cmd, args, ctx) {
+	const isDoc = (p) => isCoordinatorDoc(p, ctx);
+	for (const { op, target } of seg.redirs || []) {
+		if (!WRITE_OPS.has(op)) continue;
+		if (op === '>&' && /^(?:\d+-?|-)$/.test(target)) continue; // `2>&1`: a descriptor, not a file
+		if (isDoc(target)) return true;
+	}
+	const pos = args.filter((a) => !a.startsWith('-'));
+	if (cmd === 'tee') return pos.some(isDoc);
 	if (cmd === 'sed') {
 		const inPlace = args.some((a) => /^-[A-Za-z]*i/.test(a) || a.startsWith('--in-place'));
-		return inPlace && pos.some(isCoordinatorDoc);
+		return inPlace && pos.some(isDoc);
 	}
 	if (cmd === 'cp' || cmd === 'mv') {
 		const t = args.findIndex((a) => a === '-t' || a === '--target-directory');
@@ -335,10 +643,9 @@ function writesCoordinatorDoc(words, cmd, args) {
 				: pos[pos.length - 1];
 		const sources = t !== -1 || tEq ? pos.filter((a) => a !== dest) : pos.slice(0, -1);
 		if (!dest) return false;
-		if (isCoordinatorDoc(dest)) return true;
-		return (
-			isDocsDevDir(dest) && sources.some((s) => COORDINATOR_DOC_NAME_RE.test(path.basename(s)))
-		);
+		if (isDoc(dest)) return true;
+		// The destination may be a folder: the file lands there under the source's name.
+		return sources.some((s) => isDoc(path.posix.join(normalizePath(dest), path.basename(s))));
 	}
 	return false;
 }
@@ -357,40 +664,66 @@ function isTokenRead(cmd, args) {
  * Finds the first coordinator-only action in a Bash command.
  * @returns {string | null} a short label, or null
  */
-export function coordinatorOnlyAction(command) {
+export function coordinatorOnlyAction(command, ctx = {}) {
 	if (typeof command !== 'string' || !command) return null;
 	if (DEPLOYER_HOOK_RE.test(command)) return 'a test-copy deployer hook';
 	if (/\bsecurity\b[^\n;&|]*\bfind-generic-password\b[^\n;&|]*tmt-deployer/.test(command))
 		return 'reading the deployer token';
 	for (const seg of parseSegments(command)) {
-		const { cmd, args } = commandOf(seg);
-		if (isPrMerge(cmd, args)) return 'merging a pull request';
-		if (isUnraidSsh(cmd, args)) return 'connecting to Unraid';
-		if (isTokenRead(cmd, args)) return 'reading the deployer token';
-		if (writesCoordinatorDoc(seg, cmd, args)) return 'editing HANDOFF/STATUS/CHANGELOG';
+		for (const { cmd, args } of commandsOf(seg)) {
+			if (isPrMerge(cmd, args)) return 'merging a pull request';
+			if (isUnraidSsh(cmd, args)) return 'connecting to Unraid';
+			if (isTokenRead(cmd, args)) return 'reading the deployer token';
+			if (writesCoordinatorDoc(seg, cmd, args, ctx)) return 'editing HANDOFF/STATUS/CHANGELOG';
+		}
 	}
 	return null;
 }
 
+const INVALID_ARGS_REASON =
+	'Unexpected arguments: use exactly `node .claude/hooks/coordinator.mjs status`, ' +
+	'`release [--force]` or `claim "<T3 thread title>" [--force]`, with no redirection.';
+
 /**
- * Recognises `node …/coordinator.mjs claim|release|status …` in a Bash command.
- * @returns {{ action: 'claim' | 'release' | 'status', thread: string | null, force: boolean } | null}
+ * Recognises a coordinator command in a Bash command: the script must be node's first
+ * non-flag argument, followed by claim, release or status, and the command must be that
+ * and nothing else.
+ * @returns {{ action: 'claim' | 'release' | 'status', thread: string | null, force: boolean } | { invalid: string } | null}
+ *   null when the command is not a coordinator command; `invalid` when it is one with
+ *   something extra (chained commands, redirection, unexpected arguments).
  */
 export function parseCoordinatorCommand(command) {
 	if (typeof command !== 'string' || !command.includes(SCRIPT_NAME)) return null;
-	for (const seg of parseSegments(command)) {
+	const segments = parseSegments(command);
+	for (const seg of segments) {
 		const { cmd, args } = commandOf(seg);
-		if (cmd !== 'node' && !path.basename(cmd).startsWith(SCRIPT_NAME)) continue;
-		const rest = cmd === 'node' ? args : [cmd, ...args];
-		const s = rest.findIndex((a) => path.basename(a) === SCRIPT_NAME);
-		if (s === -1) continue;
-		const after = rest.slice(s + 1);
-		const force = after.includes('--force');
-		const pos = positionals(after);
-		const action = pos[0];
+		let rest;
+		if (cmd === 'node') {
+			const s = args.findIndex((a) => !a.startsWith('-'));
+			if (s === -1 || path.basename(args[s]) !== SCRIPT_NAME) continue;
+			rest = args.slice(s + 1);
+		} else if (path.basename(cmd) === SCRIPT_NAME) rest = args;
+		else continue;
+		const action = rest[0];
 		if (action !== 'claim' && action !== 'release' && action !== 'status') continue;
-		const thread = action === 'claim' && pos.length > 1 ? pos.slice(1).join(' ') : null;
-		return { action, thread, force };
+		const extra = rest.slice(1);
+		if (segments.length !== 1) return { invalid: COMPOUND_REASON };
+		if (seg.redirs && seg.redirs.length) return { invalid: INVALID_ARGS_REASON };
+		const forces = extra.filter((a) => a === '--force').length;
+		const others = extra.filter((a) => a !== '--force');
+		const bad =
+			action === 'status'
+				? extra.length > 0
+				: forces > 1 ||
+					(action === 'release'
+						? others.length > 0
+						: others.length > 1 || others[0]?.startsWith('-'));
+		if (bad) return { invalid: INVALID_ARGS_REASON };
+		return {
+			action,
+			thread: action === 'claim' && others.length ? others[0] : null,
+			force: forces > 0
+		};
 	}
 	return null;
 }
@@ -466,27 +799,27 @@ function handleCoordinatorCommand(parsed, input, file, now) {
  * PreToolUse decision. Returns the JSON object to print, or null for "no decision".
  * @param {{ session_id?: string, tool_name?: string, tool_input?: any, cwd?: string }} input
  */
-export function preToolUse(input, { file, now = new Date() } = {}) {
+export function preToolUse(input, { file, now = new Date(), root } = {}) {
 	const tool = input.tool_name || '';
 	const toolInput = input.tool_input || {};
 	// Resolved only when needed: most tool calls never touch git or the state file.
 	const stateFile = () => file || statePath(input.cwd || process.cwd());
+	const ctx = { cwd: input.cwd || process.cwd(), root: root || defaultRoot() };
 
 	if (tool === 'Bash') {
 		const parsed = parseCoordinatorCommand(toolInput.command);
-		if (parsed) {
-			// Only a lone coordinator command is handled; anything chained to it would skip
-			// the coordinator-only check below.
-			if (parseSegments(toolInput.command).length !== 1) return deny(COMPOUND_REASON);
+		if (parsed && parsed.invalid) return deny(parsed.invalid);
+		// A clean lone coordinator command is handled here, unless it would also trip a guard
+		// (for example a redirect into HANDOFF).
+		if (parsed && !coordinatorOnlyAction(toolInput.command, ctx))
 			return handleCoordinatorCommand(parsed, input, stateFile(), now);
-		}
 	}
 
 	let label = null;
-	if (tool === 'Bash') label = coordinatorOnlyAction(toolInput.command);
+	if (tool === 'Bash') label = coordinatorOnlyAction(toolInput.command, ctx);
 	else if (tool === 'Edit' || tool === 'Write' || tool === 'MultiEdit') {
-		const p = String(toolInput.file_path || '').replace(/\\/g, '/');
-		if (COORDINATOR_DOC_RE.test(p)) label = 'editing HANDOFF/STATUS/CHANGELOG';
+		if (isCoordinatorDoc(toolInput.file_path || '', ctx))
+			label = 'editing HANDOFF/STATUS/CHANGELOG';
 	} else if (/merge_pull_request$|pull_request_merge$/.test(tool)) {
 		label = 'merging a pull request';
 	}

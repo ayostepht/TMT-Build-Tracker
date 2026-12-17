@@ -8,7 +8,10 @@ import { afterEach, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
 	blockReason,
+	commandOf,
+	commandsOf,
 	coordinatorOnlyAction,
+	parseSegments,
 	parseCoordinatorCommand,
 	preToolUse,
 	readState,
@@ -389,6 +392,516 @@ describe('command detection', () => {
 			parseCoordinatorCommand('node .claude/hooks/coordinator.mjs hook pre-tool-use'),
 			null
 		);
+	});
+});
+
+describe('hardening', () => {
+	const CMD = 'node .claude/hooks/coordinator.mjs';
+	const DOC = 'editing HANDOFF/STATUS/CHANGELOG';
+	const only = (cmd, ctx) => coordinatorOnlyAction(cmd, ctx);
+	const edit = (p, session = OTHER, cwd) => ({
+		session_id: session,
+		tool_name: 'Edit',
+		tool_input: { file_path: p },
+		...(cwd ? { cwd } : {})
+	});
+
+	test('the shipped settings allow only the read-only status command', () => {
+		const settings = JSON.parse(
+			fs.readFileSync(new URL('../settings.json', import.meta.url), 'utf8')
+		);
+		const rules = settings.permissions.allow.filter((r) => r.includes('coordinator.mjs'));
+		assert.deepEqual(rules, ['Bash(node .claude/hooks/coordinator.mjs status)']);
+	});
+
+	describe('coordinator commands must stand alone and be exact', () => {
+		const bad = [
+			`${CMD} status > docs/dev/STATUS.md`,
+			`${CMD} status 2>docs/dev/STATUS.md`,
+			`${CMD} status extra`,
+			`${CMD} status --force`,
+			`${CMD} release extra`,
+			`${CMD} release --force --force`,
+			`${CMD} release >> notes.txt`,
+			`${CMD} claim one two`,
+			`${CMD} claim one --bogus`,
+			`${CMD} claim --bogus`,
+			`${CMD} claim one two --force`,
+			`${CMD} claim one > out.txt`
+		];
+		for (const cmd of bad) {
+			test(`denied: ${cmd}`, () => {
+				claim(HOLDER);
+				const before = fs.readFileSync(file, 'utf8');
+				for (const session of [HOLDER, OTHER]) {
+					assert.equal(decision(run(bash(session, cmd))), 'deny', session);
+				}
+				assert.equal(fs.readFileSync(file, 'utf8'), before, 'state unchanged');
+			});
+		}
+
+		test('documented forms work, in either flag order', () => {
+			assert.equal(run(bash(HOLDER, `${CMD} claim "A title" --force`)), null);
+			assert.equal(readState(file).state.thread, 'A title');
+			assert.equal(run(bash(HOLDER, `${CMD} claim --force Other`)), null);
+			assert.equal(readState(file).state.thread, 'Other');
+			assert.equal(run(bash(HOLDER, `${CMD} status`)), null);
+			assert.equal(run(bash(HOLDER, `${CMD} release`)), null);
+		});
+
+		test('an unquoted multi-word title is now refused (quote it)', () => {
+			const out = run(bash(HOLDER, `${CMD} claim My Thread`));
+			assert.equal(decision(out), 'deny');
+			assert.equal(readState(file).kind, 'none');
+		});
+
+		test('the script must be the first non-flag argument of node', () => {
+			assert.equal(parseCoordinatorCommand(`node --import ./x.mjs ${CMD.slice(5)} claim T`), null);
+			assert.equal(parseCoordinatorCommand(`node other.js ${CMD.slice(5)} claim T`), null);
+			assert.equal(
+				parseCoordinatorCommand(`node --no-warnings ${CMD.slice(5)} status`).action,
+				'status'
+			);
+			assert.equal(run(bash(HOLDER, `node --import ./x.mjs ${CMD.slice(5)} claim T`)), null);
+			assert.equal(readState(file).kind, 'none', 'not recorded as a claim');
+		});
+
+		test('a redirect into a coordinator doc is also caught by the normal guard', () => {
+			claim(HOLDER);
+			const out = run(bash(OTHER, `${CMD} release 2>docs/dev/STATUS.md`));
+			assert.equal(decision(out), 'deny');
+			assert.equal(readState(file).state.sessionId, HOLDER);
+		});
+	});
+
+	describe('reserved words and wrapper flags', () => {
+		const merges = [
+			'if true; then gh pr merge 1; fi',
+			'if gh pr merge 1; then echo ok; fi',
+			'while true; do gh pr merge 1; done',
+			'until false; do gh pr merge 1; done',
+			'if true; then true; elif true; then gh pr merge 1; else true; fi',
+			'! gh pr merge 1',
+			'{ gh pr merge 1; }',
+			'sudo -u x gh pr merge 1',
+			'sudo -g wheel -u x gh pr merge 1',
+			'timeout -s KILL 5 gh pr merge 1',
+			'timeout -k 2 -s TERM 5 gh pr merge 1',
+			'nice -n 5 gh pr merge 1',
+			'env -u FOO gh pr merge 1',
+			'env -u FOO BAR=1 gh pr merge 1',
+			'xargs -n 1 gh pr merge',
+			'xargs -I {} gh pr merge {}',
+			'xargs -P 4 -n 1 gh pr merge'
+		];
+		for (const cmd of merges)
+			test(`blocks: ${cmd}`, () => assert.equal(only(cmd), 'merging a pull request'));
+
+		const others = [
+			['if true; then ssh unraid uptime; fi', 'connecting to Unraid'],
+			['while true; do curl http://h/hooks/status; done', 'a test-copy deployer hook'],
+			['then security find-generic-password -s tmt-deployer -w', 'reading the deployer token']
+		];
+		for (const [cmd, label] of others) test(`blocks: ${cmd}`, () => assert.equal(only(cmd), label));
+
+		for (const cmd of [
+			'sudo -u x ls',
+			'if true; then echo merge; fi',
+			'timeout -s KILL 5 gh pr view 1',
+			'xargs -n 1 echo',
+			'env -u FOO gh pr view 1'
+		])
+			test(`allows: ${cmd}`, () => assert.equal(only(cmd), null));
+
+		test('commandOf skips reserved words and value flags', () => {
+			assert.deepEqual(commandOf(['then', 'gh', 'pr']), { cmd: 'gh', args: ['pr'], start: 1 });
+			assert.equal(commandOf(['sudo', '-u', 'root', 'ls']).cmd, 'ls');
+		});
+	});
+
+	describe('redirections', () => {
+		test('parseSegments records targets apart from arguments', () => {
+			const [seg] = parseSegments('echo x>f');
+			assert.deepEqual([...seg], ['echo', 'x']);
+			assert.deepEqual(seg.redirs, [{ op: '>', target: 'f' }]);
+			const [seg2] = parseSegments('cmd a 2>&1 >> out.txt <in.txt');
+			assert.deepEqual([...seg2], ['cmd', 'a']);
+			assert.deepEqual(seg2.redirs, [
+				{ op: '>&', target: '1' },
+				{ op: '>>', target: 'out.txt' },
+				{ op: '<', target: 'in.txt' }
+			]);
+			assert.deepEqual(parseSegments('echo x &>f')[0].redirs, [{ op: '&>', target: 'f' }]);
+			assert.deepEqual(parseSegments('echo x >|f')[0].redirs, [{ op: '>|', target: 'f' }]);
+		});
+
+		test('a quoted or escaped operator is a plain word', () => {
+			const [seg] = parseSegments(`echo '>' "a>b" c\\>d`);
+			assert.deepEqual([...seg], ['echo', '>', 'a>b', 'c>d']);
+			assert.deepEqual(seg.redirs, []);
+		});
+
+		const blocked = [
+			'echo x>docs/dev/STATUS.md',
+			'echo x>>docs/dev/STATUS.md',
+			'echo x>|docs/dev/STATUS.md',
+			'echo x&>docs/dev/STATUS.md',
+			'echo x &>> docs/dev/STATUS.md',
+			'echo x >& docs/dev/STATUS.md',
+			'echo x 2>docs/dev/STATUS.md',
+			'echo x 2>&1 > docs/dev/STATUS.md',
+			'> docs/dev/STATUS.md',
+			'echo "x" > "docs/dev/STATUS.md"',
+			'true;echo x>docs/dev/HANDOFF.md'
+		];
+		for (const cmd of blocked) test(`blocks: ${cmd}`, () => assert.equal(only(cmd), DOC));
+
+		const allowed = [
+			"echo '>' docs/dev/STATUS.md",
+			'echo "x > docs/dev/STATUS.md"',
+			'echo a\\>docs/dev/STATUS.md',
+			'cat < docs/dev/STATUS.md',
+			'cat<docs/dev/STATUS.md',
+			'make 2>&1 | tee build.log',
+			'echo x >/dev/null 2>&1',
+			'echo x>other.md'
+		];
+		for (const cmd of allowed) test(`allows: ${cmd}`, () => assert.equal(only(cmd), null));
+	});
+
+	describe('ordinary commands stay allowed for a facilitator', () => {
+		const ok = [
+			'gh pr view 1 --json mergeStateStatus',
+			'gh pr list',
+			'git merge origin/edge',
+			'echo "gh pr merge" > /dev/null',
+			'echo "gh pr merge"',
+			'npx prettier --write docs/dev/dev-environments.md',
+			'npx prettier --write docs/architecture.md',
+			'echo x > docs/architecture.md'
+		];
+		for (const cmd of ok)
+			test(`allows: ${cmd}`, () => {
+				claim(HOLDER);
+				assert.equal(run(bash(OTHER, cmd)), null);
+			});
+
+		test('editing docs/architecture.md and dev-environments.md is allowed', () => {
+			claim(HOLDER);
+			for (const p of ['docs/architecture.md', 'docs/dev/dev-environments.md'])
+				assert.equal(run(edit(p)), null, p);
+		});
+	});
+
+	describe('protected paths are resolved', () => {
+		beforeEach(() => {
+			fs.mkdirSync(path.join(dir, 'docs', 'dev'), { recursive: true });
+			fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+			fs.writeFileSync(path.join(dir, 'docs', 'dev', 'STATUS.md'), 'x');
+			fs.symlinkSync(path.join(dir, 'docs', 'dev'), path.join(dir, 'linkdocs'));
+			fs.symlinkSync(path.join(dir, 'docs', 'dev', 'STATUS.md'), path.join(dir, 'notes.md'));
+			claim(HOLDER);
+		});
+		const rootRun = (input) =>
+			preToolUse(input, { file, root: dir, now: new Date('2026-12-08T10:00:00Z') });
+
+		test('dot segments, absolute paths, a parent cwd, symlinked folders and files', () => {
+			const paths = [
+				['./docs/dev/../dev/STATUS.md', dir],
+				['docs/dev/sub/../STATUS.md', dir], // the folder in the middle does not exist
+				[path.join(dir, 'docs', 'dev', 'STATUS.md')],
+				[path.join(fs.realpathSync(dir), 'docs', 'dev', 'STATUS.md')],
+				['../docs/dev/STATUS.md', path.join(dir, 'src')],
+				['linkdocs/STATUS.md', dir],
+				['notes.md', dir],
+				['/elsewhere/checkout/docs/dev/STATUS.md']
+			];
+			for (const [p, cwd] of paths) assert.equal(decision(rootRun(edit(p, OTHER, cwd))), 'deny', p);
+			assert.equal(rootRun(edit('./docs/dev/../dev/STATUS.md', HOLDER, dir)), null);
+		});
+
+		test('neighbours are not caught', () => {
+			for (const p of ['docs/dev/STATUS.md.bak', 'docs/STATUS.md', 'src/x.ts', 'linkdocs/other.md'])
+				assert.equal(rootRun(edit(p, OTHER, dir)), null, p);
+		});
+
+		test('shell writes resolve the same way', () => {
+			const ctx = { cwd: path.join(dir, 'src'), root: dir };
+			for (const cmd of [
+				'echo x > ../docs/dev/STATUS.md',
+				'echo x > ./../docs/dev/../dev/STATUS.md',
+				`tee -a ${path.join(dir, 'docs', 'dev', 'STATUS.md')}`,
+				'cp /tmp/a ../linkdocs/STATUS.md',
+				'cp /tmp/STATUS.md ../docs/dev/'
+			])
+				assert.equal(only(cmd, ctx), DOC, cmd);
+			assert.equal(only('echo x > STATUS.md', ctx), null);
+		});
+
+		test('case: status.md is STATUS.md on macOS and Windows only', () => {
+			const caseInsensitive = process.platform === 'darwin' || process.platform === 'win32';
+			const out = rootRun(edit('docs/dev/status.md', OTHER, dir));
+			assert.equal(decision(out), caseInsensitive ? 'deny' : 'none');
+		});
+	});
+});
+
+describe('second hardening round', () => {
+	const DOC = 'editing HANDOFF/STATUS/CHANGELOG';
+	const MERGE = 'merging a pull request';
+	const only = (cmd, ctx) => coordinatorOnlyAction(cmd, ctx);
+	const edit = (p, cwd) => ({
+		session_id: OTHER,
+		tool_name: 'Edit',
+		tool_input: { file_path: p },
+		cwd
+	});
+	let ctx;
+	beforeEach(() => {
+		fs.mkdirSync(path.join(dir, 'docs', 'dev'), { recursive: true });
+		fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+		fs.mkdirSync(path.join(dir, '.claude', 'worktrees', 'w1', 'docs', 'dev'), { recursive: true });
+		ctx = { cwd: dir, root: dir };
+		claim(HOLDER);
+	});
+
+	describe('absolute and root-relative forms', () => {
+		const spellings = (name) => [
+			[`docs/dev/${name}`, dir],
+			[`./docs/dev/${name}`, dir],
+			[`docs/dev/../dev/${name}`, dir],
+			[`../docs/dev/${name}`, path.join(dir, 'src')],
+			[`../../docs/dev/${name}`, path.join(dir, 'docs', 'dev')],
+			[path.join(dir, 'docs', 'dev', name), '/'],
+			[path.join(fs.realpathSync(dir), 'docs', 'dev', name), '/'],
+			// another worktree of the repository, inside and outside the root
+			[path.join(dir, '.claude', 'worktrees', 'w1', 'docs', 'dev', name), '/'],
+			[`docs/dev/${name}`, path.join(dir, '.claude', 'worktrees', 'w1')],
+			[`/somewhere/else/checkout/docs/dev/${name}`, dir]
+		];
+		for (const name of ['HANDOFF.md', 'STATUS.md', 'CHANGELOG.md'])
+			test(`${name}: every spelling is caught`, () => {
+				for (const [p, cwd] of spellings(name))
+					assert.equal(
+						decision(
+							preToolUse(edit(p, cwd), { file, root: dir, now: new Date('2026-12-08T10:00:00Z') })
+						),
+						'deny',
+						`${p} from ${cwd}`
+					);
+			});
+
+		test('shell writes use the same forms', () => {
+			for (const cmd of [
+				`echo x > ${path.join(dir, 'docs', 'dev', 'STATUS.md')}`,
+				'echo x > ../docs/dev/HANDOFF.md',
+				`tee ${path.join(dir, '.claude', 'worktrees', 'w1', 'docs', 'dev', 'CHANGELOG.md')}`
+			])
+				assert.equal(only(cmd, { cwd: path.join(dir, 'src'), root: dir }), DOC, cmd);
+		});
+
+		test('neighbours stay allowed in every form', () => {
+			for (const p of [
+				path.join(dir, 'docs', 'dev', 'notes.md'),
+				path.join(dir, 'docs', 'STATUS.md'),
+				path.join(dir, 'STATUS.md'),
+				'/somewhere/else/docs/dev/STATUS.md.bak'
+			])
+				assert.equal(
+					preToolUse(edit(p, dir), { file, root: dir, now: new Date('2026-12-08T10:00:00Z') }),
+					null,
+					p
+				);
+		});
+	});
+
+	describe('symlinks are resolved, also when parts do not exist', () => {
+		beforeEach(() => {
+			const link = (target, name) => fs.symlinkSync(target, path.join(dir, name));
+			link(path.join(dir, 'docs', 'dev'), 'to_dev');
+			// a folder link whose target does not exist, but resolves to docs/dev lexically
+			link(path.join('docs', 'dev', 'nosuch', '..'), 'nodev');
+			// a dangling file link whose target is a protected doc that does not exist yet
+			link(path.join(dir, 'docs', 'dev', 'CHANGELOG.md'), 'ghostdoc');
+			link('ghostdoc', 'hop2');
+			link('hop2', 'hop1');
+			// loops and a chain longer than the limit
+			link('loop_b', 'loop_a');
+			link('loop_a', 'loop_b');
+			for (let n = 0; n < 10; n++) link(`chain${n + 1}`, `chain${n}`);
+			link(path.join(dir, 'docs', 'dev', 'STATUS.md'), 'chain10');
+		});
+		const caught = (p, cwd = dir) =>
+			decision(preToolUse(edit(p, cwd), { file, root: dir, now: new Date() })) === 'deny';
+
+		test('a folder link addressed through to a protected file', () => {
+			assert.ok(caught('to_dev/STATUS.md'));
+			assert.ok(caught('to_dev/HANDOFF.md'));
+			assert.ok(caught('../to_dev/STATUS.md', path.join(dir, 'src')));
+		});
+
+		test('a missing parent folder does not fail open', () => {
+			assert.ok(caught('nodev/STATUS.md'));
+			assert.ok(caught('to_dev/not/there/../../HANDOFF.md'));
+			assert.equal(only('echo x > nodev/CHANGELOG.md', ctx), DOC);
+		});
+
+		test('a dangling symlink to a protected doc, also through a chain of links', () => {
+			assert.ok(caught('ghostdoc'));
+			assert.ok(caught('hop1'));
+			assert.equal(only('echo x > hop1', ctx), DOC);
+			assert.equal(only('tee ghostdoc', ctx), DOC);
+		});
+
+		test('a protected doc that is itself a link, reached through a linked folder', () => {
+			fs.mkdirSync(path.join(dir, 'other'));
+			fs.symlinkSync(
+				path.join(dir, 'docs', 'dev', 'HANDOFF.md'),
+				path.join(dir, 'other', 'note.md')
+			);
+			fs.symlinkSync(path.join(dir, 'other'), path.join(dir, 'via_other'));
+			fs.writeFileSync(path.join(dir, 'docs', 'dev', 'HANDOFF.md'), 'x');
+			assert.ok(caught('via_other/note.md'));
+			// the same, with the final target not existing (dangling)
+			fs.rmSync(path.join(dir, 'docs', 'dev', 'HANDOFF.md'));
+			assert.ok(caught('via_other/note.md'));
+			assert.equal(only('echo x > via_other/note.md', ctx), DOC);
+		});
+
+		test('loops and over-long chains do not crash and are not protected', () => {
+			assert.ok(!caught('loop_a'));
+			assert.ok(!caught('chain0'), 'beyond the limit of 8 links');
+			assert.ok(caught('chain3'), 'within the limit');
+		});
+
+		test('a link to something else stays allowed', () => {
+			fs.symlinkSync(path.join(dir, 'src'), path.join(dir, 'to_src'));
+			assert.ok(!caught('to_src/x.ts'));
+		});
+	});
+
+	describe('wrapper flags', () => {
+		const merges = [
+			'time gh pr merge 1',
+			'time -p gh pr merge 1',
+			'time -f %e gh pr merge 1',
+			'command gh pr merge 1',
+			'nohup gh pr merge 1',
+			'stdbuf -oL gh pr merge 1',
+			'stdbuf -o L gh pr merge 1',
+			'ionice -c 3 gh pr merge 1',
+			'ionice -n 7 -c2 gh pr merge 1',
+			'setsid gh pr merge 1',
+			'setsid -f gh pr merge 1',
+			'sudo --user root gh pr merge 1',
+			'sudo --chdir /tmp --user=root gh pr merge 1',
+			'sudo -n -u root gh pr merge 1',
+			'timeout --signal KILL 5 gh pr merge 1',
+			'timeout --kill-after=2 5 gh pr merge 1',
+			'nice --adjustment 5 gh pr merge 1',
+			'nice -n5 gh pr merge 1',
+			'env --unset FOO gh pr merge 1',
+			'env --chdir /tmp gh pr merge 1',
+			'env -P /usr/bin gh pr merge 1',
+			'env -i gh pr merge 1',
+			'xargs --max-args 1 gh pr merge',
+			'xargs --max-procs=2 gh pr merge',
+			'xargs -J % gh pr merge %',
+			'xargs -0 -n1 gh pr merge',
+			'caffeinate -t 5 gh pr merge 1',
+			'exec -a x gh pr merge 1'
+		];
+		for (const cmd of merges) test(`blocks: ${cmd}`, () => assert.equal(only(cmd), MERGE));
+
+		const splits = [
+			"env -S 'gh pr merge 1'",
+			'env --split-string "gh pr merge 1"',
+			'env --split-string="gh pr merge 1"',
+			'env -S"gh pr merge 1"',
+			'env FOO=1 -S "gh pr merge 1"',
+			'env -S \'sh -c "gh pr merge 1"\'',
+			"sudo env -S 'gh pr merge 1'"
+		];
+		for (const cmd of splits) test(`env -S: ${cmd}`, () => assert.equal(only(cmd), MERGE));
+
+		test('xargs: --max-lines, --eof and --replace take no separate value', () => {
+			for (const cmd of [
+				'xargs --max-lines gh pr merge 1',
+				'xargs --eof gh pr merge 1',
+				'xargs --replace gh pr merge 1',
+				'xargs --max-lines=1 gh pr merge 1',
+				'xargs --eof=END gh pr merge 1'
+			])
+				assert.equal(only(cmd), MERGE, cmd);
+			assert.equal(commandOf(['xargs', '--max-lines', 'gh', 'pr']).cmd, 'gh');
+			assert.equal(only('xargs --max-lines echo hi'), null);
+		});
+
+		test('env -S inside a flag cluster, as an abbreviation, or behind an unknown flag', () => {
+			for (const cmd of [
+				'env -iS "gh pr merge 1"',
+				'env -i0vS "gh pr merge 1"',
+				'env -iS"gh pr merge 1"',
+				'env --split "gh pr merge 1"',
+				'env --split-s "gh pr merge 1"',
+				'env --split="gh pr merge 1"',
+				'env --frobnicate "gh pr merge 1"',
+				'env --frobnicate="gh pr merge 1"',
+				'env -Z FOO=1 "gh pr merge 1"',
+				'env -Z FOO="gh pr merge 1" x'
+			])
+				assert.equal(only(cmd), MERGE, cmd);
+		});
+
+		test('env -S also reaches other guards', () => {
+			assert.equal(only("env -S 'ssh unraid uptime'"), 'connecting to Unraid');
+			assert.equal(only("env -S 'tee docs/dev/STATUS.md'", ctx), DOC);
+		});
+
+		test('an unrecognised wrapper flag: every later word may start the command', () => {
+			for (const cmd of [
+				'sudo --frobnicate gh pr merge 1',
+				'sudo --frobnicate x gh pr merge 1',
+				'timeout --frobnicate 5 gh pr merge 1',
+				'time --frobnicate gh pr merge 1',
+				'xargs -Z 3 gh pr merge',
+				'nice -q 4 gh pr merge 1',
+				'setsid -Q x gh pr merge 1',
+				'sudo -Q -u x ssh unraid uptime'
+			])
+				assert.notEqual(only(cmd), null, cmd);
+			assert.equal(only('sudo --frobnicate tee docs/dev/STATUS.md', ctx), DOC);
+		});
+
+		test('commandsOf lists the primary command first, then the fail-closed alternates', () => {
+			const [first, ...rest] = commandsOf(['sudo', '--frobnicate', 'x', 'gh', 'pr']);
+			assert.equal(first.cmd, 'x');
+			assert.deepEqual(
+				rest.map((c) => c.cmd),
+				['gh', 'pr']
+			);
+			assert.equal(commandsOf(['sudo', '-n', 'true']).length, 1);
+		});
+
+		for (const cmd of [
+			'env FOO=1 npm test',
+			'env -i FOO="a b" npm test',
+			'env -iv FOO="a b" npm test',
+			'time git status',
+			'sudo -n true',
+			'timeout 30 gh pr view 1',
+			'nice -n 5 npm run lint',
+			'stdbuf -oL cat x',
+			'env -S "npm test"',
+			'env -i PATH=/bin ls',
+			'xargs -n 1 echo merge',
+			'setsid sleep 1',
+			'time -p gh pr list'
+		])
+			test(`allows for a facilitator: ${cmd}`, () => {
+				assert.equal(only(cmd), null);
+				assert.equal(run(bash(OTHER, cmd)), null);
+			});
 	});
 });
 

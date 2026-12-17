@@ -199,7 +199,9 @@ coordinator by itself.)
   session: merging a pull request (`gh pr merge`, `gh api …/merge`, the T3 and GitHub merge
   tools), the deployer hooks and their token, SSH or copies to Unraid, and edits of
   `docs/dev/HANDOFF.md`, `STATUS.md` and `CHANGELOG.md`. With no claim nothing is blocked
-  (a session working alone).
+  (a session working alone). Run the claim, release and status commands on their own, with
+  the thread title quoted: chained commands, redirections and extra arguments are refused,
+  and only `status` runs without a permission prompt.
 - **A new session when a coordinator is active** (the start-up hook says so, or a block
   message names it): it is a facilitator. It finds the coordinator's thread
   (`t3_thread_search` by title), checks that it is live (`t3_thread_read`: not archived or
