@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at a3ddb7f; the test copy is on r117 = `edge` a3ddb7f)._
+_Last updated: 2026-12-15 (0.12.1 is the published release: tag `v0.12.1` on `main` 49c808d; item 0 below describes it and the release routine; `edge` is the default branch and is at a137720; the test copy is on r118 = `edge` a137720)._
 
 This file holds **current facts only**: what works, what's open, what's next, what's
 decided. History goes in `docs/dev/CHANGELOG.md`; how things work goes in
@@ -26,9 +26,16 @@ done. Keep it under ~150 lines.
    in git and are updated in batches. **A `planner` agent** owns the print planner and
    Stats since the same day (`.claude/agents/planner.md`).
    **On `edge` since 0.12.1 (2026-12-15, no migration in any; the test copy holds all of
-   it up to #326 as r117; the maintainer checked r107 to r114 (2026-12-16: "Checks look good
-   on both hosted and self hosted") and r115 and r116 (2026-12-17: "Self hosted passes");
-   r117 is not checked yet).**
+   it up to #328 as r118; the maintainer checked r107 to r114 (2026-12-16: "Checks look good
+   on both hosted and self hosted"), r115 and r116 (2026-12-17: "Self hosted passes") and
+   the "Monitoring stopped" card of r117 (2026-12-17: "a passed"); "End not seen" of r117
+   and r118 are not checked yet).**
+   _#328:_ a print that ends while the printer was not seen for 10 minutes or more (server
+   down, printer off the network) closes as `unseen` ("End not seen") instead of
+   `cancelled`; shorter gaps still read cancelled. The hint reads "The printer was not
+   being watched when this print ended." (maintainer, 2026-12-17: "yes 'End not seen'").
+   The camera endpoints keep answering for a stopped printer (maintainer, 2026-12-17:
+   "sure"; the Snapmaker camera wake relies on it).
    _#304:_ a new build or draft starts with 0 spools; `recommendedSpools` is only a
    suggestion ("Need about N spools · I have N", `SpoolSuggestion.svelte`). A colour with no
    spools is short by what is left to print; a Not on hand colour is never also short

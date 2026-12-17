@@ -7,11 +7,16 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r118** (published `edge` a137720, digest `sha256:a45ef720af38…2017fa97468d45`, 2026-12-17 17:54 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261217-175432-a137720.db`, health ok): #328 (a print that ends during
+  an outage of 10 minutes or more reads "End not seen"). Not checked by the maintainer yet.
 - **r117** (published `edge` a3ddb7f, digest `sha256:54db83a1ca81…038944cd55a8b12e`, 2026-12-17 05:43 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261217-054356-a3ddb7f.db`, health ok): #325 (a print that ends while
   monitoring is stopped reads "End not seen") and #326 (a linked print on a stopped
-  printer reads "Monitoring stopped" on the build). Not checked by the maintainer yet.
+  printer reads "Monitoring stopped" on the build). The maintainer checked the
+  "Monitoring stopped" card (2026-12-17: "a passed"); "End not seen" waits for a print to end.
 - **r116** (published `edge` 5f0ccac, digest `sha256:b2afaa99bf3e…95686ff682b9c5f`, 2026-12-16 23:50 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261216-235029-5f0ccac.db`, health ok): #321 (a printer with monitoring
