@@ -27,7 +27,7 @@ done. Keep it under ~150 lines.
    Stats since the same day (`.claude/agents/planner.md`).
    **On `edge` since 0.12.1 (2026-12-15, no migration in any; the test copy holds all of
    it up to #321 as r116; the maintainer checked r107 to r114 (2026-12-16: "Checks look good
-   on both hosted and self hosted"); r115 and r116 are not checked yet).**
+   on both hosted and self hosted"); and r115 and r116 (2026-12-17: "Self hosted passes")).**
    _#304:_ a new build or draft starts with 0 spools; `recommendedSpools` is only a
    suggestion ("Need about N spools · I have N", `SpoolSuggestion.svelte`). A colour with no
    spools is short by what is left to print; a Not on hand colour is never also short
@@ -71,8 +71,7 @@ done. Keep it under ~150 lines.
    (`/printers/new`); `/integrations` answers a 308 to `/printers` and the Integrations
    menu entry is gone. The chapter switcher and the nav follow the chapter being viewed
    (`shownTeamId` in `(app)/+layout.svelte`), because `setActiveOrganization` runs after
-   the app layout load. Open: `docs/images/screenshot-integrations.png` is unused and waits
-   for a decision on deleting it; one keyboard step in `printers-one-place.spec.ts`
+   the app layout load. Open: one keyboard step in `printers-one-place.spec.ts`
    retries; the hosted port (its Spoolman line and Moonraker link option need a check).
    _#315:_ the Members tab has the same top space as Builds and Printers; the setup
    wizard's grid column is `minmax(0, 1fr)` so the Back / Continue bar fits at 360 px;
