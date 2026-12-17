@@ -188,3 +188,40 @@ describe('Supervisor drops statuses of a replaced connection', () => {
 		expect(unsubs).toBe(1);
 	});
 });
+
+describe('Supervisor tells the job lifecycle when the printer was last seen', () => {
+	const idle: PrinterStatus = { state: 'idle', progress: null };
+
+	it('after a restart only the stored lastSeenAt is known: a long gap reads "unseen"', () => {
+		const { db, id, a, sup } = setup();
+		sup.refresh(id);
+		a.handles[0].cb!(st('one.gcode'));
+		// A server restart: a new supervisor, an empty memory, an old stored time.
+		sup.stop();
+		db.update(printers)
+			.set({ lastSeenAt: new Date(Date.now() - 60 * 60_000) })
+			.where(eq(printers.id, id))
+			.run();
+		const a2 = fakeAdapter();
+		const sup2 = new Supervisor(db, {
+			'elegoo-sdcp': a2.connect,
+			moonraker: a2.connect,
+			octoprint: a2.connect,
+			'bambu-lan': a2.connect,
+			manual: a2.connect
+		});
+		sup2.refresh(id);
+		a2.handles[0].cb!(idle);
+		expect(db.select().from(printerJobs).get()!.status).toBe('unseen');
+		sup2.stop();
+	});
+
+	it('a printer seen a moment ago that goes idle is "cancelled" (the write does not reset the gap)', () => {
+		const { db, id, a, sup } = setup();
+		sup.refresh(id);
+		a.handles[0].cb!(st('one.gcode'));
+		a.handles[0].cb!(idle);
+		expect(db.select().from(printerJobs).get()!.status).toBe('cancelled');
+		sup.stop();
+	});
+});

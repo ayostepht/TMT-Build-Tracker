@@ -746,17 +746,33 @@ function monitoringWasStopped(job: JobRow): boolean {
 	return job.finishedAt != null && (job.status === 'printing' || job.status === 'paused');
 }
 
-/** Feed one status of a printer into the job lifecycle. Idempotent for repeated identical statuses. */
+/**
+ * How long a printer may go unseen before a print that is gone on its return reads "End not
+ * seen" instead of "Cancelled". A maker who cancels at the printer while the app watches is
+ * seen again within seconds; a server restart or a printer off the network takes longer.
+ */
+export const UNSEEN_GAP_MS = 10 * 60_000;
+
+/**
+ * Feed one status of a printer into the job lifecycle. Idempotent for repeated identical
+ * statuses. `lastSeenBefore` is when the printer last reported a status before this one (the
+ * supervisor reads it before it writes `lastSeenAt`); a gap of `UNSEEN_GAP_MS` or more means
+ * the app was not watching, so an open job that is gone ends as `unseen`, not `cancelled`.
+ */
 export function processStatus(
 	db: Db,
 	printerId: string,
 	s: PrinterStatus,
-	now = new Date()
+	now = new Date(),
+	lastSeenBefore: Date | null = null
 ): ProcessResult {
 	const printer = db.select().from(printers).where(eq(printers.id, printerId)).get();
 	if (!printer) return { changed: false };
 	let active = activeJob(db, printerId);
 	let changed = false;
+	const unwatched =
+		lastSeenBefore != null && now.getTime() - lastSeenBefore.getTime() >= UNSEEN_GAP_MS;
+	const endNotSeen = (job: JobRow) => unwatched || monitoringWasStopped(job);
 	if (active && closeExtraActive(db, printer, active, now)) changed = true;
 	const running = (s.state === 'printing' || s.state === 'paused') && !!s.fileName;
 
@@ -772,7 +788,7 @@ export function processStatus(
 					db,
 					printer,
 					active,
-					monitoringWasStopped(active) ? 'unseen' : 'cancelled',
+					endNotSeen(active) ? 'unseen' : 'cancelled',
 					{ ...s, progress: active.progress },
 					now
 				);
@@ -820,7 +836,7 @@ export function processStatus(
 				: s.state === 'idle'
 					? (active.progress ?? 0) >= 98
 						? 'done'
-						: monitoringWasStopped(active)
+						: endNotSeen(active)
 							? 'unseen'
 							: 'cancelled'
 					: s.cancelled

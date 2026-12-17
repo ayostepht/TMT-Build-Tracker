@@ -18,7 +18,7 @@ import { createBuild } from '../builds/create';
 import { setOrgSettings } from '../org-settings';
 import { templateSeeds } from '../seed';
 import { seedTemplates } from '../seed/run';
-import { buildJobs, confirmJob, processStatus, teamJobs } from './jobs';
+import { buildJobs, confirmJob, processStatus, teamJobs, UNSEEN_GAP_MS } from './jobs';
 import { createPrinter, updatePrinter } from './store';
 
 let db: Db;
@@ -153,5 +153,69 @@ describe('a print that ends while monitoring is stopped', () => {
 				.all()
 				.map((r) => r.hours)
 		).toContain(2.5);
+	});
+});
+
+describe('a print that ends during a long gap in seeing the printer', () => {
+	const idle: PrinterStatus = { state: 'idle', progress: null };
+	// The last status was seen at minute 30; the next one arrives `gapMin` minutes later.
+	const afterGap = (gapMin: number, s: PrinterStatus) =>
+		processStatus(db, printerId, s, at(30 + gapMin), at(30));
+	const gapMin = UNSEEN_GAP_MS / 60_000;
+
+	it('idle below 98 percent after a long gap is "unseen" and asks the maker', () => {
+		setOrgSettings(db, 'org1', { autoLogPrints: true });
+		processStatus(db, printerId, printing(FILE, 40, 1800), at(30));
+		afterGap(gapMin, idle);
+		const [j] = jobs();
+		expect(j.status).toBe('unseen');
+		expect(j.runId).toBeNull();
+		expect(db.select().from(printRuns).all()).toHaveLength(0);
+		expect(buildJobs(db, buildId, 'org1')[0]).toMatchObject({
+			status: 'unseen',
+			pendingConfirm: true
+		});
+		const act = db.select().from(activity).where(eq(activity.kind, 'printer.job.done')).get()!;
+		expect(act.payload).toMatchObject({ result: 'unseen', auto: false });
+	});
+
+	it('a different file after a long gap: the old job is unseen, a new one starts', () => {
+		processStatus(db, printerId, printing(FILE, 40, 1800), at(30));
+		afterGap(300, printing('Plate 2 - Handle Right.gcode', 5, 300));
+		const all = jobs();
+		expect(all).toHaveLength(2);
+		expect(all.find((j) => j.fileName === FILE)!.status).toBe('unseen');
+		expect(all.find((j) => j.fileName !== FILE)!.status).toBe('printing');
+	});
+
+	it('a shorter gap keeps "cancelled"', () => {
+		processStatus(db, printerId, printing(FILE, 40, 1800), at(30));
+		afterGap(gapMin - 1, idle);
+		expect(jobs()[0].status).toBe('cancelled');
+	});
+
+	it('no known previous time keeps "cancelled"', () => {
+		processStatus(db, printerId, printing(FILE, 40, 1800), at(30));
+		processStatus(db, printerId, idle, at(600));
+		expect(jobs()[0].status).toBe('cancelled');
+	});
+
+	it('the same file still printing after a long gap continues', () => {
+		processStatus(db, printerId, printing(FILE, 40, 1800), at(30));
+		afterGap(300, printing(FILE, 80, 5400));
+		expect(jobs()).toHaveLength(1);
+		expect(jobs()[0]).toMatchObject({ status: 'printing', progress: 80 });
+	});
+
+	it('idle at 98 percent or more after a long gap is still "done"', () => {
+		processStatus(db, printerId, printing(FILE, 99, 5400), at(30));
+		afterGap(300, idle);
+		expect(jobs()[0].status).toBe('done');
+	});
+
+	it('a failed state after a long gap is believed', () => {
+		processStatus(db, printerId, printing(FILE, 40, 1800), at(30));
+		afterGap(300, { state: 'failed', progress: 40, fileName: FILE });
+		expect(jobs()[0].status).toBe('failed');
 	});
 });
