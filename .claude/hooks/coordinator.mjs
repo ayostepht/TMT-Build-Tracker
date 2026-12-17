@@ -369,17 +369,28 @@ const WRAPPER_FLAGS = {
 			'-R',
 			'-S',
 			'--max-args',
-			'--replace',
 			'--max-procs',
-			'--max-lines',
 			'--max-chars',
-			'--eof',
 			'--delimiter',
 			'--arg-file',
 			'--process-slot-var',
 			'--max-replace-chars'
 		],
-		['-0', '-p', '-r', '-t', '-x', '-o', '--null', '--no-run-if-empty', '--verbose', '--exit']
+		[
+			'-0',
+			'-p',
+			'-r',
+			'-t',
+			'-x',
+			'-o',
+			'--null',
+			'--no-run-if-empty',
+			'--verbose',
+			'--exit',
+			'--replace',
+			'--max-lines',
+			'--eof'
+		]
 	),
 	caffeinate: flags(['-t', '-w'], ['-d', '-i', '-m', '-s', '-u']),
 	exec: flags(['-a'], ['-c', '-l']),
@@ -460,21 +471,50 @@ export function commandOf(words) {
 	return commandsOf(words)[0];
 }
 
-/** The scripts given to `env -S` / `--split-string`, which env splits and runs as a command. */
+const ENV_BOOLEAN_CLUSTER_RE = /^-[i0v]*S/;
+
+/**
+ * The scripts `env` would split and run: the value of `-S` (also inside a cluster of boolean
+ * flags such as `-iS`), of `--split-string` or an unambiguous abbreviation of it; and, failing
+ * closed, any word that holds whitespace after an `env` flag this hook does not know (also the
+ * value after `=`), since that flag may be one that takes a script.
+ */
 function envSplitStrings(words) {
 	const out = [];
+	const spec = WRAPPER_FLAGS.env;
 	for (let k = 0; k < words.length; k++) {
 		if (path.basename(words[k]) !== 'env') continue;
+		let unknown = false;
 		for (let j = k + 1; j < words.length; j++) {
 			const f = words[j];
-			if (ENV_ASSIGN_RE.test(f)) continue;
-			if (!f.startsWith('-')) break;
-			if (f === '-S' || f === '--split-string') {
-				if (words[j + 1] !== undefined) out.push(words[j + 1]);
-				j++;
-			} else if (f.startsWith('--split-string=')) out.push(f.slice('--split-string='.length));
-			else if (/^-S./.test(f)) out.push(f.slice(2));
-			else if (WRAPPER_FLAGS.env.value.has(f)) j++;
+			if (ENV_ASSIGN_RE.test(f)) {
+				if (unknown && /\s/.test(f)) out.push(f.slice(f.indexOf('=') + 1));
+				continue;
+			}
+			if (!f.startsWith('-')) {
+				if (unknown && /\s/.test(f)) out.push(f);
+				if (!unknown) break;
+				continue;
+			}
+			const long = f.startsWith('--') ? f.slice(2).split('=')[0] : null;
+			if (long && long.length > 1 && 'split-string'.startsWith(long)) {
+				if (f.includes('=')) out.push(f.slice(f.indexOf('=') + 1));
+				else if (words[j + 1] !== undefined) {
+					out.push(words[j + 1]);
+					j++;
+				}
+			} else if (ENV_BOOLEAN_CLUSTER_RE.test(f)) {
+				const rest = f.slice(f.indexOf('S') + 1);
+				if (rest) out.push(rest);
+				else if (words[j + 1] !== undefined) {
+					out.push(words[j + 1]);
+					j++;
+				}
+			} else if (spec.value.has(f)) j++;
+			else if (!recognisedFlag(spec, f)) {
+				unknown = true;
+				if (/\s/.test(f)) out.push(f.includes('=') ? f.slice(f.indexOf('=') + 1) : f);
+			}
 		}
 	}
 	return out;
@@ -530,7 +570,11 @@ export const defaultRoot = () =>
 export function isCoordinatorDoc(p, ctx = {}) {
 	const cwd = ctx.cwd || process.cwd();
 	const abs = path.resolve(cwd, normalizePath(p));
-	const forms = [abs, resolveLinks(abs)];
+	// Every hop counts: as typed, parent folder resolved, fully resolved, and each step the
+	// walk over dangling links took.
+	const trail = [];
+	const parentReal = path.join(resolveLinks(path.dirname(abs)), path.basename(abs));
+	const forms = [abs, parentReal, resolveLinks(abs, 0, trail), ...trail];
 	const root = ctx.root || defaultRoot();
 	const roots = [root, realOrSelf(root)];
 	// Each form is tested as an absolute path and, inside the root, as a root-relative one, so
@@ -551,7 +595,7 @@ export function isCoordinatorDoc(p, ctx = {}) {
  * ancestor is resolved and the remaining components are appended; a dangling symlink is
  * followed through readlink (at most 8 links, against loops).
  */
-function resolveLinks(p, links = 0) {
+function resolveLinks(p, links = 0, trail = []) {
 	try {
 		return fs.realpathSync(p);
 	} catch {
@@ -559,12 +603,16 @@ function resolveLinks(p, links = 0) {
 	}
 	const parent = path.dirname(p);
 	if (parent === p) return p;
-	const resolvedParent = resolveLinks(parent, links);
+	const resolvedParent = resolveLinks(parent, links, trail);
 	const full = path.join(resolvedParent, path.basename(p));
+	trail.push(full);
 	if (links >= 8) return full;
 	try {
-		if (fs.lstatSync(full).isSymbolicLink())
-			return resolveLinks(path.resolve(resolvedParent, fs.readlinkSync(full)), links + 1);
+		if (fs.lstatSync(full).isSymbolicLink()) {
+			const next = path.resolve(resolvedParent, fs.readlinkSync(full));
+			trail.push(next);
+			return resolveLinks(next, links + 1, trail);
+		}
 	} catch {
 		// Nothing there: the path as resolved so far.
 	}

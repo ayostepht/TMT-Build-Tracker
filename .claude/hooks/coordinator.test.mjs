@@ -753,6 +753,21 @@ describe('second hardening round', () => {
 			assert.equal(only('tee ghostdoc', ctx), DOC);
 		});
 
+		test('a protected doc that is itself a link, reached through a linked folder', () => {
+			fs.mkdirSync(path.join(dir, 'other'));
+			fs.symlinkSync(
+				path.join(dir, 'docs', 'dev', 'HANDOFF.md'),
+				path.join(dir, 'other', 'note.md')
+			);
+			fs.symlinkSync(path.join(dir, 'other'), path.join(dir, 'via_other'));
+			fs.writeFileSync(path.join(dir, 'docs', 'dev', 'HANDOFF.md'), 'x');
+			assert.ok(caught('via_other/note.md'));
+			// the same, with the final target not existing (dangling)
+			fs.rmSync(path.join(dir, 'docs', 'dev', 'HANDOFF.md'));
+			assert.ok(caught('via_other/note.md'));
+			assert.equal(only('echo x > via_other/note.md', ctx), DOC);
+		});
+
 		test('loops and over-long chains do not crash and are not protected', () => {
 			assert.ok(!caught('loop_a'));
 			assert.ok(!caught('chain0'), 'beyond the limit of 8 links');
@@ -809,6 +824,35 @@ describe('second hardening round', () => {
 		];
 		for (const cmd of splits) test(`env -S: ${cmd}`, () => assert.equal(only(cmd), MERGE));
 
+		test('xargs: --max-lines, --eof and --replace take no separate value', () => {
+			for (const cmd of [
+				'xargs --max-lines gh pr merge 1',
+				'xargs --eof gh pr merge 1',
+				'xargs --replace gh pr merge 1',
+				'xargs --max-lines=1 gh pr merge 1',
+				'xargs --eof=END gh pr merge 1'
+			])
+				assert.equal(only(cmd), MERGE, cmd);
+			assert.equal(commandOf(['xargs', '--max-lines', 'gh', 'pr']).cmd, 'gh');
+			assert.equal(only('xargs --max-lines echo hi'), null);
+		});
+
+		test('env -S inside a flag cluster, as an abbreviation, or behind an unknown flag', () => {
+			for (const cmd of [
+				'env -iS "gh pr merge 1"',
+				'env -i0vS "gh pr merge 1"',
+				'env -iS"gh pr merge 1"',
+				'env --split "gh pr merge 1"',
+				'env --split-s "gh pr merge 1"',
+				'env --split="gh pr merge 1"',
+				'env --frobnicate "gh pr merge 1"',
+				'env --frobnicate="gh pr merge 1"',
+				'env -Z FOO=1 "gh pr merge 1"',
+				'env -Z FOO="gh pr merge 1" x'
+			])
+				assert.equal(only(cmd), MERGE, cmd);
+		});
+
 		test('env -S also reaches other guards', () => {
 			assert.equal(only("env -S 'ssh unraid uptime'"), 'connecting to Unraid');
 			assert.equal(only("env -S 'tee docs/dev/STATUS.md'", ctx), DOC);
@@ -841,6 +885,8 @@ describe('second hardening round', () => {
 
 		for (const cmd of [
 			'env FOO=1 npm test',
+			'env -i FOO="a b" npm test',
+			'env -iv FOO="a b" npm test',
 			'time git status',
 			'sudo -n true',
 			'timeout 30 gh pr view 1',
