@@ -25,6 +25,8 @@ interface Conn {
 	unsub: () => void;
 	lastWrite: number;
 	lastKey: string;
+	/** When this connection last delivered a non-offline status (ms). */
+	lastSeenMs?: number;
 }
 
 export class Supervisor {
@@ -115,11 +117,14 @@ export class Supervisor {
 		try {
 			const now = Date.now();
 			const row = this.db
-				.select({ org: printers.organizationId })
+				.select({ org: printers.organizationId, seen: printers.lastSeenAt })
 				.from(printers)
 				.where(eq(printers.id, printerId))
 				.get();
 			if (!row) return this.disconnect(printerId);
+			// When the printer was last seen before this status: this connection's own memory,
+			// else the stored value (after a restart). Read before `lastSeenAt` is written below.
+			const prevMs = conn.lastSeenMs ?? row.seen?.getTime();
 			// The slicer's layer total arrives a moment after the file name: write when it does.
 			const key = `${s.state}|${s.fileName ?? ''}|${s.totalLayers ?? ''}`;
 			if (key !== conn.lastKey || now - conn.lastWrite >= this.writeEveryMs) {
@@ -132,7 +137,15 @@ export class Supervisor {
 				this.db.update(printers).set(set).where(eq(printers.id, printerId)).run();
 			}
 			const jobsChanged =
-				s.state !== 'offline' && processStatus(this.db, printerId, s, new Date(now)).changed;
+				s.state !== 'offline' &&
+				processStatus(
+					this.db,
+					printerId,
+					s,
+					new Date(now),
+					prevMs != null ? new Date(prevMs) : null
+				).changed;
+			if (s.state !== 'offline') conn.lastSeenMs = now;
 			// A job started, linked or finished: open pages reload their job list (the Now printing tile).
 			if (jobsChanged) emitPrinterEvent(row.org, { type: 'job', printerId });
 			emitPrinterEvent(row.org, {

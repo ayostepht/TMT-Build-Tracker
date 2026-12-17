@@ -20,6 +20,7 @@ To update an install, see [Backup and upgrade](docs/guides/backup-and-upgrade.md
 
 - **A stopped printer shows nothing live on a build either.** When a print is linked to a plate and you stop monitoring its printer, the Now printing card says "Monitoring stopped" with the last progress seen, without the progress bar, readings or camera. The plate stays in Now printing, and the live values return when you resume.
 - **A print that ends while monitoring is stopped is no longer called cancelled.** If you stop monitoring a printer during a print and the print ends before you resume, the print now reads "End not seen" and asks you to log how it went. Nothing is logged automatically for it, and you enter its hours yourself.
+- **A print that ends while the app cannot see the printer is no longer called cancelled.** If the server was down or the printer was off the network for 10 minutes or more and the print ended in between, the print now reads "End not seen" and asks you to log how it went, the same as after a monitoring stop.
 - A printer whose monitoring is stopped no longer shows its last readings or appears under Now printing; its interrupted print reads "Monitoring stopped at N%".
 - A printer's page no longer shows an empty box when monitoring is stopped; it says so and points to Settings.
 - On a phone, a custom part with a long name or a long filament name stays inside its card on the Files tab instead of running off the right edge.

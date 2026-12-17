@@ -1198,7 +1198,7 @@ test('a print that ends while monitoring is stopped closes as "End not seen": no
 	await expect(jobs).toContainText('End not seen', { timeout: 20_000 });
 	await expect(jobs).not.toContainText('Cancelled');
 	await expect(jobs.getByTestId('job-unseen')).toHaveText(
-		'Monitoring was stopped when this print ended.'
+		'The printer was not being watched when this print ended.'
 	);
 	await shot(page, 'shots-job-unseen/job-row-390.png');
 	await page.setViewportSize({ width: 1440, height: 900 });
