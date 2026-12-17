@@ -18,7 +18,7 @@
 			"Bash(gh pr checks *)",
 			"Bash(gh run view *)",
 			"Bash(npx prettier --check .)",
-			"Bash(node .claude/hooks/coordinator.mjs *)"
+			"Bash(node .claude/hooks/coordinator.mjs status)"
 		]
 	},
 	"hooks": {
