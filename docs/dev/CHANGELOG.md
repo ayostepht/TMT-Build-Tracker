@@ -7,16 +7,21 @@ state in `docs/dev/STATUS.md`. Add one entry per deploy (2-4 lines: what changed
 
 ## 2026-12
 
+- **r117** (published `edge` a3ddb7f, digest `sha256:54db83a1ca81…038944cd55a8b12e`, 2026-12-17 05:43 UTC,
+  `deploy-test` hook, no migration, journal 11, backup
+  `tmt-backup-pre-20261217-054356-a3ddb7f.db`, health ok): #325 (a print that ends while
+  monitoring is stopped reads "End not seen") and #326 (a linked print on a stopped
+  printer reads "Monitoring stopped" on the build). Not checked by the maintainer yet.
 - **r116** (published `edge` 5f0ccac, digest `sha256:b2afaa99bf3e…95686ff682b9c5f`, 2026-12-16 23:50 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261216-235029-5f0ccac.db`, health ok): #321 (a printer with monitoring
-  stopped shows nothing live and is not under Now printing). Not checked by the maintainer
-  yet.
+  stopped shows nothing live and is not under Now printing). Checked by the maintainer
+  (2026-12-17: "Self hosted passes").
 - **r115** (published `edge` f992b03, digest `sha256:4c39fc4ed7c0…06caa58c93fa36c07`, 2026-12-16 22:44 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261216-224407-f992b03.db`, health ok): #320 (no empty card on a stopped
   printer's page), #319 (docs: the coordinator keeps a wake-up for every running
-  facilitator). Not checked by the maintainer yet.
+  facilitator). Checked by the maintainer (2026-12-17: "Self hosted passes").
 - **r114** (published `edge` 358bcea, digest `sha256:7af9f4570f89…42690e28b48c`, 2026-12-16 00:51 UTC,
   `deploy-test` hook, no migration, journal 11, backup
   `tmt-backup-pre-20261216-005155-358bcea.db`, health ok): #317 (the Custom parts card
