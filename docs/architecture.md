@@ -1454,6 +1454,19 @@ workspace role.
   running jobs of disabled printers, and the client store, `PrinterCard` and `PrinterJobs`
   ignore disabled printers. `PrinterCard` with `page` shows a "Monitoring is stopped" line
   and hides itself when empty; `PrinterJobRow` reads "Monitoring stopped at N%".
+  `PrinterStore.monitoringStopped(id)` tells components that a known printer has
+  monitoring off; `PrinterLive` (the printer part of a Now printing card) then shows
+  `monitoringStoppedLabel` (`printers/status.ts`) in a neutral tone and renders no bar,
+  readings or `CameraTile`. A printer that is only offline is not treated as stopped.
+- Job result `unseen` ("End not seen"): `updatePrinter` stamps `finishedAt` on the
+  printer's open jobs when `enabled` goes from true to false. On resume `processStatus`
+  closes a stamped job as `unseen` when the printer is idle below 98 percent or runs
+  another file, and clears the stamp when the same file is still printing
+  (`monitoringWasStopped` in `server/printers/jobs.ts`). `toJobView` returns no
+  `finishedAt` for a live stamped job. `finishJob` never logs an `unseen` job
+  automatically and skips the "never started" shortcut, so the log prompt is always
+  offered; `confirmJob` derives no hours for it. Anything new that reads `finishedAt` on
+  an open job must allow for the stamp.
 - Printing from an installed app: `window.print()` does nothing in an iOS Home Screen app.
   `printUnavailable()` in `src/lib/client/print.ts` (iOS and standalone display mode
   together) lets the build summary show a notice with the page link instead of its Print
