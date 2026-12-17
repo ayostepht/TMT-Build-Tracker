@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	JOB_STATUS_LABEL,
+	monitoringStoppedLabel,
 	splitTeamJobs,
 	unloggedEndedJobs,
 	unloggedNotice,
@@ -153,5 +154,13 @@ describe('JOB_STATUS_LABEL', () => {
 			cancelled: 'Cancelled',
 			unseen: 'End not seen'
 		});
+	});
+});
+
+describe('monitoringStoppedLabel', () => {
+	it('names the stored progress, rounded, when there is one', () => {
+		expect(monitoringStoppedLabel(8.6)).toBe('Monitoring stopped at 9%');
+		expect(monitoringStoppedLabel(0)).toBe('Monitoring stopped at 0%');
+		expect(monitoringStoppedLabel(null)).toBe('Monitoring stopped');
 	});
 });
